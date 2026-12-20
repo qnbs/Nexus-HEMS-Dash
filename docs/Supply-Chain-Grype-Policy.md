@@ -12,6 +12,16 @@ We **do not** use `only-fixed: true` globally. That flag silences every unpatche
 
 Instead we use **targeted ignore rules** in `.grype.yaml`: each exception must name a specific CVE, optional package matcher, and a documented `reason`.
 
+## Retrieving scan evidence
+
+Download the `grype-*` artifacts from the exact SBOM or Container Publish run.
+Names include the scan target, GitHub SHA and run attempt. Each contains
+`grype.sarif` for 30 days, including when a critical finding fails the job.
+For pull requests the SHA identifies the test merge. Match the report with
+the SPDX artifact and scanner database details in the same run. A scanner
+startup failure may leave no report. Missing evidence fails the upload.
+The publish workflow still requires a successful scan before promotion.
+
 ## Current accepted exception (SUPPLY-02)
 
 | CVE | Package | Image scope | Fix status | Review by |
