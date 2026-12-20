@@ -22,11 +22,11 @@ interface DispatchSnapshot {
   hvacMaxPowerW?: number;
 }
 
-let lastSnapshot: DispatchSnapshot = {};
+const lastDispatchedByDestination = new Map<string, number | string | boolean>();
 
 /** @internal Test helper */
 export function resetOpenADRHardwareDispatchState(): void {
-  lastSnapshot = {};
+  lastDispatchedByDestination.clear();
 }
 
 function snapshotFromEvent(event: ActiveDREvent): DispatchSnapshot {
@@ -54,55 +54,59 @@ function commandsFromSnapshot(
     commands.push({
       type: 'SET_HEAT_PUMP_MODE',
       value: snap.sgReadyMode,
-      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+      ...(targets?.heatPump !== undefined ? { targetAdapterId: targets.heatPump } : {}),
     });
   }
   if (snap.hvacMaxPowerW !== undefined) {
     commands.push({
       type: 'SET_HEAT_PUMP_POWER',
       value: snap.hvacMaxPowerW,
-      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+      ...(targets?.heatPump !== undefined ? { targetAdapterId: targets.heatPump } : {}),
     });
   }
   if (snap.evMaxPowerW !== undefined) {
     commands.push({
       type: 'SET_EV_POWER',
       value: snap.evMaxPowerW,
-      ...(targets?.evCharger ? { targetAdapterId: targets.evCharger } : {}),
+      ...(targets?.evCharger !== undefined ? { targetAdapterId: targets.evCharger } : {}),
     });
   }
 
   return commands;
 }
 
-function snapshotChanged(a: DispatchSnapshot, b: DispatchSnapshot): boolean {
-  return (
-    a.sgReadyMode !== b.sgReadyMode ||
-    a.evMaxPowerW !== b.evMaxPowerW ||
-    a.hvacMaxPowerW !== b.hvacMaxPowerW
-  );
+function destinationKey(command: AdapterCommand): string {
+  return `${command.type}::${command.targetAdapterId ?? ''}`;
+}
+
+async function dispatchChangedCommands(
+  snap: DispatchSnapshot,
+  targets?: OpenADRCommandTargets,
+): Promise<number> {
+  let accepted = 0;
+  for (const command of commandsFromSnapshot(snap, targets)) {
+    const key = destinationKey(command);
+    if (lastDispatchedByDestination.get(key) === command.value) {
+      continue;
+    }
+    const ok = await dispatchHardwareCommand(command);
+    if (ok) {
+      lastDispatchedByDestination.set(key, command.value);
+      accepted++;
+    }
+  }
+  return accepted;
 }
 
 /**
- * Dispatch hardware commands for a single DR event when values change.
+ * Dispatch hardware commands for a single DR event when values or targets change.
  */
 export async function dispatchOpenADRHardwareActions(
   event: ActiveDREvent,
   targets?: OpenADRCommandTargets,
 ): Promise<number> {
   const snap = snapshotFromEvent(event);
-  if (!snapshotChanged(lastSnapshot, snap)) return 0;
-
-  let accepted = 0;
-  for (const command of commandsFromSnapshot(snap, targets)) {
-    const ok = await dispatchHardwareCommand(command);
-    if (ok) accepted++;
-  }
-
-  if (accepted > 0) {
-    lastSnapshot = { ...snap };
-  }
-  return accepted;
+  return dispatchChangedCommands(snap, targets);
 }
 
 /**
@@ -122,16 +126,5 @@ export async function dispatchOpenADRAggregateState(
     ...(state.hvacMaxPowerW !== undefined ? { hvacMaxPowerW: state.hvacMaxPowerW } : {}),
   };
 
-  if (!snapshotChanged(lastSnapshot, snap)) return 0;
-
-  let accepted = 0;
-  for (const command of commandsFromSnapshot(snap, targets)) {
-    const ok = await dispatchHardwareCommand(command);
-    if (ok) accepted++;
-  }
-
-  if (accepted > 0) {
-    lastSnapshot = { ...snap };
-  }
-  return accepted;
+  return dispatchChangedCommands(snap, targets);
 }

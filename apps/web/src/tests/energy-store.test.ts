@@ -631,5 +631,44 @@ describe('useEnergyStore', () => {
         unregisterAdapter('exec-test');
       }
     });
+
+    it('uses adapter.supportsCommand() to route contrib lighting commands alongside unrelated adapters (CID-003)', async () => {
+      const haSend = vi.fn().mockResolvedValue(true);
+      registerAdapter('ha-lighting-test', () => ({
+        id: 'ha-lighting-test',
+        name: 'HA Lighting',
+        status: 'disconnected',
+        capabilities: ['pv', 'battery', 'grid', 'load', 'evCharger'],
+        supportsCommand: (type) => type === 'KNX_TOGGLE_LIGHTS' || type === 'KNX_SET_TEMPERATURE',
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        destroy: vi.fn(),
+        sendCommand: haSend,
+        onData: vi.fn(),
+        onStatus: vi.fn(),
+        getSnapshot: vi.fn(() => ({})),
+      }));
+
+      try {
+        // Connect OCPP (no KNX capability) + HA contrib (supportsCommand handles KNX_TOGGLE_LIGHTS)
+        useEnergyStoreBase.setState((s) => ({
+          adapters: {
+            ...s.adapters,
+            eebus: { ...s.adapters.eebus, enabled: false, status: 'disconnected' },
+          },
+        }));
+        expect(useEnergyStoreBase.getState().addContribAdapter('ha-lighting-test')).toBe(true);
+        connectAdapter('ha-lighting-test');
+        ocppSendSpy.mockClear();
+
+        const res = await dispatchAdapterCommand({ type: 'KNX_TOGGLE_LIGHTS', value: true });
+        expect(res).toEqual({ accepted: true, adapterId: 'ha-lighting-test' });
+        expect(haSend).toHaveBeenCalledTimes(1);
+        expect(ocppSendSpy).not.toHaveBeenCalled();
+      } finally {
+        useEnergyStoreBase.getState().removeContribAdapter('ha-lighting-test');
+        unregisterAdapter('ha-lighting-test');
+      }
+    });
   });
 });

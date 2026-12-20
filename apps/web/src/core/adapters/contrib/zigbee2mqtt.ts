@@ -29,6 +29,7 @@ import { BaseAdapter } from '../BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from '../EnergyAdapter';
@@ -102,10 +103,21 @@ interface ZigbeeBridgeDevice {
 
 // ─── Adapter ─────────────────────────────────────────────────────────
 
+const ZIGBEE_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'KNX_TOGGLE_LIGHTS',
+  'SET_EV_CURRENT',
+  'SET_EV_POWER',
+  'SET_HEAT_PUMP_POWER',
+]);
+
 export class Zigbee2MQTTAdapter extends BaseAdapter {
   readonly id = 'zigbee2mqtt';
   readonly name = 'Zigbee2MQTT';
   readonly capabilities: AdapterCapability[] = ['load', 'grid'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return ZIGBEE_SUPPORTED_COMMANDS.has(type);
+  }
 
   private ws: WebSocket | null = null;
   private baseTopic: string;

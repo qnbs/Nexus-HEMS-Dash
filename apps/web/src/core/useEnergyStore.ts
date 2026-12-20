@@ -633,6 +633,14 @@ function verifyCanonicalEntry(
   };
 }
 
+function adapterSupportsCommand(adapter: EnergyAdapter, commandType: AdapterCommandType): boolean {
+  if (typeof adapter.supportsCommand === 'function') {
+    return adapter.supportsCommand(commandType);
+  }
+  const requiredCapability = COMMAND_REQUIRED_CAPABILITY[commandType];
+  return Array.isArray(adapter.capabilities) && adapter.capabilities.includes(requiredCapability);
+}
+
 function resolveImplicitAdapterTarget(
   command: AdapterCommand,
   adapters: Record<AdapterId, AdapterEntry>,
@@ -662,13 +670,11 @@ function resolveImplicitAdapterTarget(
   }
 
   // Multiple adapters are connected: only dispatch implicitly when exactly ONE
-  // connected adapter declares the command's required domain capability.
-  // Overlapping capable adapters fail closed with zero dispatches (CID-003).
+  // connected adapter supports the command (explicit supportsCommand() or
+  // required domain capability). Overlapping adapters fail closed (CID-003).
   const requiredCapability = COMMAND_REQUIRED_CAPABILITY[command.type];
-  const capable = connected.filter(
-    ([, entry]) =>
-      Array.isArray(entry.adapter.capabilities) &&
-      entry.adapter.capabilities.includes(requiredCapability),
+  const capable = connected.filter(([, entry]) =>
+    adapterSupportsCommand(entry.adapter, command.type),
   );
 
   if (capable.length === 1) {
@@ -709,11 +715,8 @@ export function resolveUniqueAdapterTarget(commandType: AdapterCommandType): Ada
     const sole = connected[0];
     return sole && sole[1].adapter.id === sole[0] ? sole[0] : undefined;
   }
-  const requiredCapability = COMMAND_REQUIRED_CAPABILITY[commandType];
-  const capable = connected.filter(
-    ([, entry]) =>
-      Array.isArray(entry.adapter.capabilities) &&
-      entry.adapter.capabilities.includes(requiredCapability),
+  const capable = connected.filter(([, entry]) =>
+    adapterSupportsCommand(entry.adapter, commandType),
   );
   if (capable.length !== 1) return undefined;
   const soleCapable = capable[0];

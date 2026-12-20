@@ -410,6 +410,7 @@ export const en = {
       testTimeout: 'Connection timed out after 8 seconds.',
       enable: 'Enable adapter',
       enabledToast: '{{name}} enabled — open Adapters tab for advanced settings.',
+      addFailed: 'Could not add {{name}} — verify adapter configuration and try again.',
       done: 'Adapter enabled. Redirecting to settings…',
       back: 'Back',
       step_adapter: 'Step 1 — Choose adapter',

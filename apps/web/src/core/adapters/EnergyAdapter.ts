@@ -282,6 +282,9 @@ export interface EnergyAdapter {
   /** Send a command (returns true if the adapter handles this command type) */
   sendCommand(command: AdapterCommand): Promise<boolean>;
 
+  /** Optional explicit command support check for multi-adapter capability routing (CID-003). */
+  supportsCommand?(type: AdapterCommandType): boolean;
+
   /** Force a one-time poll (useful for Modbus / REST adapters) */
   poll?(): Promise<Partial<UnifiedEnergyModel>>;
 

@@ -20,29 +20,16 @@ export interface ControllerCommandTargets {
 
 const MIN_DISPATCH_INTERVAL_MS = 60_000;
 
-interface DispatchState {
-  sgReadyMode?: number;
-  essPowerW?: number;
-  evCurrentA?: number;
-  lastSgReadyAt: number;
-  lastEssAt: number;
-  lastEvAt: number;
+interface DispatchRecord {
+  value: number;
+  lastAt: number;
 }
 
-const state: DispatchState = {
-  lastSgReadyAt: 0,
-  lastEssAt: 0,
-  lastEvAt: 0,
-};
+const dispatchHistory = new Map<string, DispatchRecord>();
 
 /** @internal Test helper — resets debounce state. */
 export function resetControllerCommandBridgeState(): void {
-  delete state.sgReadyMode;
-  delete state.essPowerW;
-  delete state.evCurrentA;
-  state.lastSgReadyAt = 0;
-  state.lastEssAt = 0;
-  state.lastEvAt = 0;
+  dispatchHistory.clear();
 }
 
 function commandsFromOutput(
@@ -55,41 +42,44 @@ function commandsFromOutput(
     commands.push({
       type: 'SET_HEAT_PUMP_MODE',
       value: output.sgReadyMode,
-      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+      ...(targets?.heatPump !== undefined ? { targetAdapterId: targets.heatPump } : {}),
     });
   }
   if (output.essPowerW !== undefined) {
     commands.push({
       type: 'SET_BATTERY_POWER',
       value: output.essPowerW,
-      ...(targets?.battery ? { targetAdapterId: targets.battery } : {}),
+      ...(targets?.battery !== undefined ? { targetAdapterId: targets.battery } : {}),
     });
   }
   if (output.evCurrentA !== undefined) {
     commands.push({
       type: 'SET_EV_CURRENT',
       value: output.evCurrentA,
-      ...(targets?.evCharger ? { targetAdapterId: targets.evCharger } : {}),
+      ...(targets?.evCharger !== undefined ? { targetAdapterId: targets.evCharger } : {}),
     });
   }
 
   return commands;
 }
 
+function dispatchHistoryKey(
+  domain: 'sgReadyMode' | 'essPowerW' | 'evCurrentA',
+  targetAdapterId: string | undefined,
+): string {
+  return `${domain}::${targetAdapterId ?? ''}`;
+}
+
 function shouldDispatch(
-  key: 'sgReadyMode' | 'essPowerW' | 'evCurrentA',
+  domain: 'sgReadyMode' | 'essPowerW' | 'evCurrentA',
+  targetAdapterId: string | undefined,
   value: number,
   now: number,
 ): boolean {
-  const lastValue = state[key];
-  const lastAt =
-    key === 'sgReadyMode'
-      ? state.lastSgReadyAt
-      : key === 'essPowerW'
-        ? state.lastEssAt
-        : state.lastEvAt;
-
-  if (lastValue === value && now - lastAt < MIN_DISPATCH_INTERVAL_MS) return false;
+  const prev = dispatchHistory.get(dispatchHistoryKey(domain, targetAdapterId));
+  if (prev && prev.value === value && now - prev.lastAt < MIN_DISPATCH_INTERVAL_MS) {
+    return false;
+  }
   return true;
 }
 
@@ -115,16 +105,16 @@ export async function dispatchControllerOutputs(
             : null;
 
     if (key === null || typeof command.value !== 'number') continue;
-    if (!shouldDispatch(key, command.value, now)) continue;
+    if (!shouldDispatch(key, command.targetAdapterId, command.value, now)) continue;
 
     const ok = await dispatchHardwareCommand(command);
     if (!ok) continue;
 
     accepted++;
-    state[key] = command.value;
-    if (key === 'sgReadyMode') state.lastSgReadyAt = now;
-    else if (key === 'essPowerW') state.lastEssAt = now;
-    else state.lastEvAt = now;
+    dispatchHistory.set(dispatchHistoryKey(key, command.targetAdapterId), {
+      value: command.value,
+      lastAt: now,
+    });
   }
 
   return accepted;

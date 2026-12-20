@@ -19,6 +19,7 @@ import { BaseAdapter } from '../BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from '../EnergyAdapter';
@@ -142,6 +143,10 @@ export class ShellyRESTAdapter extends BaseAdapter {
   readonly id = 'shelly-rest';
   readonly name = 'Shelly REST';
   readonly capabilities: AdapterCapability[] = ['grid', 'load', 'pv'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return type === 'KNX_TOGGLE_LIGHTS';
+  }
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private pollIntervalMs: number;

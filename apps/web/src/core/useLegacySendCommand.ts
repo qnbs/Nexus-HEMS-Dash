@@ -30,7 +30,7 @@ function toLegacyCommand(
     SET_ROOM_TEMPERATURE: { type: 'KNX_SET_TEMPERATURE', value },
   };
   const base = mapping[type] ?? { type: 'SET_EV_POWER', value };
-  return targetAdapterId ? { ...base, targetAdapterId } : base;
+  return targetAdapterId !== undefined ? { ...base, targetAdapterId } : base;
 }
 
 export function useLegacySendCommand() {

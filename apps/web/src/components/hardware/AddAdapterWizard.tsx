@@ -119,12 +119,14 @@ export function AddAdapterWizard({ device, onClose }: AddAdapterWizardProps) {
     let resolvedId = adapterId;
     if (!beforeKeys.has(adapterId)) {
       const added = addContribAdapter(adapterId, connectionConfig);
-      if (added) {
-        const newlyAdded = Object.keys(useEnergyStoreBase.getState().adapters).find(
-          (key) => !beforeKeys.has(key),
-        );
-        if (newlyAdded) resolvedId = newlyAdded;
+      if (!added) {
+        toast.error(t('hardwareRegistry.wizard.addFailed', { name }));
+        return;
       }
+      const newlyAdded = Object.keys(useEnergyStoreBase.getState().adapters).find(
+        (key) => !beforeKeys.has(key),
+      );
+      if (newlyAdded) resolvedId = newlyAdded;
     }
     applySettingsPatch();
     enableAdapter(resolvedId, true);

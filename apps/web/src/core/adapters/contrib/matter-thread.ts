@@ -24,6 +24,7 @@ import { BaseAdapter } from '../BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from '../EnergyAdapter';
@@ -115,10 +116,21 @@ interface MatterWSMessage {
 
 // ─── Adapter ────────────────────────────────────────────────────────
 
+const MATTER_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'KNX_TOGGLE_LIGHTS',
+  'SET_HEAT_PUMP_MODE',
+  'VPP_OFFER_FLEX',
+  'SET_V2G_BPT_PARAMS',
+]);
+
 export class MatterThreadAdapter extends BaseAdapter {
   readonly id = 'matter-thread';
   readonly name = 'Matter/Thread';
   readonly capabilities: AdapterCapability[] = ['pv', 'grid', 'load', 'evCharger'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return MATTER_SUPPORTED_COMMANDS.has(type);
+  }
 
   private ws: WebSocket | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;

@@ -412,6 +412,8 @@ export const de = {
       testTimeout: 'Verbindung nach 8 Sekunden abgebrochen (Timeout).',
       enable: 'Adapter aktivieren',
       enabledToast: '{{name}} aktiviert — im Adapter-Tab erweiterte Einstellungen.',
+      addFailed:
+        '{{name}} konnte nicht hinzugefügt werden — bitte Adapter-Konfiguration prüfen und erneut versuchen.',
       done: 'Adapter aktiviert. Weiterleitung zu den Einstellungen…',
       back: 'Zurück',
       step_adapter: 'Schritt 1 — Adapter wählen',
