@@ -26,24 +26,20 @@ function parseSettingsBody(body: unknown): {
   }
   const record = body as Record<string, unknown>;
   const updatedAtRaw = record.updatedAt;
-  const { updatedAt, ...rest } = record;
-  const patch: Record<string, unknown> = Object.create(null);
-  for (const [key, value] of Object.entries(rest)) {
+  const entries: Array<[string, unknown]> = [];
+  for (const [key, value] of Object.entries(record)) {
+    if (key === 'updatedAt') continue;
     if (FORBIDDEN_PATCH_KEYS.has(key)) {
       throw new Error('invalid_body');
     }
     if (value !== undefined) {
-      Object.defineProperty(patch, key, {
-        value,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
+      entries.push([key, value]);
     }
   }
-  if (Object.keys(patch).length === 0) {
+  if (entries.length === 0) {
     throw new Error('empty_patch');
   }
+  const patch = Object.fromEntries(entries);
   if (
     updatedAtRaw !== undefined &&
     (typeof updatedAtRaw !== 'number' || !Number.isFinite(updatedAtRaw) || updatedAtRaw < 0)

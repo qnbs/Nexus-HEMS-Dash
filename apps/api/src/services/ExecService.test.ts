@@ -70,14 +70,24 @@ describe('ExecService', () => {
       process.env.READ_ONLY_MODE = 'true';
       const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
       try {
-        const result = await runCommandScript({
+        const listed = await runCommandScript({
+          scriptId: 'read_meter',
+          commandType: 'SET_X',
+        });
+        expect(listed.success).toBe(false);
+        expect(infoSpy).toHaveBeenCalledWith(
+          '[ExecService] Command blocked — READ_ONLY_MODE active',
+          'read_meter',
+        );
+
+        const forged = await runCommandScript({
           scriptId: 'read_meter\r\nforged-log-line',
           commandType: 'SET_X',
         });
-        expect(result.success).toBe(false);
-        expect(infoSpy).toHaveBeenCalledWith(
+        expect(forged.success).toBe(false);
+        expect(infoSpy).toHaveBeenLastCalledWith(
           '[ExecService] Command blocked — READ_ONLY_MODE active',
-          'read_meter forged-log-line',
+          'unlisted',
         );
       } finally {
         infoSpy.mockRestore();

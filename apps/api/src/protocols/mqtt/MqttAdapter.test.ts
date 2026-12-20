@@ -170,9 +170,19 @@ describe('MqttAdapter', () => {
           deviceIdExtract: 'payload.device.id',
         },
         {
-          pattern: 'telemetry/proto',
+          pattern: 'telemetry/constructor',
           metric: 'POWER_W',
           deviceIdExtract: 'payload.constructor.name',
+        },
+        {
+          pattern: 'telemetry/proto',
+          metric: 'POWER_W',
+          deviceIdExtract: 'payload.__proto__.id',
+        },
+        {
+          pattern: 'telemetry/prototype',
+          metric: 'POWER_W',
+          deviceIdExtract: 'payload.prototype.id',
         },
       ],
     });
@@ -188,14 +198,33 @@ describe('MqttAdapter', () => {
     const first = await firstPromise;
     expect(first.value?.deviceId).toBe('inv-42');
 
-    const secondPromise = stream.next();
+    // Use raw JSON with own forbidden properties so each guard is genuinely exercised.
+    const constructorPromise = stream.next();
+    mockClientInstance.emit(
+      'message',
+      'telemetry/constructor',
+      Buffer.from('{"value":42,"constructor":{"name":"unexpected"}}'),
+    );
+    const constructorRes = await constructorPromise;
+    expect(constructorRes.value?.deviceId).toBe('test-mqtt-payload');
+
+    const protoPromise = stream.next();
     mockClientInstance.emit(
       'message',
       'telemetry/proto',
-      Buffer.from(JSON.stringify({ value: 42 })),
+      Buffer.from('{"value":42,"__proto__":{"id":"unexpected"}}'),
     );
-    const second = await secondPromise;
-    expect(second.value?.deviceId).toBe('test-mqtt-payload');
+    const protoRes = await protoPromise;
+    expect(protoRes.value?.deviceId).toBe('test-mqtt-payload');
+
+    const prototypePromise = stream.next();
+    mockClientInstance.emit(
+      'message',
+      'telemetry/prototype',
+      Buffer.from('{"value":42,"prototype":{"id":"unexpected"}}'),
+    );
+    const prototypeRes = await prototypePromise;
+    expect(prototypeRes.value?.deviceId).toBe('test-mqtt-payload');
 
     await payloadAdapter.disconnect();
   });
