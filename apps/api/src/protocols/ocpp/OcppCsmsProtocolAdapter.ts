@@ -112,6 +112,7 @@ function closeWithBoundedTeardown(ws: WebSocket, code: number, reason: string): 
 let dlqLineCount = 0;
 
 interface OutboundPending {
+  ws: WebSocket;
   resolve: (success: boolean) => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -296,6 +297,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             if (byteLength > OCPP_MAX_WS_MESSAGE_BYTES) {
               closeWithBoundedTeardown(ws, 1009, 'OCPP message too large');
               this.sessions.delete(ws);
+              this.failOutboundPendingForSocket(ws);
               return;
             }
             const json: unknown = JSON.parse(raw);
@@ -328,6 +330,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
 
         ws.on('close', () => {
           this.sessions.delete(ws);
+          this.failOutboundPendingForSocket(ws);
         });
 
         ws.on('error', () => {
@@ -474,16 +477,20 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
   private handleMessage(ws: WebSocket, msg: OcppInboundMessage): void {
     if (msg[0] === OCPP_CALLRESULT) {
       const messageId = msg[1];
-      if (!this.outboundPending.has(messageId)) return;
+      const pending = this.outboundPending.get(messageId);
+      if (!pending || pending.ws !== ws) return;
       const payload = CallResultPayloadSchema.safeParse(msg[2] ?? {});
       const accepted = payload.success && payload.data.status === 'Accepted';
-      this.resolveOutboundPending(messageId, accepted);
+      this.resolveOutboundPending(ws, messageId, accepted);
       return;
     }
     if (msg[0] === OCPP_CALLERROR) {
       const messageId = msg[1];
-      if (typeof messageId === 'string' && this.outboundPending.has(messageId)) {
-        this.resolveOutboundPending(messageId, false);
+      if (typeof messageId === 'string') {
+        const pending = this.outboundPending.get(messageId);
+        if (pending && pending.ws === ws) {
+          this.resolveOutboundPending(ws, messageId, false);
+        }
       }
       return;
     }
@@ -726,12 +733,25 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     return { kind: 'single', ws: open[0]!.ws, session: open[0]!.session };
   }
 
-  private resolveOutboundPending(messageId: string, success: boolean): void {
+  private resolveOutboundPending(ws: WebSocket, messageId: string, success: boolean): void {
     const pending = this.outboundPending.get(messageId);
-    if (!pending) return;
+    if (!pending || pending.ws !== ws) return;
+    const session = this.sessions.get(ws);
+    if (session) {
+      session.lastSeenMs = Date.now();
+    }
     clearTimeout(pending.timer);
     this.outboundPending.delete(messageId);
     pending.resolve(success);
+  }
+
+  private failOutboundPendingForSocket(ws: WebSocket): void {
+    for (const [messageId, pending] of [...this.outboundPending.entries()]) {
+      if (pending.ws !== ws) continue;
+      clearTimeout(pending.timer);
+      this.outboundPending.delete(messageId);
+      pending.resolve(false);
+    }
   }
 
   private sendOutboundCall(
@@ -749,6 +769,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       }, OUTBOUND_TIMEOUT_MS);
 
       this.outboundPending.set(messageId, {
+        ws,
         resolve: (success) => {
           clearTimeout(timer);
           this.outboundPending.delete(messageId);
@@ -757,7 +778,11 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
         timer,
       });
 
-      ws.send(JSON.stringify([OCPP_CALL, messageId, action, payload]));
+      try {
+        ws.send(JSON.stringify([OCPP_CALL, messageId, action, payload]));
+      } catch {
+        this.resolveOutboundPending(ws, messageId, false);
+      }
     });
   }
 
