@@ -49,7 +49,7 @@ jobs:
       # Explicit SARIF upload for GitHub Code scanning tool status (ossf action alone
       # can leave Tool status in error while the Actions job is green).
       - name: Upload Scorecard SARIF to code scanning
-        uses: github/codeql-action/upload-sarif@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4.37.9
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: results.sarif
           category: OpenSSF Scorecard
