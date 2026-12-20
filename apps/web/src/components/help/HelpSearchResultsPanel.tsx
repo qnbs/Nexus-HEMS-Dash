@@ -31,8 +31,9 @@ export const HelpSearchResultsPanel = ({
     >
       {searchResults.map((hit, index) => {
         const optionId = `${listboxId}-option-${index}`;
+        const itemKey = `${hit.tab}-${hit.title}-${hit.body}`;
         return (
-          <div key={`${hit.tab}-${hit.title}-${hit.body}`} role="presentation">
+          <div key={itemKey} role="presentation">
             <button
               id={optionId}
               type="button"

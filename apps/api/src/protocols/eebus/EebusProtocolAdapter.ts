@@ -359,7 +359,7 @@ class EebusDataSession {
       serverKey = certs.key;
       caBundle = await loadCaBundle();
     } catch (err) {
-      console.error(`[EebusAdapter:${this.adapterId}] Failed to load TLS material:`, err);
+      console.error('[EebusAdapter] Failed to load TLS material:', this.adapterId, err);
       this.scheduleReconnect();
       return;
     }
@@ -394,7 +394,7 @@ class EebusDataSession {
         typeof WebSocket
       >[2]);
     } catch (err) {
-      console.error(`[EebusAdapter:${this.adapterId}] WS creation failed for ${ski}:`, err);
+      console.error('[EebusAdapter] WS creation failed:', this.adapterId, ski, err);
       this.scheduleReconnect();
       return;
     }
@@ -711,7 +711,7 @@ class EebusDataSession {
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connect().catch((err: unknown) => {
-        console.error(`[EebusAdapter:${this.adapterId}] Reconnect error for ${this.ski}:`, err);
+        console.error('[EebusAdapter] Reconnect error:', this.adapterId, this.ski, err);
         if (!this.destroyed) this.scheduleReconnect();
       });
     }, delayMs);
@@ -902,7 +902,7 @@ export class EebusProtocolAdapter implements IProtocolAdapter {
 
     session.start().catch((err: unknown) => {
       recordAdapterError(this.id, 'eebus', 'connect');
-      console.error(`[EebusAdapter:${this.id}] Session start error for ${device.ski}:`, err);
+      console.error('[EebusAdapter] Session start error:', this.id, device.ski, err);
     });
   }
 
@@ -925,7 +925,7 @@ export class EebusProtocolAdapter implements IProtocolAdapter {
           }
         })
         .catch((err: unknown) => {
-          console.warn(`[EebusAdapter:${this.id}] Trust store poll error:`, err);
+          console.warn('[EebusAdapter] Trust store poll error:', this.id, err);
         });
     }, this.config.trustStorePollIntervalMs);
 

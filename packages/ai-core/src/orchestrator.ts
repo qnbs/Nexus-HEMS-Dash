@@ -145,7 +145,7 @@ export class UnifiedAIOrchestrator {
     try {
       return await engine.generate(safeRequest, key);
     } catch (error) {
-      console.warn(`[AI] Provider ${provider} failed:`, error);
+      console.warn('[AI] Provider failed:', provider, error);
       return null;
     }
   }

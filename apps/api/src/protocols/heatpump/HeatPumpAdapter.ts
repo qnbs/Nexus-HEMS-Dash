@@ -622,7 +622,7 @@ export class HeatPumpAdapter implements IProtocolAdapter, IProtocolCommandHandle
       this.consecutiveErrors = 0;
       console.log(`[HeatPumpAdapter:${this.id}] Reconnected`);
     } catch (err) {
-      console.error(`[HeatPumpAdapter:${this.id}] Reconnect failed:`, err);
+      console.error('[HeatPumpAdapter] Reconnect failed:', this.id, err);
       this.scheduleReconnect();
     }
   }
