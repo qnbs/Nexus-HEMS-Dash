@@ -332,6 +332,69 @@ describe('handleWsCommand', () => {
     });
   });
 
+  it('forwards explicit targetAdapterId and chargePointId to live protocol dispatch (CID-002)', async () => {
+    delete process.env.READ_ONLY_MODE;
+    process.env.ADAPTER_MODE = 'live';
+    process.env.ALLOW_LIVE_HARDWARE = 'true';
+    dispatchSpy.mockResolvedValue({ handled: true, success: true, adapterId: 'ocpp-csms-01' });
+
+    const ws = mockWs();
+    const auth = new WeakMap<WebSocket, AuthenticatedClient>();
+    auth.set(ws, { clientId: 'writer', scope: 'readwrite' });
+    const wss = { clients: new Set<WebSocket>([ws]) } as WebSocketServer;
+    Object.defineProperty(ws, 'readyState', { value: 1 });
+
+    await handleWsCommand(
+      ws,
+      {
+        type: 'SET_EV_POWER',
+        value: 7200,
+        idempotencyKey: 'live-ev-targeted-1',
+        targetAdapterId: ' ocpp-csms-01 ',
+        chargePointId: 'cp-garage',
+      },
+      new WeakMap(),
+      auth,
+      wss,
+    );
+
+    await vi.waitFor(() => {
+      expect(dispatchSpy).toHaveBeenCalledWith({
+        type: 'SET_EV_POWER',
+        value: 7200,
+        targetAdapterId: 'ocpp-csms-01',
+        chargePointId: 'cp-garage',
+      });
+    });
+  });
+
+  it('rejects live commands with blank targetAdapterId at validation boundary', async () => {
+    delete process.env.READ_ONLY_MODE;
+    process.env.ADAPTER_MODE = 'live';
+    process.env.ALLOW_LIVE_HARDWARE = 'true';
+
+    const ws = mockWs();
+    const auth = new WeakMap<WebSocket, AuthenticatedClient>();
+    auth.set(ws, { clientId: 'writer', scope: 'readwrite' });
+    const wss = { clients: new Set<WebSocket>() } as WebSocketServer;
+
+    await handleWsCommand(
+      ws,
+      {
+        type: 'SET_EV_POWER',
+        value: 7200,
+        idempotencyKey: 'live-ev-blank-target',
+        targetAdapterId: '   ',
+      },
+      new WeakMap(),
+      auth,
+      wss,
+    );
+
+    expect((ws.sent[0] as { type: string }).type).toBe('ERROR');
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
   it('rejects live commands without idempotencyKey', async () => {
     delete process.env.READ_ONLY_MODE;
     process.env.ADAPTER_MODE = 'live';

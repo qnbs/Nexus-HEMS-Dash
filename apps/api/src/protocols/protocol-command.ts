@@ -69,11 +69,7 @@ export function parseOptionalMainsVoltageEnv(raw: string | undefined): number | 
   return parsed.success ? parsed.data : undefined;
 }
 
-export const ProtocolCommandRequestSchema = WSCommandSchema.and(
-  z.object({
-    chargePointId: z.string().trim().min(1).max(128).optional(),
-  }),
-).superRefine((cmd, ctx) => {
+export const ProtocolCommandRequestSchema = WSCommandSchema.superRefine((cmd, ctx) => {
   if (cmd.type === 'SET_EV_POWER' && !EvPowerValueSchema.safeParse(cmd.value).success) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -126,6 +122,8 @@ export type ValidatedProtocolCommandRequest = z.infer<typeof ProtocolCommandRequ
 export interface ProtocolCommandRequest {
   type: WSCommandType;
   value: number | string | boolean;
+  /** Canonical backend adapter instance id for explicit target routing (CID-002). */
+  targetAdapterId?: string;
   /** OCPP CSMS: target charge point id when multiple sessions are connected. */
   chargePointId?: string;
 }
@@ -169,6 +167,8 @@ export function resolveProtocolDispatchOutcome(
 
 /** Optional capability mixed into backend protocol adapters. */
 export interface IProtocolCommandHandler {
+  /** Canonical adapter/handler instance id used for explicit target routing (CID-002). */
+  readonly id?: string;
   supportsCommand(type: WSCommandType): boolean;
   sendCommand(command: ProtocolCommandRequest): Promise<ProtocolCommandResult>;
 }

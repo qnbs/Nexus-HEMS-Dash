@@ -53,16 +53,25 @@ describe('validateProtocolCommandRequest', () => {
     expect(result.valid).toBe(false);
   });
 
-  it('accepts optional chargePointId', () => {
+  it('accepts optional chargePointId and targetAdapterId', () => {
     const result = validateProtocolCommandRequest({
       type: 'SET_EV_POWER',
       value: 5000,
+      targetAdapterId: ' ocpp-csms-01 ',
       chargePointId: 'cp-1',
     });
     expect(result.valid).toBe(true);
     if (result.valid) {
+      expect(result.command.targetAdapterId).toBe('ocpp-csms-01');
       expect(result.command.chargePointId).toBe('cp-1');
     }
+
+    const blankTarget = validateProtocolCommandRequest({
+      type: 'SET_EV_POWER',
+      value: 5000,
+      targetAdapterId: '   ',
+    });
+    expect(blankTarget.valid).toBe(false);
   });
 
   it('validates battery power within ±25 kW', () => {

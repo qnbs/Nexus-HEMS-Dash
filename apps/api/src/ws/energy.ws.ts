@@ -2,8 +2,8 @@ import {
   type EnergyData,
   EnergyDataSchema,
   sanitizeObjectStrings,
+  type WSCommand,
   WSCommandSchema,
-  type WSCommandType,
 } from '@nexus-hems/shared-types';
 import type { IncomingMessage } from 'http';
 import type { WebSocket, WebSocketServer } from 'ws';
@@ -17,7 +17,10 @@ import { mockData, updateMockData } from '../data/mock-data.js';
 import { type AuthenticatedClient, authenticateWS, type JWTScope } from '../middleware/auth.js';
 import { setMetric, updateServerMetrics, wsMessageCount } from '../middleware/metrics.js';
 import { dispatchProtocolCommand } from '../protocols/ProtocolCommandRouter.js';
-import { resolveProtocolDispatchOutcome } from '../protocols/protocol-command.js';
+import {
+  type ProtocolCommandRequest,
+  resolveProtocolDispatchOutcome,
+} from '../protocols/protocol-command.js';
 import type { LiveEnergyAggregator } from '../services/LiveEnergyAggregator.js';
 import {
   beginPhysicalCommandReplay,
@@ -49,13 +52,15 @@ function getWsCmdRateLimit(): number {
 // HIGH-11: Scope requirements for every WS command type — see ws-scope.ts
 
 /** @internal Exported for unit tests (energy-ws.test.ts). */
-export function validateWSCommand(parsed: unknown): { valid: boolean; error?: string } {
+export function validateWSCommand(
+  parsed: unknown,
+): { valid: true; command: WSCommand; error?: undefined } | { valid: false; error: string } {
   const result = WSCommandSchema.safeParse(parsed);
   if (!result.success) {
     const firstIssue = result.error.issues[0];
     return { valid: false, error: firstIssue?.message ?? 'Invalid command' };
   }
-  return { valid: true };
+  return { valid: true, command: result.data };
 }
 
 // HIGH-06/HIGH-07: Per-IP connection limiting now lives in ./ws-conn-limit.ts so
@@ -69,6 +74,7 @@ function auditCommand(
   value: number | string | boolean | null,
   outcome: CommandOutcome,
   reason?: string,
+  targetAdapterId?: string,
 ): void {
   const client = wsAuthMap.get(ws);
   writeCommandAuditEntry({
@@ -79,6 +85,7 @@ function auditCommand(
     value,
     outcome,
     reason,
+    ...(targetAdapterId ? { targetAdapterId } : {}),
     mode: getEffectiveAdapterMode(),
   });
 }
@@ -331,9 +338,14 @@ async function handleWsPhysicalCommandLedger(
   ws: WebSocket,
   wsAuthMap: WeakMap<WebSocket, AuthenticatedClient>,
   liveAggregator: LiveEnergyAggregator | undefined,
-  params: { idempotencyKey: string; cmdType: string; commandValue: number },
+  params: {
+    idempotencyKey: string;
+    cmdType: string;
+    commandValue: number | string | boolean;
+    targetAdapterId?: string;
+  },
 ): Promise<boolean> {
-  const { idempotencyKey, cmdType, commandValue } = params;
+  const { idempotencyKey, cmdType, commandValue, targetAdapterId } = params;
   const physicalBegin = await beginPhysicalCommandReplay({
     commandId: idempotencyKey,
     idempotencyKey,
@@ -346,6 +358,7 @@ async function handleWsPhysicalCommandLedger(
       commandValue,
       'rejected_dispatch',
       'Physical command outcome unknown — replay blocked',
+      targetAdapterId,
     );
     safeSend(ws, {
       type: 'ERROR',
@@ -382,6 +395,15 @@ async function handleWsPhysicalCommandLedger(
   return false;
 }
 
+function buildLiveProtocolCommand(cmd: WSCommand): ProtocolCommandRequest {
+  return {
+    type: cmd.type,
+    value: cmd.value,
+    ...(cmd.targetAdapterId ? { targetAdapterId: cmd.targetAdapterId } : {}),
+    ...(cmd.chargePointId ? { chargePointId: cmd.chargePointId } : {}),
+  };
+}
+
 /** @internal Exported for unit tests (energy-ws.test.ts). */
 export async function handleWsCommand(
   ws: WebSocket,
@@ -407,15 +429,17 @@ export async function handleWsCommand(
   }
 
   // CRIT-02: Enforce scope-based command authorization
-  const cmd = parsed as { type: string; value?: number; idempotencyKey?: string };
+  const cmd = validation.command;
+  const targetAdapterId = cmd.targetAdapterId;
   if (!checkScopeAuthorization(ws, cmd.type, wsAuthMap)) {
     auditCommand(
       wsAuthMap,
       ws,
       cmd.type,
-      cmd.value ?? null,
+      cmd.value,
       'rejected_scope',
       'insufficient scope',
+      targetAdapterId,
     );
     return;
   }
@@ -426,9 +450,10 @@ export async function handleWsCommand(
       wsAuthMap,
       ws,
       cmd.type,
-      cmd.value ?? null,
+      cmd.value,
       'rejected_readonly',
       'READ_ONLY_MODE=true blocks all control commands',
+      targetAdapterId,
     );
     safeSend(ws, {
       type: 'ERROR',
@@ -437,7 +462,7 @@ export async function handleWsCommand(
     return;
   }
 
-  const commandValue = cmd.value ?? 0;
+  const commandValue = cmd.value;
   const mode = getEffectiveAdapterMode();
   const idempotencyKey = cmd.idempotencyKey?.trim();
 
@@ -446,6 +471,7 @@ export async function handleWsCommand(
       idempotencyKey,
       cmdType: cmd.type,
       commandValue,
+      ...(targetAdapterId ? { targetAdapterId } : {}),
     });
     if (ledgerHandled) return;
   }
@@ -459,6 +485,7 @@ export async function handleWsCommand(
         commandValue,
         'rejected_validation',
         'idempotencyKey required for live hardware commands',
+        targetAdapterId,
       );
       safeSend(ws, {
         type: 'ERROR',
@@ -468,7 +495,7 @@ export async function handleWsCommand(
     }
     await dispatchLiveCommand(
       ws,
-      { type: cmd.type as WSCommandType, value: commandValue },
+      buildLiveProtocolCommand(cmd),
       wsAuthMap,
       wss,
       liveAggregator,
@@ -477,8 +504,10 @@ export async function handleWsCommand(
     return;
   }
 
-  applyMockCommandMutation(cmd);
-  auditCommand(wsAuthMap, ws, cmd.type, commandValue, 'accepted');
+  const mockCmd =
+    typeof commandValue === 'number' ? { type: cmd.type, value: commandValue } : { type: cmd.type };
+  applyMockCommandMutation(mockCmd);
+  auditCommand(wsAuthMap, ws, cmd.type, commandValue, 'accepted', undefined, targetAdapterId);
   if (
     !(await runIdempotentLedgerTransition(ws, idempotencyKey, (key) =>
       completePhysicalCommandReplay(key, key, 'succeeded', 200, { accepted: true }),
@@ -501,7 +530,7 @@ export async function handleWsCommand(
 
 async function dispatchLiveCommand(
   ws: WebSocket,
-  command: { type: WSCommandType; value: number | string | boolean },
+  command: ProtocolCommandRequest,
   wsAuthMap: WeakMap<WebSocket, AuthenticatedClient>,
   wss: WebSocketServer,
   liveAggregator?: LiveEnergyAggregator,
@@ -509,6 +538,7 @@ async function dispatchLiveCommand(
 ): Promise<void> {
   const result = await dispatchProtocolCommand(command);
   const dispatchOutcome = resolveProtocolDispatchOutcome(result);
+  const resolvedTargetId = result.adapterId ?? command.targetAdapterId;
 
   if (dispatchOutcome === 'unknown' && idempotencyKey) {
     if (
@@ -525,6 +555,7 @@ async function dispatchLiveCommand(
       command.value,
       'rejected_dispatch',
       result.error ?? 'Hardware outcome unknown after dispatch',
+      resolvedTargetId,
     );
     safeSend(ws, {
       type: 'ERROR',
@@ -552,6 +583,7 @@ async function dispatchLiveCommand(
       command.value,
       'rejected_validation',
       result.error ?? 'No live adapter handles this command',
+      resolvedTargetId,
     );
     safeSend(ws, {
       type: 'ERROR',
@@ -577,12 +609,13 @@ async function dispatchLiveCommand(
       command.value,
       'rejected_dispatch',
       result.error ?? 'Command failed',
+      resolvedTargetId,
     );
     safeSend(ws, { type: 'ERROR', error: result.error ?? 'Command failed' });
     return;
   }
 
-  auditCommand(wsAuthMap, ws, command.type, command.value, 'accepted');
+  auditCommand(wsAuthMap, ws, command.type, command.value, 'accepted', undefined, resolvedTargetId);
   if (
     !(await runIdempotentLedgerTransition(ws, idempotencyKey, (key) =>
       completePhysicalCommandReplay(key, key, 'succeeded', 200, { accepted: true }),
