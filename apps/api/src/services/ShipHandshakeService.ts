@@ -231,14 +231,15 @@ function getPeerCertificateSKI(peerCertificate: SHIPPeerCertificate): string {
 
 const HEX_CHAR_MAP = new Map<string, string>([...'0123456789abcdef'].map((c) => [c, c]));
 
-/** Reconstruct a lowercase hex SKI strictly from static hex literals for safe logging. */
+/** Reconstruct a lowercase hex SKI strictly from static literals for safe logging. */
 function formatSkiForLog(ski: string): string {
+  if (ski.length === 0) return 'invalid-ski';
+  const limit = Math.min(ski.length, 64);
   let out = '';
-  for (let i = 0; i < ski.length && out.length < 64; i++) {
-    const ch = HEX_CHAR_MAP.get((ski[i] ?? '').toLowerCase());
-    if (ch !== undefined) out += ch;
+  for (let i = 0; i < limit; i++) {
+    out += HEX_CHAR_MAP.get((ski[i] ?? '').toLowerCase()) ?? '?';
   }
-  return out || 'invalid-ski';
+  return out;
 }
 
 /** In-flight handshake sessions keyed by SKI */
