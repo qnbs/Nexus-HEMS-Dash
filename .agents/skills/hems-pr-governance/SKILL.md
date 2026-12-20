@@ -38,5 +38,5 @@ Never merge until **all** of the following hold on the exact current head SHA:
 2. Fast-forward local `main`, delete the local feature branch, and verify:
    - Commit GPG signature (`git log -1 --show-signature`)
    - Exact parent SHA and identical tree (`git rev-parse HEAD^{tree} <pr-head>^{tree}`)
-   - Zero rule bypasses via `gh api repos/qnbs/Nexus-HEMS-Dash/rulesets/rule-suites?per_page=5` (`result == "pass"`)
+   - Zero rule bypasses for the merged SHA via `gh api --paginate 'repos/qnbs/Nexus-HEMS-Dash/rulesets/rule-suites?ref=refs%2Fheads%2Fmain' --jq '[.[] | select(.after_sha == "<merged-main-sha>")]'` (`result == "pass"`, not `"bypass"`)
 3. Verify resulting-`main` push workflows and live Pages `https://qnbs.github.io/Nexus-HEMS-Dash/build-info.json` match the merged `main` SHA, then post a concise English receipt on the tracked GitHub issue.
