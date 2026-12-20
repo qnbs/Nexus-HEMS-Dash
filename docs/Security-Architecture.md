@@ -281,14 +281,14 @@ Use `READ_ONLY_MODE=true` for commissioning, incident investigation, certificati
 | **CodeQL**             | Static analysis (JavaScript/TypeScript)                               |
 | **Syft SBOM**          | SPDX SBOM generation for frontend/backend images and source (`sbom-scan.yml`) |
 | **pnpm audit**         | Production dependency audit (`sbom-scan.yml`, `--audit-level=high`)           |
-| **Grype / Snyk**       | Container/filesystem CVE scanning — Grype in `sbom-scan.yml` + `container-publish.yml` (critical, blocking, `.grype.yaml` targeted ignores) |
+| **Grype**       | Container/filesystem CVE scanning — Grype in `sbom-scan.yml` + `container-publish.yml` (critical, blocking, `.grype.yaml` targeted ignores) |
 | **Grype policy**       | `.grype.yaml` + `docs/Supply-Chain-Grype-Policy.md` — CVE-specific exceptions only (no global `only-fixed`) |
 | **Cosign**             | Keyless image signing + SLSA provenance on GHCR publish (`container-publish.yml`) |
 | **Gitleaks**           | Secret detection (pre-commit + CI)                                    |
 | **anti-trojan-source** | Unicode Bidi character detection                                      |
 | **pnpm audit**         | Dependency vulnerability check                                        |
 | **OpenSSF Scorecard**  | Supply chain security rating                                          |
-| **Renovate**           | Automated dependency updates                                          |
+| **Dependabot**           | Automated dependency updates                                          |
 | **Chromatic**          | Visual regression + Storybook CI                                      |
 
 #### Grype exception policy
@@ -298,14 +298,14 @@ Blocking scans use **full critical severity** (not `only-fixed: true`). Known up
 ### Runtime Governance
 
 - Production containers and release workflows are pinned to Node.js 24 LTS
-- Deploy workflow requires explicit manual confirmation token before GitHub Pages rollout
+- Pushes to main publish Pages after CI passes for that SHA. Manual dispatch requires `DEPLOY`.
 - `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true` environment variable set across all CI workflows
 
 ### Dependency Pinning
 
 - All GitHub Actions pinned to commit SHA (not tags)
 - `pnpm-lock.yaml` committed; `pnpm install --frozen-lockfile` in CI
-- Renovate auto-updates with lockfile maintenance
+- Dependabot proposes dependency updates for review under ADR-032.
 - Helm chart supports immutable digest-based image references (`repository@sha256:...`) for auditable rollouts
 
 ### Docker Security

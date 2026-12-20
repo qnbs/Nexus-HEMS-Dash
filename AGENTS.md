@@ -43,7 +43,7 @@ Do not embed German (or other) inline `t('key', 'fallback')` strings in componen
 
 | File | Purpose |
 |---|---|
-| `package.json` | Root manifest; defines shared scripts, `packageManager: "pnpm@10.34.4"`, `pnpm.overrides`, `engines`. |
+| `package.json` | Root manifest; defines shared scripts, `packageManager: "pnpm@10.34.10"`, `pnpm.overrides`, `engines`. |
 | `pnpm-workspace.yaml` | Workspaces `apps/*` and `packages/*`; pnpm **catalog** for shared dependency versions (`react`, `react-dom`, `typescript`, `zod`, `jose`, `mqtt`, `tsx`, `@types/node`). |
 | `turbo.json` | Turborepo task graph (`build`, `dev`, `type-check`, `lint`, `test:run`, `test:e2e`, `size`, etc.). |
 | `tsconfig.base.json` | Ultra-strict base: `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitReturns`, `noUnusedLocals`, `declarationMap`, `sourceMap`. |
@@ -71,7 +71,7 @@ Do not embed German (or other) inline `t('key', 'fallback')` strings in componen
 |---|---|
 | Language | TypeScript ~5.8.3 (strict), ESM only (`"type": "module"`). |
 | Runtime | Node.js 24 LTS production baseline; minimum `>=22.22.1`. |
-| Package manager | pnpm 10.34.4 via Corepack. |
+| Package manager | pnpm 10.34.10 via Corepack. |
 | Frontend framework | React 19.2.7, React Router DOM v7, TanStack Query v5, Zustand 5. |
 | Build tool | Vite 8 (Rolldown), `vite-plugin-pwa`, React Compiler via `@rolldown/plugin-babel`. |
 | Styling | Tailwind CSS v4 (`@import 'tailwindcss'` in `apps/web/src/index.css`), design tokens in `apps/web/src/design-tokens.ts`. |
@@ -265,7 +265,7 @@ Two Zustand stores, deliberately separated:
 |---|---|---|---|
 | Unit / integration | Vitest v4 | `apps/web/vitest.config.ts` (jsdom, globals, React Compiler), `apps/api/vitest.config.ts` (Node env) | Web tests in `src/tests/*.test.{ts,tsx}`; API tests co-located or in `src/tests/`. |
 | Coverage | `@vitest/coverage-v8` | Web: statements 78%, branches 71.9%, functions 70%, lines 80%. API: statements 55%, branches 46%, functions 62%, lines 55%. | Web coverage is enforced in CI via `check-coverage-baseline.mjs`; API coverage thresholds are in config but ratcheting is tracked separately. |
-| E2E | Playwright | `apps/web/playwright.config.ts` | Local Chromium only; CI runs Chromium + Firefox. Base URL `http://127.0.0.1:4173/Nexus-HEMS-Dash/`. Service workers blocked; reduced motion. |
+| E2E | Playwright | `apps/web/playwright.config.ts` | Local Chromium only; CI runs Chromium. Firefox requires a separate run. Base URL `http://127.0.0.1:4173/Nexus-HEMS-Dash/`. Service workers blocked; reduced motion. |
 | a11y | `@axe-core/playwright` | `tests/e2e/accessibility.spec.ts` | WCAG 2.2 AA scans. |
 | Fuzz / property-based | `fast-check` | `apps/web/src/tests/security-fuzz.test.ts` | Runs with `pnpm test:fuzz`. |
 | Lighthouse | Lighthouse CI | `apps/web/lighthouserc.json` | Performance ≥ 85%, accessibility ≥ 90%, best-practices ≥ 90%, SEO ≥ 92%; FCP ≤ 3000 ms, LCP ≤ 4000 ms, TBT ≤ 400 ms, CLS ≤ 0.1. |
@@ -333,7 +333,7 @@ Two Zustand stores, deliberately separated:
 
 - `pnpm audit` gates in CI; security workflows run CodeQL, Semgrep, Gitleaks, anti-trojan-source, and SBOM/Grype scans.
 - SLSA Level 3 build-provenance attestations on `main` builds.
-- SHA-pinned GitHub Actions; Renovate owns npm/docker/cargo updates, Dependabot owns Actions only.
+- SHA-pinned GitHub Actions; Dependabot proposes Actions, pnpm, Cargo, Docker and Compose updates under ADR-032.
 
 ---
 
@@ -391,7 +391,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | `lighthouse.yml` | PR, manual | Lighthouse CI budgets. |
 | `chromatic.yml` | PR, manual | Storybook visual regression. |
 | `scorecard.yml` | weekly | OpenSSF Scorecard. |
-| `renovate.yml` | daily | Self-hosted Renovate. |
+| [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
 | `coderabbit-rereview.yml` | PR push | Requests CodeRabbit re-review automatically. |
 
 ### PR review automation (CodeRabbit)

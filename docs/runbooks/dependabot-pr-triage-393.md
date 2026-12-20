@@ -1,29 +1,31 @@
 # Dependabot PR triage (#393)
 
-**Date:** 2026-11-04 (post Wave A merges)  
-**Canonical npm updates:** Renovate (`renovate.yml`) — prefer Renovate for application dependencies.
+[ADR-032](../adr/ADR-032-dependabot-ownership.md) assigns version updates to
+[Dependabot](../../.github/dependabot.yml). All schedules are weekly.
+Limits apply to open version-update PRs. Security updates have a separate queue.
 
-## Superseded by batch PR (close after merge)
+| Day | Ecosystem | Directory | Limit | Verify |
+| --- | --- | --- | ---: | --- |
+| Monday | GitHub Actions | `/` | 5 | Full commit pins and matching action versions |
+| Tuesday | npm | `/` | 2 | Shared pnpm lockfile, workspace importers and catalog |
+| Wednesday | Cargo | `/apps/web/src-tauri` | 1 | Rust toolchain, Tauri plugins and platform builds |
+| Thursday | Docker | `/` | 1 | Both Dockerfiles, base digests and image scans |
+| Friday | Docker Compose | `/` | 1 | Development and production image references |
 
-| PR | Topic | Disposition |
-| --- | --- | --- |
-| #380 | `ossf/scorecard-action` v2.4.4 | Integrated in `cursor/ci-actions-dependabot-sync-79f6` |
-| #381 | `docker/login-action` v4.6.0 | Same batch |
-| #382 | `actions/checkout` v7.0.1 | Same batch |
-| #383 | `docker/build-push-action` v7.4.0 | Same batch (major — CI must pass) |
-| #384 | `actions/cache/save` v6.1.0 | Same batch |
+## Investigate a stalled queue
 
-## Separate triage
+1. Inspect [update logs](https://github.com/qnbs/Nexus-HEMS-Dash/network/updates).
+   Record the ecosystem, revision, processed manifests and first error in #393.
+   Check the PR limit and existing branches before requesting a retry.
+2. For npm, confirm a single Node major in `.nvmrc` and use Corepack with the
+   root `packageManager` version. Check `pnpm install --frozen-lockfile` and
+   both production and full audits. Compare catalog entries with the lockfile.
+3. Check each intended file against the updater log. Track missing discovery
+   separately, including Dockerfile.server, Compose variants and transitive
+   overrides. Use a focused manual PR for uncovered updates.
+4. Review majors separately. Verify fixes against fresh main alerts in #430.
+   Follow the [merge procedure](pr-review-correction-loop.md) for every PR.
+   Never merge an update on a green updater job alone.
 
-| PR | Disposition |
-| --- | --- |
-| #385 | npm group — **defer** to Renovate unless audit-critical; Dependabot npm PRs duplicate Renovate ownership per `DEVOPS.md`. Close with comment if versions already on `main` or superseded. |
-| #373 | Draft ledger doc — **conflicts** with post-recovery `main`; close as superseded by #402 / merged runbooks unless maintainer revives content manually. |
-
-## After batch merge (#407 on `main`)
-
-- Container promotion evidenced on `898162f` / `3de2b5d` — see `container-image-provenance-392.md`.
-- Dependabot PRs **#380–#385** — close on GitHub if still open (content superseded by #407 / #409).
-- **#373** — close as superseded by #402 runbooks unless revived manually.
-
-**Status (2026-11-04):** npm/application deps remain **Renovate-owned**; Dependabot limited to Actions (batch merged).
+The [October inventory](../Dependabot-Inventory-2026-10-03.md) records the
+previous configuration. Its Renovate ownership has been retired.
