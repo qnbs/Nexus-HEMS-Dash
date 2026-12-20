@@ -14,16 +14,21 @@ One admin was listed on December 20, 2026. GitHub requires zero approving review
 2. Check the effective policy and the actual check publishers. Use a full SHA from the reviewed evidence.
 
 ```bash
-set -eo pipefail
+set -euo pipefail
 repo=qnbs/Nexus-HEMS-Dash
-gh api --paginate --slurp "repos/$repo/rules/branches/main?per_page=100" | jq -e add | jq -e -f .github/scripts/main-rules.jq
-gh pr view "$pr" --json headRefOid,baseRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,autoMergeRequest
-gh pr checks "$pr" --required
+read -rp 'PR number to verify > ' pr
+read -rp 'Full reviewed head SHA > ' head
+[[ "$pr" =~ ^[1-9][0-9]*$ && "$head" =~ ^[0-9a-f]{40}$ ]] || exit 1
+gh api --paginate "repos/$repo/rules/branches/main?per_page=100" |
+  jq -se 'add | select(type == "array" and length > 0)' | jq -e -f .github/scripts/main-rules.jq
+current=$(gh pr view "$pr" --repo "$repo" --json headRefOid,baseRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,autoMergeRequest)
+jq -e --arg head "$head" 'select(.headRefOid == $head and .baseRefName == "main" and .isDraft == false)' <<< "$current"
+gh pr checks "$pr" --repo "$repo" --required
 gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs[] | [.name,.app.id,.conclusion]'
 ```
 
 3. Stop on conflicts, a stale base, missing checks, pending reviews or an unexplained block. Check classic protection, all effective rules, indexed CodeQL analyses for the current PR merge ref, and review requirements. Never retry a blocked merge via a more privileged API. A 403 leaves evidence unavailable.
-4. After authorization and all gates, use **one** command. With auto-merge enabled, use `gh pr merge "$pr" --squash --auto --match-head-commit "$head"`. The CLI may merge immediately when eligible. For an explicitly authorized immediate squash use `gh pr merge "$pr" --squash --match-head-commit "$head"`. Never use an admin override. A pending request is incomplete. Check the timeline and final head.
+4. After authorization and all gates, use **one** command. With auto-merge enabled, use `gh pr merge "$pr" --repo "$repo" --squash --auto --match-head-commit "$head"`. The CLI may merge immediately when eligible. For an explicitly authorized immediate squash use `gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$head"`. Never use an admin override. A pending request is incomplete. Check the timeline and final head.
 
 ## Verify the result
 

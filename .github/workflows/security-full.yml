@@ -212,8 +212,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/rules/branches/main?per_page=100" |
-            jq -e 'add' | jq -e -f .github/scripts/main-rules.jq
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/rules/branches/main?per_page=100" |
+            jq -se 'add | select(type == "array" and length > 0)' | jq -e -f .github/scripts/main-rules.jq
 
       - name: Check required files exist
         run: |
