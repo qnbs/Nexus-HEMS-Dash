@@ -1,5 +1,5 @@
 import { SET_EV_POWER_ERROR } from '@nexus-hems/shared-types';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearProtocolCommandHandlers,
   dispatchProtocolCommand,
@@ -15,16 +15,21 @@ import { isProtocolCommandHandler } from './protocol-command.js';
 function stubHandler(
   id: string,
   supported: string[],
-  result: { success: boolean; error?: string },
-): IProtocolCommandHandler {
+  result: { handled?: boolean; success: boolean; error?: string },
+): IProtocolCommandHandler & {
+  readonly id: string;
+  sendCommand: ReturnType<typeof vi.fn>;
+} {
+  const sendCommand = vi.fn(async (_command: ProtocolCommandRequest) => ({
+    handled: result.handled ?? true,
+    success: result.success,
+    adapterId: id,
+    ...(result.error ? { error: result.error } : {}),
+  }));
   return {
+    id,
     supportsCommand: (type) => supported.includes(type),
-    sendCommand: async (_command: ProtocolCommandRequest) => ({
-      handled: true,
-      success: result.success,
-      adapterId: id,
-      ...(result.error ? { error: result.error } : {}),
-    }),
+    sendCommand,
   };
 }
 
@@ -38,14 +43,16 @@ describe('ProtocolCommandRouter', () => {
     expect(result).toEqual({ handled: false, success: false });
   });
 
-  it('dispatches to the first handler that supports the command type', async () => {
-    registerProtocolCommandHandler(
-      stubHandler('openems', ['SET_BATTERY_POWER'], { success: true }),
-    );
-    registerProtocolCommandHandler(stubHandler('ocpp', ['SET_EV_POWER'], { success: true }));
+  it('dispatches to the sole handler that supports the command type', async () => {
+    const openems = stubHandler('openems', ['SET_BATTERY_POWER'], { success: true });
+    const ocpp = stubHandler('ocpp', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(openems);
+    registerProtocolCommandHandler(ocpp);
 
     const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 7200 });
     expect(result).toEqual({ handled: true, success: true, adapterId: 'ocpp' });
+    expect(ocpp.sendCommand).toHaveBeenCalledTimes(1);
+    expect(openems.sendCommand).not.toHaveBeenCalled();
     expect(getProtocolCommandHandlerCount()).toBe(2);
   });
 
@@ -96,19 +103,7 @@ describe('ProtocolCommandRouter', () => {
     expect(getProtocolCommandHandlerCount()).toBe(0);
   });
 
-  it('continues when a handler returns handled:false', async () => {
-    const passthrough: IProtocolCommandHandler = {
-      supportsCommand: () => true,
-      sendCommand: async () => ({ handled: false, success: false }),
-    };
-    registerProtocolCommandHandler(passthrough);
-    registerProtocolCommandHandler(stubHandler('ocpp', ['SET_EV_POWER'], { success: true }));
-
-    const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 3000 });
-    expect(result).toEqual({ handled: true, success: true, adapterId: 'ocpp' });
-  });
-
-  it('returns handled failure when the only handler throws', async () => {
+  it('returns handled failure when the sole handler throws', async () => {
     registerProtocolCommandHandler({
       supportsCommand: () => true,
       sendCommand: async () => {
@@ -120,35 +115,176 @@ describe('ProtocolCommandRouter', () => {
     expect(result).toEqual({ handled: true, success: false, error: 'transport down' });
   });
 
-  it('falls through to the next handler when sendCommand throws', async () => {
-    registerProtocolCommandHandler({
-      supportsCommand: () => true,
-      sendCommand: async () => {
-        throw new Error('boom');
-      },
-    });
-    registerProtocolCommandHandler(stubHandler('fallback', ['SET_EV_POWER'], { success: true }));
+  it('fails closed without invoking any handler when multiple handlers support an untargeted command (CID-002)', async () => {
+    const ocpp = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], { success: true });
+    const ha = stubHandler('ha-ws-01', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(ocpp);
+    registerProtocolCommandHandler(ha);
 
-    const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 5000 });
-    expect(result).toEqual({ handled: true, success: true, adapterId: 'fallback' });
+    const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 7200 });
+    expect(result.handled).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/ambiguous/i);
+    expect(result.error).toContain('ha-ws-01');
+    expect(result.error).toContain('ocpp-csms-01');
+    expect(ocpp.sendCommand).not.toHaveBeenCalled();
+    expect(ha.sendCommand).not.toHaveBeenCalled();
   });
 
-  it('returns the last handler error when all supporting handlers throw', async () => {
-    registerProtocolCommandHandler({
-      supportsCommand: () => true,
-      sendCommand: async () => {
-        throw new Error('first');
-      },
-    });
-    registerProtocolCommandHandler({
-      supportsCommand: () => true,
-      sendCommand: async () => {
-        throw new Error('last');
-      },
-    });
+  it('routes strictly to targetAdapterId regardless of registration order (CID-002)', async () => {
+    const ocpp = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], { success: true });
+    const ha = stubHandler('ha-ws-01', ['SET_EV_POWER'], { success: true });
 
-    const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 1 });
-    expect(result).toEqual({ handled: true, success: false, error: 'last' });
+    // Order A: ocpp first, ha second
+    registerProtocolCommandHandler(ocpp);
+    registerProtocolCommandHandler(ha);
+
+    const targetedHa = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 6000,
+      targetAdapterId: 'ha-ws-01',
+    });
+    expect(targetedHa).toEqual({ handled: true, success: true, adapterId: 'ha-ws-01' });
+    expect(ha.sendCommand).toHaveBeenCalledTimes(1);
+    expect(ocpp.sendCommand).not.toHaveBeenCalled();
+
+    // Order B (inverted): ha first, ocpp second
+    clearProtocolCommandHandlers();
+    ha.sendCommand.mockClear();
+    ocpp.sendCommand.mockClear();
+    registerProtocolCommandHandler(ha);
+    registerProtocolCommandHandler(ocpp);
+
+    const targetedOcpp = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 7200,
+      targetAdapterId: 'ocpp-csms-01',
+      chargePointId: 'cp-garage',
+    });
+    expect(targetedOcpp).toEqual({ handled: true, success: true, adapterId: 'ocpp-csms-01' });
+    expect(ocpp.sendCommand).toHaveBeenCalledTimes(1);
+    expect(ocpp.sendCommand).toHaveBeenCalledWith({
+      type: 'SET_EV_POWER',
+      value: 7200,
+      targetAdapterId: 'ocpp-csms-01',
+      chargePointId: 'cp-garage',
+    });
+    expect(ha.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when targetAdapterId is unknown or unregistered/stale (CID-002)', async () => {
+    const ocpp = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], { success: true });
+    const stale = stubHandler('ocpp-csms-stale', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(ocpp);
+    registerProtocolCommandHandler(stale);
+    unregisterProtocolCommandHandler(stale);
+
+    const unknownResult = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 3000,
+      targetAdapterId: 'nonexistent-adapter',
+    });
+    expect(unknownResult.handled).toBe(false);
+    expect(unknownResult.success).toBe(false);
+    expect(unknownResult.error).toMatch(/not registered/i);
+
+    const staleResult = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 3000,
+      targetAdapterId: 'ocpp-csms-stale',
+    });
+    expect(staleResult.handled).toBe(false);
+    expect(staleResult.success).toBe(false);
+    expect(staleResult.error).toMatch(/not registered/i);
+    expect(ocpp.sendCommand).not.toHaveBeenCalled();
+    expect(stale.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when targetAdapterId does not support the command type (CID-002)', async () => {
+    const openems = stubHandler('openems-01', ['SET_BATTERY_POWER'], { success: true });
+    const ocpp = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(openems);
+    registerProtocolCommandHandler(ocpp);
+
+    const result = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 5000,
+      targetAdapterId: 'openems-01',
+    });
+    expect(result.handled).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.adapterId).toBe('openems-01');
+    expect(result.error).toMatch(/does not support/i);
+    expect(openems.sendCommand).not.toHaveBeenCalled();
+    expect(ocpp.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when multiple registered handlers share the same targetAdapterId (CID-002)', async () => {
+    const first = stubHandler('ocpp-dup', ['SET_EV_POWER'], { success: true });
+    const second = stubHandler('ocpp-dup', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(first);
+    registerProtocolCommandHandler(second);
+
+    const result = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 4000,
+      targetAdapterId: 'ocpp-dup',
+    });
+    expect(result.handled).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/ambiguous/i);
+    expect(first.sendCommand).not.toHaveBeenCalled();
+    expect(second.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it('never falls through to another handler when the targeted handler throws or returns handled:false (CID-002)', async () => {
+    const throwingSend = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const primary: IProtocolCommandHandler = {
+      id: 'ocpp-csms-01',
+      supportsCommand: (type) => type === 'SET_EV_POWER',
+      sendCommand: throwingSend,
+    };
+    const fallback = stubHandler('ha-ws-01', ['SET_EV_POWER'], { success: true });
+    registerProtocolCommandHandler(primary);
+    registerProtocolCommandHandler(fallback);
+
+    const throwResult = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 5000,
+      targetAdapterId: 'ocpp-csms-01',
+    });
+    expect(throwResult).toEqual({
+      handled: true,
+      success: false,
+      adapterId: 'ocpp-csms-01',
+      error: 'boom',
+    });
+    expect(throwingSend).toHaveBeenCalledTimes(1);
+    expect(fallback.sendCommand).not.toHaveBeenCalled();
+
+    clearProtocolCommandHandlers();
+    fallback.sendCommand.mockClear();
+    const passthrough = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], {
+      handled: false,
+      success: false,
+    });
+    registerProtocolCommandHandler(passthrough);
+    registerProtocolCommandHandler(fallback);
+
+    const unhandledResult = await dispatchProtocolCommand({
+      type: 'SET_EV_POWER',
+      value: 5000,
+      targetAdapterId: 'ocpp-csms-01',
+    });
+    expect(unhandledResult).toEqual({
+      handled: false,
+      success: false,
+      adapterId: 'ocpp-csms-01',
+    });
+    expect(passthrough.sendCommand).toHaveBeenCalledTimes(1);
+    expect(fallback.sendCommand).not.toHaveBeenCalled();
   });
 
   it('rejects invalid command payloads before dispatching', async () => {

@@ -33,6 +33,10 @@ const ReplayBodySchema = z.object({
   type: z.enum(['ev-control', 'hp-control', 'battery-control']),
   payload: z.record(z.string(), z.unknown()).default({}),
   envelope: OfflineReplayEnvelopeSchema,
+  /** Optional canonical adapter instance id for explicit backend target routing (CID-002). */
+  targetAdapterId: z.string().trim().min(1).max(128).optional(),
+  /** Optional OCPP charge point id when multiple stations share one CSMS adapter. */
+  chargePointId: z.string().trim().min(1).max(128).optional(),
 });
 
 type ReplayBody = z.infer<typeof ReplayBodySchema>;
@@ -83,11 +87,18 @@ async function dispatchLiveCommandReplay(
     watts: number;
     commandId: string;
     idempotencyKey: string;
+    targetAdapterId?: string;
+    chargePointId?: string;
   },
 ): Promise<void> {
-  const { type, wsType, watts, commandId, idempotencyKey } = params;
+  const { type, wsType, watts, commandId, idempotencyKey, targetAdapterId, chargePointId } = params;
   try {
-    const result = await dispatchProtocolCommand({ type: wsType, value: watts });
+    const result = await dispatchProtocolCommand({
+      type: wsType,
+      value: watts,
+      ...(targetAdapterId ? { targetAdapterId } : {}),
+      ...(chargePointId ? { chargePointId } : {}),
+    });
     const dispatchOutcome = resolveProtocolDispatchOutcome(result);
     if (dispatchOutcome === 'unknown') {
       const unknownBody = {
@@ -199,7 +210,7 @@ export function createCommandsRoutes(): Router {
         return;
       }
 
-      const { type, payload, envelope } = parsed;
+      const { type, payload, envelope, targetAdapterId, chargePointId } = parsed;
       const wsType = OFFLINE_ACTION_WS_TYPE[type];
       const watts = extractOfflineCommandWatts(payload);
 
@@ -233,6 +244,8 @@ export function createCommandsRoutes(): Router {
           watts,
           commandId: envelope.commandId,
           idempotencyKey: envelope.idempotencyKey,
+          ...(targetAdapterId ? { targetAdapterId } : {}),
+          ...(chargePointId ? { chargePointId } : {}),
         });
         return;
       }

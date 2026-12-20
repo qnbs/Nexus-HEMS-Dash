@@ -39,6 +39,8 @@ export interface CommandAuditEntry {
   value: number | string | boolean | null;
   outcome: CommandOutcome;
   reason?: string | undefined;
+  /** Optional target adapter id specified by the caller (CID-002 correlation). */
+  targetAdapterId?: string | undefined;
   /** Effective ADAPTER_MODE at execution time ('mock' | 'live'). */
   mode: string;
 }

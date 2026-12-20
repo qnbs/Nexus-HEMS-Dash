@@ -158,4 +158,50 @@ describe('commands routes', () => {
       delete process.env.ALLOW_LIVE_HARDWARE;
     }
   });
+
+  it('forwards targetAdapterId and chargePointId on live replay (CID-002)', async () => {
+    process.env.ADAPTER_MODE = 'live';
+    process.env.ALLOW_LIVE_HARDWARE = 'true';
+
+    vi.resetModules();
+    const router = await import('../protocols/ProtocolCommandRouter.js');
+    const dispatchSpy = vi.spyOn(router, 'dispatchProtocolCommand').mockResolvedValue({
+      handled: true,
+      success: true,
+      adapterId: 'ocpp-csms-01',
+    });
+    const { createCommandsRoutes: createLiveRoutes } = await import('../routes/commands.routes.js');
+
+    try {
+      const bearer = await signToken({ sub: 'writer', scope: 'readwrite' }, '1h');
+      const envelope = replayEnvelope('replay-targeted-1');
+      const app = express();
+      app.use(express.json());
+      app.use(createLiveRoutes());
+      const res = await supertest(app)
+        .post('/api/commands/replay')
+        .set('Authorization', `Bearer ${bearer}`)
+        .set('X-Idempotency-Key', 'replay-targeted-1')
+        .send({
+          type: 'ev-control',
+          payload: { powerW: 6600 },
+          envelope,
+          targetAdapterId: 'ocpp-csms-01',
+          chargePointId: 'cp-02',
+        })
+        .expect(200);
+
+      expect(res.body).toMatchObject({ ok: true, mode: 'live', value: 6600 });
+      expect(dispatchSpy).toHaveBeenCalledWith({
+        type: 'SET_EV_POWER',
+        value: 6600,
+        targetAdapterId: 'ocpp-csms-01',
+        chargePointId: 'cp-02',
+      });
+    } finally {
+      dispatchSpy.mockRestore();
+      delete process.env.ADAPTER_MODE;
+      delete process.env.ALLOW_LIVE_HARDWARE;
+    }
+  });
 });

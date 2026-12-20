@@ -376,6 +376,10 @@ export const WSCommandSchema = z
     value: z.union([z.number().finite(), z.string(), z.boolean()]),
     /** Optional replay key — duplicate WS commands within TTL skip mock mutation. */
     idempotencyKey: z.string().min(1).max(128).optional(),
+    /** Optional canonical adapter instance id for explicit backend target routing (CID-002). */
+    targetAdapterId: z.string().trim().min(1).max(128).optional(),
+    /** Optional OCPP charge point id when multiple stations share one CSMS adapter. */
+    chargePointId: z.string().trim().min(1).max(128).optional(),
   })
   .superRefine((cmd, ctx) => {
     refineWsCommandValue(cmd.type, cmd.value, (message) => {
