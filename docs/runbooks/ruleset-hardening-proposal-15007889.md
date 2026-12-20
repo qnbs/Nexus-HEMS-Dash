@@ -1,34 +1,39 @@
-# Ruleset hardening proposal — ruleset 15007889 (#390)
+# Main rules and squash merges (#390)
 
-**Status:** proposal only — requires repository admin approval before applying.  
-**Ruleset:** https://github.com/qnbs/Nexus-HEMS-Dash/rules/15007889
+[Ruleset 15007889](https://github.com/qnbs/Nexus-HEMS-Dash/rules/15007889) applies to the default branch. Version 63734968 requires signed commits, a PR, resolved conversations, an up-to-date branch, [three Actions checks](pr-status-checks.md) and CodeQL protection for critical security alerts and standard errors. It blocks creation, deletion and force pushes.
 
-## Current strengths (keep)
+## What happened on #474
 
-- Required signed commits
-- Required checks: `✅ CI Passed`, `lighthouse`, `🎭 E2E Tests`, CodeQL
-- Block force pushes on `main`
+The [incident record](https://github.com/qnbs/Nexus-HEMS-Dash/issues/390#issuecomment-7885668766) links the saved versions and rule suite. The prior `update` rule required a bypass even for compliant PRs. The ordinary SHA-bound REST squash succeeded through an existing bypass. Only `update` failed. GitHub accepted all three CodeQL analyses. The timeline shows the pending auto-squash request but exposes no scheduler trace.
 
-## Observed gaps (2026-11-04 audit)
+One admin was listed on December 20, 2026. GitHub requires zero approving reviews. Explicit maintainer authorization and review quiescence remain mandatory. Repository roles 2, 4 and 5 and integration 1210556 retain always-bypass access pending ownership and release review. Never rely on those exemptions for routine merges.
 
-| Setting | Current | Risk |
-|---------|---------|------|
-| Required approving reviews | `0` | Changes can land without human review |
-| Required review thread resolution | `false` | Bot/human threads can remain open at merge |
-| Strict required status checks | `false` | Stale check success may count |
-| Bypass actors | multiple `always` | Routine bypass of protections |
+## Before merging
 
-## Recommended target (solo-maintainer aware)
+1. Complete [the review loop](pr-review-correction-loop.md#7-step-4--exit-criteria-ready-to-merge). Record the approved head and base, confirm the base is current, and inspect any existing auto-merge request. A head change invalidates the review. Stop a pending request if the head changes or new findings arrive.
+2. Check the effective policy and the actual check publishers. Use a full SHA from the reviewed evidence.
 
-1. **Required approvals:** `1` from a reviewer who is **not** the PR author (GitHub does not count the author's own approval). Solo maintainers need a second trusted reviewer account, org bot approval, or a documented break-glass ruleset exception — not an implicit self-approve.
-2. **Review thread resolution:** `true` (aligns with `docs/runbooks/pr-review-correction-loop.md`).
-3. **Strict status checks:** `true` — checks must pass on **latest** head SHA.
-4. **Bypass actors:** remove `always` bypass except break-glass admin; document each retained bypass in `DEVOPS.md`.
-5. **Optional:** enable CODEOWNERS review for `apps/api/src/ws/`, `apps/web/src/core/command-safety.ts`, protocol adapters.
+```bash
+set -eo pipefail
+repo=qnbs/Nexus-HEMS-Dash
+gh api --paginate --slurp "repos/$repo/rules/branches/main?per_page=100" | jq -e add | jq -e -f .github/scripts/main-rules.jq
+gh pr view "$pr" --json headRefOid,baseRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,autoMergeRequest
+gh pr checks "$pr" --required
+gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs[] | [.name,.app.id,.conclusion]'
+```
 
-## Rollback
+3. Stop on conflicts, a stale base, missing checks, pending reviews or an unexplained block. Check classic protection, all effective rules, indexed CodeQL analyses for the current PR merge ref, and review requirements. Never retry a blocked merge via a more privileged API. A 403 leaves evidence unavailable.
+4. After authorization and all gates, use **one** command. With auto-merge enabled, use `gh pr merge "$pr" --squash --auto --match-head-commit "$head"`. The CLI may merge immediately when eligible. For an explicitly authorized immediate squash use `gh pr merge "$pr" --squash --match-head-commit "$head"`. Never use an admin override. A pending request is incomplete. Check the timeline and final head.
 
-Export current ruleset JSON from GitHub UI before edits; restore prior JSON if release or hotfix velocity is blocked.
+## Verify the result
+
+- Match the merged PR head, base and merge commit. Require a verified signature, expected parent and identical Git trees for the current reviewed head and squash.
+- Find the main rule suite by `after_sha` via `gh api --paginate "repos/$repo/rulesets/rule-suites?ref=refs%2Fheads%2Fmain&rule_suite_result=all&per_page=100"`. Inspect `repos/$repo/rulesets/rule-suites/$id`. Require `pass` and inspect each evaluation. Record any bypass in #390 immediately.
+- Verify CI, Security Full, CodeQL ingestion, SBOM, image signing and attestations on the merge SHA. Check Deploy and the published `build-info.json`. Track scheduled freshness separately.
+
+## Recovery
+
+Before a change, export the ruleset and compare its writable fields to the latest history version. Version 48317951 is the pre-incident backup. Retrieve it through `repos/$repo/rulesets/15007889/history/48317951` under `.state`. With explicit authorization, restore only the intended fields after comparing the current version and then verify the effective rules again. Restoring `update` would reintroduce the block.
 
 ## Actions policy — `pull_request_target` (2026-12-02)
 
@@ -40,29 +45,3 @@ GitHub rulesets can include **Actions policies → Restrict events**. If evaluat
 | **Maintainer-only** | Rules → ruleset **15007889** → **Actions policies** → allow `pull_request_target` for a named workflow (only if fork PR labeling with elevated context is required). See [GitHub guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#managing-github-actions-permissions-for-your-repository). |
 
 Do not re-introduce `pull_request_target` without a documented threat model (untrusted fork code + write token).
-
-## Out of scope for agents
-
-Cloud agents must **not** change ruleset settings without explicit maintainer authorization.
-
----
-
-## Operational note — Code scanning rule and merge `BLOCKED` (2026-11-06)
-
-GitHub exposes ruleset **15007889** with a **`code_scanning`** rule: **CodeQL** must meet configured thresholds (**critical** security alerts and **errors** for standard severity). This is independent of green CI workflow runs.
-
-### Symptoms
-
-- `gh pr view <n> --json mergeStateStatus` returns **`BLOCKED`** while `mergeable` is **`MERGEABLE`** and required workflow checks are green.
-- REST merge (`gh pr merge`) fails with “base branch policy prohibits the merge” without naming a missing check.
-- If `gh pr merge --auto` fails with `enablePullRequestAutoMerge`, turn on **Allow auto-merge** under **Settings → General** (repo or org); that is separate from the `code_scanning` rule.
-
-### Maintainer actions
-
-1. **Security** tab → **Code scanning** → triage **CodeQL** (and Semgrep if applicable): fix, dismiss with reason, or mark false positives per org policy until the ruleset’s `code_scanning` evaluation passes for the PR’s head commit.
-2. If the UI shows stale or contradictory state, re-run **CodeQL Advanced** on the branch after triage.
-3. Per [pr-review-correction-loop.md](pr-review-correction-loop.md): agents cannot verify alert counts via `gh api .../code-scanning/alerts` (often **403** on integration tokens); rely on the **Security** tab or a maintainer token.
-
-### Agent policy alignment
-
-Per **AGENTS.md** §15: use the normal merge path first (UI or `gh pr merge` without flags) once **review quiescence** and **ruleset evaluation** pass. Use **`--admin`** only when the **maintainer explicitly asks** and the repo’s bypass list / your role allows it (e.g. Cursor app bypass)—never to skip quiescence or green required checks.

@@ -304,7 +304,7 @@ re-request `@coderabbitai review`.
 Merge to `main` is allowed **only** when **review quiescence** (§1.1) is reached **and**:
 
 - [ ] All **required** GitHub checks green on the **latest** commit.
-- [ ] **Branch ruleset evaluation passes** — e.g. ruleset **15007889** includes a **`code_scanning`** rule (CodeQL thresholds). `mergeStateStatus: BLOCKED` with green CI often means open Code scanning alerts or failed tool evaluation; see [ruleset-hardening-proposal-15007889.md](ruleset-hardening-proposal-15007889.md) § Operational note.
+- [ ] Effective main rules pass the [governance checks](ruleset-hardening-proposal-15007889.md). Investigate every unexplained block before merging.
 - [ ] Every review bot has **finished** on the latest SHA (not "in progress" / "queued").
 - [ ] **Zero** unresolved GitHub review threads (inline), **all severities** including nitpick.
 - [ ] CodeRabbit outside-diff fetch run on latest SHA and **zero** unaddressed items:
@@ -316,7 +316,7 @@ Merge to `main` is allowed **only** when **review quiescence** (§1.1) is reache
 - [ ] A fix push after the last review round did **not** produce new actionable comments
       (quiescence confirmed).
 - [ ] `FEATURE_STATUS.md` / audit docs updated if feature status changed.
-- [ ] **Merge:** maintainer in the UI, or `gh pr merge <n> --<method> --auto` when **Allow auto-merge** is on and the maintainer asked the agent to queue the merge (still only after quiescence + green required checks + passing ruleset). Agents use the merge method allowed on `main` (often **squash** only).
+- [ ] Obtain explicit maintainer authorization and use the [SHA-bound squash procedure](ruleset-hardening-proposal-15007889.md). Verify the post-merge rule suite and deployment.
 
 ---
 
