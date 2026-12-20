@@ -12,7 +12,7 @@ export const createHelpTabKeyHandler = <T extends string>(
     const currentIndex = tabs.findIndex((tab) => tab.key === activeTab);
     if (currentIndex < 0) return;
 
-    let nextIndex = currentIndex;
+    let nextIndex: number;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       nextIndex = (currentIndex + 1) % tabs.length;
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {

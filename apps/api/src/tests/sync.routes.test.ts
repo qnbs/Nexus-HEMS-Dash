@@ -156,6 +156,26 @@ describe('sync routes', () => {
       .expect(400);
   });
 
+  it('PUT /api/settings rejects prototype-pollution keys', async () => {
+    const bearer = await signToken({ sub: 'writer', scope: 'readwrite' }, '1h');
+    const agent = buildApp();
+
+    await agent
+      .put('/api/settings')
+      .set('Authorization', `Bearer ${bearer}`)
+      .set('Content-Type', 'application/json')
+      .send('{"__proto__":{"polluted":true},"compactMode":true}')
+      .expect(400);
+
+    await agent
+      .put('/api/settings')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({ constructor: { prototype: { polluted: true } } })
+      .expect(400);
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it('PUT /api/settings rejects an empty patch', async () => {
     const bearer = await signToken({ sub: 'writer', scope: 'readwrite' }, '1h');
     await buildApp()

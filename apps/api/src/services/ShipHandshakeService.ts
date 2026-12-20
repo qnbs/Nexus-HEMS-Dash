@@ -229,6 +229,19 @@ function getPeerCertificateSKI(peerCertificate: SHIPPeerCertificate): string {
 
 // ─── Active Sessions ───────────────────────────────────────────────
 
+const HEX_CHAR_MAP = new Map<string, string>([...'0123456789abcdef'].map((c) => [c, c]));
+
+/** Reconstruct a lowercase hex SKI strictly from static literals for safe logging. */
+function formatSkiForLog(ski: string): string {
+  if (ski.length === 0) return 'invalid-ski';
+  const limit = Math.min(ski.length, 64);
+  let out = '';
+  for (let i = 0; i < limit; i++) {
+    out += HEX_CHAR_MAP.get((ski[i] ?? '').toLowerCase()) ?? '?';
+  }
+  return out;
+}
+
 /** In-flight handshake sessions keyed by SKI */
 const sessions = new Map<string, SHIPHandshakeEntry>();
 
@@ -268,7 +281,7 @@ export async function initiateHandshake(ski: string, hostname: string, port = 47
 
   // Run handshake asynchronously — errors update state to 'failed'
   runHandshake(entry).catch((err: unknown) => {
-    console.error('[SHIP] Unexpected error in handshake for', ski, err);
+    console.error('[SHIP] Unexpected error in handshake for', formatSkiForLog(ski), err);
     entry.state = 'failed';
     entry.message = String(err);
     cleanupSession(entry);

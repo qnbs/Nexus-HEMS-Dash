@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   invalidateExecConfigCache,
   listAvailableScripts,
@@ -68,8 +68,55 @@ describe('ExecService', () => {
 
     it('blocks command scripts when READ_ONLY_MODE is active', async () => {
       process.env.READ_ONLY_MODE = 'true';
-      const result = await runCommandScript({ scriptId: 'read_meter', commandType: 'SET_X' });
-      expect(result.success).toBe(false);
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      try {
+        const listed = await runCommandScript({
+          scriptId: 'read_meter',
+          commandType: 'SET_X',
+        });
+        expect(listed.success).toBe(false);
+        expect(infoSpy).toHaveBeenCalledWith(
+          '[ExecService] Command blocked — READ_ONLY_MODE active',
+          'read_meter',
+        );
+
+        const forged = await runCommandScript({
+          scriptId: 'read_meter\r\nforged-log-line',
+          commandType: 'SET_X',
+        });
+        expect(forged.success).toBe(false);
+        expect(infoSpy).toHaveBeenLastCalledWith(
+          '[ExecService] Command blocked — READ_ONLY_MODE active',
+          'unlisted',
+        );
+      } finally {
+        infoSpy.mockRestore();
+      }
+    });
+
+    it('sanitizes control characters when logging script execution failures', async () => {
+      invalidateExecConfigCache();
+      process.env.EXEC_SCRIPTS_CONFIG = JSON.stringify({
+        scripts: {
+          failing_script: {
+            command: 'node',
+            commandArgs: ['-e', 'process.exit(1)'],
+            timeoutMs: 1000,
+          },
+        },
+      });
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        const output = await runScript({ scriptId: 'failing_script' });
+        expect(output.error).toBe('Script execution failed');
+        expect(warnSpy).toHaveBeenCalled();
+        const loggedArgs = warnSpy.mock.calls[0] ?? [];
+        for (const arg of loggedArgs) {
+          expect(String(arg)).not.toMatch(/[\r\n]/);
+        }
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('runs command scripts when READ_ONLY_MODE is off', async () => {

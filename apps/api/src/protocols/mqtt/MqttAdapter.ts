@@ -416,8 +416,18 @@ export class MqttAdapter implements IProtocolAdapter {
       const path = extract.slice(8).split('.');
       let obj: unknown = parsed;
       for (const key of path) {
-        if (typeof obj !== 'object' || obj === null) break;
-        obj = (obj as Record<string, unknown>)[key];
+        if (
+          key === '__proto__' ||
+          key === 'constructor' ||
+          key === 'prototype' ||
+          typeof obj !== 'object' ||
+          obj === null
+        ) {
+          obj = undefined;
+          break;
+        }
+        const entry = Object.entries(obj).find(([k]) => k === key);
+        obj = entry?.[1];
       }
       if (typeof obj === 'string') return obj;
       if (typeof obj === 'number') return String(obj);

@@ -64,7 +64,7 @@ function buildSunSpecModel(model: ModelName): Record<string, unknown> {
         PhVphA: mockData.gridVoltage,
         Hz: 50,
         St: mockData.pvPower > 0 ? 4 : 2, // 4=MPPT, 2=Sleeping
-        strings: [{ DCA: dcV > 0 ? mockData.pvPower / dcV : 0, DCV: dcV, DCW: mockData.pvPower }],
+        strings: [{ DCA: mockData.pvPower / dcV, DCV: dcV, DCW: mockData.pvPower }],
       };
     }
     case 'battery':

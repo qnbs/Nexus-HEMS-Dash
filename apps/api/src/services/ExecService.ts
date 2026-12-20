@@ -147,28 +147,32 @@ export function invalidateExecConfigCache(): void {
  * Validate the script ID and arguments against the whitelist.
  * Returns the resolved ScriptConfig or throws with a safe error message.
  */
-function validateRequest(scriptId: string, args?: Record<string, string>): ScriptConfig {
+function validateRequest(
+  scriptId: string,
+  args?: Record<string, string>,
+): { canonicalScriptId: string; scriptConfig: ScriptConfig } {
   // Validate scriptId format
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(scriptId)) {
     throw new Error('Invalid scriptId format');
   }
 
   const config = loadConfig();
-  const scriptConfig = config.scripts[scriptId];
-  if (!scriptConfig) {
+  const matched = Object.entries(config.scripts).find(([id]) => id === scriptId);
+  if (!matched) {
     throw new Error(`Script '${scriptId}' is not in the whitelist`);
   }
+  const [canonicalScriptId, scriptConfig] = matched;
 
   // Validate arg keys/values
   for (const [k, v] of Object.entries(args ?? {})) {
     if (!SAFE_ARG_KEY.test(k)) throw new Error(`Unsafe argument key: ${k}`);
     if (!SAFE_ARG_VALUE.test(v)) throw new Error(`Unsafe argument value for key: ${k}`);
     if (scriptConfig.allowedArgs && !scriptConfig.allowedArgs.includes(k)) {
-      throw new Error(`Argument '${k}' is not allowed for script '${scriptId}'`);
+      throw new Error(`Argument '${k}' is not allowed for script '${canonicalScriptId}'`);
     }
   }
 
-  return scriptConfig;
+  return { canonicalScriptId, scriptConfig };
 }
 
 // ─── Execution ───────────────────────────────────────────────────────
@@ -184,7 +188,7 @@ function validateRequest(scriptId: string, args?: Record<string, string>): Scrip
  * On error, throws with a safe, non-leaking message.
  */
 export async function runScript(req: ExecRunRequest): Promise<ExecScriptOutput> {
-  const scriptConfig = validateRequest(req.scriptId, req.args);
+  const { canonicalScriptId, scriptConfig } = validateRequest(req.scriptId, req.args);
 
   // Build argv: [commandArgs..., ...k, v pairs from args]
   const argv: string[] = [...(scriptConfig.commandArgs ?? [])];
@@ -212,7 +216,11 @@ export async function runScript(req: ExecRunRequest): Promise<ExecScriptOutput> 
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     // Log to console only — do not expose internal error to caller
-    console.warn('[ExecService] Script execution failed:', req.scriptId, message);
+    console.warn(
+      '[ExecService] Script execution failed:',
+      canonicalScriptId,
+      sanitizeLogValue(message),
+    );
     return { readings: [], error: 'Script execution failed' };
   }
 
@@ -241,13 +249,23 @@ export async function runScript(req: ExecRunRequest): Promise<ExecScriptOutput> 
   }
 }
 
+/** Strip line breaks and tabs to prevent log-injection forging. */
+function sanitizeLogValue(value: string): string {
+  return value
+    .replace(/[\r\n]/g, '')
+    .replace(/\t/g, ' ')
+    .slice(0, 128);
+}
+
 /**
  * Execute a command script (for ExecAdapter._sendCommand).
  * Blocked in READ_ONLY_MODE.
  */
 export async function runCommandScript(req: ExecCommandRequest): Promise<{ success: boolean }> {
   if (isReadOnlyMode()) {
-    console.info('[ExecService] Command blocked — READ_ONLY_MODE active', req.scriptId);
+    const knownId =
+      Object.keys(loadConfig().scripts).find((id) => id === req.scriptId) ?? 'unlisted';
+    console.info('[ExecService] Command blocked — READ_ONLY_MODE active', knownId);
     return { success: false };
   }
   const output = await runScript(req);
