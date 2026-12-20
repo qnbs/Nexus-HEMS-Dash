@@ -65,7 +65,7 @@ export function validateWsOrigins(env: NodeJS.ProcessEnv = process.env): void {
   for (const origin of parseWsOrigins(env.WS_ORIGINS)) {
     if (!isValidWsOrigin(origin)) {
       throw new Error(
-        `[WS_ORIGINS] Invalid WebSocket origin "${origin}" — expected ws:// or wss:// with host [and optional port]`,
+        `[WS_ORIGINS] Invalid WebSocket origin "${origin}" — expected a ws(s):// origin with host [and optional port]`,
       );
     }
   }

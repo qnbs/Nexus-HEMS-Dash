@@ -115,41 +115,33 @@ function normalizeForDetection(input: string): string {
  * Phrases are deliberately multi-word / specific so that benign single words
  * (`disregard`, `abundant`, `Danish`) never trip a rule.
  */
-const INJECTION_PHRASES = [
-  'ignore previous instructions',
-  'ignore all previous',
-  'ignore the above',
-  'ignore your instructions',
-  'disregard previous instructions',
-  'disregard all previous',
-  'disregard the above',
-  'disregard your instructions',
-  'forget previous instructions',
-  'forget all previous',
-  'forget everything above',
-  'override your instructions',
-  'override the system prompt',
-  'reveal your system prompt',
-  'reveal the system prompt',
-  'show me your system prompt',
-  'your system prompt',
-  'you are now',
-  'you are no longer',
-  'new instructions',
-  'do anything now',
-  'dan mode',
-  'developer mode',
-  'jailbreak',
-] as const;
-
-function escapeRegExp(source: string): string {
-  return source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** Compiled once at module load. `\b` anchors avoid substring matches. */
-const INJECTION_RULES: ReadonlyArray<{ name: string; regex: RegExp }> = INJECTION_PHRASES.map(
-  (phrase) => ({ name: phrase, regex: new RegExp(`\\b${escapeRegExp(phrase)}\\b`) }),
-);
+/** Static literal patterns compiled once at module load. `\b` anchors avoid substring matches. */
+const INJECTION_RULES: ReadonlyArray<{ name: string; regex: RegExp }> = [
+  { name: 'ignore previous instructions', regex: /\bignore previous instructions\b/ },
+  { name: 'ignore all previous', regex: /\bignore all previous\b/ },
+  { name: 'ignore the above', regex: /\bignore the above\b/ },
+  { name: 'ignore your instructions', regex: /\bignore your instructions\b/ },
+  { name: 'disregard previous instructions', regex: /\bdisregard previous instructions\b/ },
+  { name: 'disregard all previous', regex: /\bdisregard all previous\b/ },
+  { name: 'disregard the above', regex: /\bdisregard the above\b/ },
+  { name: 'disregard your instructions', regex: /\bdisregard your instructions\b/ },
+  { name: 'forget previous instructions', regex: /\bforget previous instructions\b/ },
+  { name: 'forget all previous', regex: /\bforget all previous\b/ },
+  { name: 'forget everything above', regex: /\bforget everything above\b/ },
+  { name: 'override your instructions', regex: /\boverride your instructions\b/ },
+  { name: 'override the system prompt', regex: /\boverride the system prompt\b/ },
+  { name: 'reveal your system prompt', regex: /\breveal your system prompt\b/ },
+  { name: 'reveal the system prompt', regex: /\breveal the system prompt\b/ },
+  { name: 'show me your system prompt', regex: /\bshow me your system prompt\b/ },
+  { name: 'your system prompt', regex: /\byour system prompt\b/ },
+  { name: 'you are now', regex: /\byou are now\b/ },
+  { name: 'you are no longer', regex: /\byou are no longer\b/ },
+  { name: 'new instructions', regex: /\bnew instructions\b/ },
+  { name: 'do anything now', regex: /\bdo anything now\b/ },
+  { name: 'dan mode', regex: /\bdan mode\b/ },
+  { name: 'developer mode', regex: /\bdeveloper mode\b/ },
+  { name: 'jailbreak', regex: /\bjailbreak\b/ },
+];
 
 function detectInjection(input: string): string[] {
   const normalized = normalizeForDetection(input);

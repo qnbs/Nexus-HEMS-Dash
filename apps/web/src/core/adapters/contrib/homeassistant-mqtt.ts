@@ -4,7 +4,7 @@
  * Two connection modes (select via `haMode`):
  *
  * 1. **ha-ws-api** (recommended): Connects directly to the HA WebSocket API
- *    (`ws://ha:8123/api/websocket`). Authenticates with a Long-Lived Access Token,
+ *    (`wss://ha:8123/api/websocket`, or `ws(s)://` on local LAN). Authenticates with a Long-Lived Access Token,
  *    subscribes to all state changes, and sends HA service calls for control.
  *    No MQTT broker required. Auto-discovers energy-relevant entities via
  *    `device_class` (power, energy, current, voltage, battery, temperature).
@@ -356,7 +356,7 @@ export class HomeAssistantMQTTAdapter extends BaseAdapter {
   // ── HA WebSocket API Mode ────────────────────────────────────────
 
   /**
-   * Connect to the HA WebSocket API at `ws://host:port/api/websocket`.
+   * Connect to the HA WebSocket API at `wss://host:port/api/websocket` (or `ws(s)://` on local LAN).
    *
    * Handshake:
    *   1. Receive `auth_required`
