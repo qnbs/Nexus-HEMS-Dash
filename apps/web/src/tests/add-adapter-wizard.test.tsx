@@ -21,9 +21,11 @@ vi.mock('motion/react', () => ({
 }));
 
 // ── Store + helper mocks (wizard only reads a handful of things) ──────────────
+const mockEnableAdapter = vi.fn();
+const mockAddContribAdapter = vi.fn(() => true);
 vi.mock('../core/useEnergyStore', () => ({
   useEnergyStore: (sel: (s: Record<string, unknown>) => unknown) =>
-    sel({ enableAdapter: vi.fn(), addContribAdapter: vi.fn() }),
+    sel({ enableAdapter: mockEnableAdapter, addContribAdapter: mockAddContribAdapter }),
   useEnergyStoreBase: { getState: () => ({ adapters: {} }) },
 }));
 vi.mock('../store', () => ({
@@ -34,7 +36,14 @@ vi.mock('../lib/hardware-adapter-map', () => ({
   defaultPortForAdapter: () => 502,
   suggestAdapterIdForDevice: () => null,
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+const mockToastSuccess = vi.fn();
+const mockToastError = vi.fn();
+vi.mock('sonner', () => ({
+  toast: {
+    success: (...args: unknown[]) => mockToastSuccess(...args),
+    error: (...args: unknown[]) => mockToastError(...args),
+  },
+}));
 
 // ── Adapter probe: build a fake adapter whose connect() ends in a chosen state ─
 const createRegisteredAdapter = vi.fn();
@@ -69,6 +78,10 @@ async function advanceToTestStep(user: ReturnType<typeof userEvent.setup>) {
 describe('AddAdapterWizard — live connection test', () => {
   beforeEach(() => {
     createRegisteredAdapter.mockReset();
+    mockEnableAdapter.mockReset();
+    mockAddContribAdapter.mockReset().mockReturnValue(true);
+    mockToastSuccess.mockReset();
+    mockToastError.mockReset();
   });
 
   it('reports FAILURE when the probe ends in error status (non-throwing connect)', async () => {
@@ -112,5 +125,31 @@ describe('AddAdapterWizard — live connection test', () => {
     );
     expect(probe.disconnect).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /wizard\.enable/ })).toBeEnabled();
+  });
+
+  it('shows localized error and keeps wizard open when addContribAdapter returns false', async () => {
+    const probe = makeProbe('connected');
+    createRegisteredAdapter.mockReturnValue(probe);
+    mockAddContribAdapter.mockReturnValue(false);
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <AddAdapterWizard onClose={onClose} />
+      </MemoryRouter>,
+    );
+    await advanceToTestStep(user);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /wizard\.enable/ })).toBeEnabled(),
+    );
+
+    await user.click(screen.getByRole('button', { name: /wizard\.enable/ }));
+
+    expect(mockAddContribAdapter).toHaveBeenCalledTimes(1);
+    expect(mockToastError).toHaveBeenCalledWith('hardwareRegistry.wizard.addFailed');
+    expect(mockEnableAdapter).not.toHaveBeenCalled();
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

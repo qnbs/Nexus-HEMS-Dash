@@ -6,6 +6,7 @@
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   AdapterDataCallback,
   AdapterStatus,
@@ -22,6 +23,8 @@ export function createLazyEnergyAdapter(
   loadCtor: () => Promise<{ default?: AdapterCtor; [key: string]: unknown }>,
   exportName: string,
   config?: Partial<AdapterConnectionConfig>,
+  initialCapabilities: AdapterCapability[] = [],
+  initialSupportedCommands?: ReadonlySet<AdapterCommandType>,
 ): EnergyAdapter {
   let delegate: EnergyAdapter | null = null;
   let loadPromise: Promise<EnergyAdapter> | null = null;
@@ -49,7 +52,7 @@ export function createLazyEnergyAdapter(
 
   const lazyStatus = (): AdapterStatus => delegate?.status ?? 'disconnected';
 
-  const lazyCapabilities = (): AdapterCapability[] => delegate?.capabilities ?? [];
+  const lazyCapabilities = (): AdapterCapability[] => delegate?.capabilities ?? initialCapabilities;
 
   return {
     id,
@@ -77,6 +80,14 @@ export function createLazyEnergyAdapter(
     async sendCommand(command: AdapterCommand) {
       return (await ensure()).sendCommand(command);
     },
+    ...(initialSupportedCommands
+      ? {
+          supportsCommand(type: AdapterCommandType) {
+            if (delegate?.supportsCommand) return delegate.supportsCommand(type);
+            return initialSupportedCommands.has(type);
+          },
+        }
+      : {}),
     async poll() {
       const inner = await ensure();
       return inner.poll ? inner.poll() : Promise.resolve({});

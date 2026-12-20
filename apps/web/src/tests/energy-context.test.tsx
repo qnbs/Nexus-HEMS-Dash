@@ -15,7 +15,15 @@ import { act, render, screen, waitFor } from './test-utils';
 
 // ── Mocks ─────────────────────────────────────────────────────────────
 
-vi.mock('../lib/db', () => ({ persistSettings: vi.fn() }));
+vi.mock('../lib/db', () => ({
+  persistSettings: vi.fn(),
+  nexusDb: {
+    table: vi.fn(() => ({
+      add: vi.fn().mockResolvedValue(1),
+      count: vi.fn().mockResolvedValue(1),
+    })),
+  },
+}));
 
 // Mock all 5 adapters so useEnergyStore can initialise
 function makeAdapter(id: string) {

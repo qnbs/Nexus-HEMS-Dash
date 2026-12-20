@@ -225,7 +225,7 @@ export interface AdapterCommand {
   type: AdapterCommandType;
   value: number | string | boolean;
   targetDeviceId?: string;
-  /** Route command to a single adapter when set (ARCH-03). Omit to broadcast to all connected adapters. */
+  /** Route command to a single canonical adapter instance (CID-003). Required whenever multiple enabled adapters are connected. */
   targetAdapterId?: string;
   /**
    * Structured payload for commands that require complex objects beyond a scalar value.
@@ -281,6 +281,9 @@ export interface EnergyAdapter {
 
   /** Send a command (returns true if the adapter handles this command type) */
   sendCommand(command: AdapterCommand): Promise<boolean>;
+
+  /** Optional explicit command support check for multi-adapter capability routing (CID-003). */
+  supportsCommand?(type: AdapterCommandType): boolean;
 
   /** Force a one-time poll (useful for Modbus / REST adapters) */
   poll?(): Promise<Partial<UnifiedEnergyModel>>;

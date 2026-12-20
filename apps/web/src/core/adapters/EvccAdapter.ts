@@ -13,6 +13,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from './EnergyAdapter';
@@ -121,6 +122,20 @@ export interface EvccTariffRates {
   co2: number;
 }
 
+export const EVCC_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_EV_CURRENT',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_BATTERY_MODE',
+  'SET_BATTERY_POWER',
+  'SET_HEAT_PUMP_MODE',
+  'SET_EV_MODE',
+  'SET_EV_TARGET_SOC',
+  'SET_EV_PHASES',
+  'SET_EV_MIN_CURRENT',
+  'SET_SMART_COST_LIMIT',
+]);
+
 export class EvccAdapter extends BaseAdapter {
   readonly id = 'evcc';
   readonly name = 'evcc Backend';
@@ -132,6 +147,10 @@ export class EvccAdapter extends BaseAdapter {
     'evCharger',
     'tariff',
   ];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return EVCC_SUPPORTED_COMMANDS.has(type);
+  }
 
   private baseUrl = '';
   private pollTimer: ReturnType<typeof setInterval> | null = null;

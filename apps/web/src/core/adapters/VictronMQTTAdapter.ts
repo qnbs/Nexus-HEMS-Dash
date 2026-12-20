@@ -21,6 +21,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from './EnergyAdapter';
@@ -161,10 +162,22 @@ export interface VictronAdapterConfig extends Partial<AdapterConnectionConfig> {
   mode?: VictronConnectionMode;
 }
 
+const VICTRON_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_BATTERY_POWER',
+  'SET_BATTERY_MODE',
+  'SET_GRID_LIMIT',
+  'SET_EV_POWER',
+  'SET_HEAT_PUMP_POWER',
+]);
+
 export class VictronMQTTAdapter extends BaseAdapter {
   readonly id = 'victron-mqtt';
   readonly name = 'Victron Cerbo GX (MQTT)';
   readonly capabilities: AdapterCapability[] = ['pv', 'battery', 'grid', 'load'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return VICTRON_SUPPORTED_COMMANDS.has(type);
+  }
 
   private mqttClient: MqttClient | null = null;
   private legacyWs: WebSocket | null = null;

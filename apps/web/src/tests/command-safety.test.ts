@@ -141,6 +141,34 @@ describe('command-safety', () => {
       }
       expect(validateCommand(command).valid).toBe(false);
     });
+
+    it('rejects blank or oversized targetAdapterId in validateCommandShape (CID-003)', () => {
+      expect(
+        validateCommandShape({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: '   ',
+        }),
+      ).toEqual({
+        valid: false,
+        error: 'targetAdapterId must be a non-empty string up to 128 characters',
+        errorKey: 'safety.invalidTargetAdapter',
+      });
+      expect(
+        validateCommandShape({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: 'a'.repeat(129),
+        }).valid,
+      ).toBe(false);
+      expect(
+        validateCommandShape({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: 'ocpp-21',
+        }).valid,
+      ).toBe(true);
+    });
   });
 
   describe('requiresConfirmation', () => {

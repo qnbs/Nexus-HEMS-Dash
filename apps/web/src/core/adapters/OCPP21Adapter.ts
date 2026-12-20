@@ -23,6 +23,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   BPTNegotiationParams,
   EVChargerData,
@@ -153,10 +154,28 @@ export interface OCPPAdapterConfig extends Partial<AdapterConnectionConfig> {
   authorizeIdTokens?: string | string[];
 }
 
+const OCPP21_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_EV_CURRENT',
+  'SET_EV_POWER',
+  'SET_EV_MIN_CURRENT',
+  'SET_EV_PHASES',
+  'SET_EV_TARGET_SOC',
+  'SET_SMART_COST_LIMIT',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_V2X_DISCHARGE',
+  'SET_V2G_BPT_PARAMS',
+  'SET_GRID_LIMIT',
+]);
+
 export class OCPP21Adapter extends BaseAdapter {
   readonly id = 'ocpp-21';
   readonly name = 'OCPP 2.1 Charging Station';
   readonly capabilities: AdapterCapability[] = ['evCharger'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return OCPP21_SUPPORTED_COMMANDS.has(type);
+  }
 
   private ws: WebSocket | null = null;
   private msgCounter = 0;

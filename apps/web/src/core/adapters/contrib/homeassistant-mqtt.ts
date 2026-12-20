@@ -36,6 +36,7 @@ import { BaseAdapter } from '../BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from '../EnergyAdapter';
@@ -247,10 +248,36 @@ export interface HomeAssistantMQTTConfig extends Partial<AdapterConnectionConfig
 
 // ─── Adapter ────────────────────────────────────────────────────────
 
+const HA_WS_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_EV_CURRENT',
+  'SET_EV_POWER',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_HEAT_PUMP_POWER',
+  'SET_HEAT_PUMP_MODE',
+  'KNX_TOGGLE_LIGHTS',
+  'KNX_SET_TEMPERATURE',
+]);
+
+const HA_MQTT_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_EV_CURRENT',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_HEAT_PUMP_MODE',
+  'KNX_TOGGLE_LIGHTS',
+  'KNX_SET_TEMPERATURE',
+]);
+
 export class HomeAssistantMQTTAdapter extends BaseAdapter {
   readonly id = 'homeassistant-mqtt';
   readonly name = 'Home Assistant MQTT';
   readonly capabilities: AdapterCapability[] = ['pv', 'battery', 'grid', 'load', 'evCharger'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return this.haMode === 'ha-ws-api'
+      ? HA_WS_SUPPORTED_COMMANDS.has(type)
+      : HA_MQTT_SUPPORTED_COMMANDS.has(type);
+  }
 
   private ws: WebSocket | null = null;
   private haMode: HAConnectionMode;

@@ -17,6 +17,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from './EnergyAdapter';
@@ -175,10 +176,25 @@ export interface OpenEMSTimeseriesPoint {
   channels: Record<string, number | null>;
 }
 
+export const OPENEMS_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_BATTERY_POWER',
+  'SET_BATTERY_MODE',
+  'SET_EV_POWER',
+  'SET_EV_CURRENT',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_GRID_LIMIT',
+  'SET_HEAT_PUMP_MODE',
+]);
+
 export class OpenEMSAdapter extends BaseAdapter {
   readonly id = 'openems';
   readonly name = 'OpenEMS Edge';
   readonly capabilities: AdapterCapability[] = ['pv', 'battery', 'grid', 'load', 'evCharger'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return OPENEMS_SUPPORTED_COMMANDS.has(type);
+  }
 
   private ws: WebSocket | null = null;
   private rpcId = 0;

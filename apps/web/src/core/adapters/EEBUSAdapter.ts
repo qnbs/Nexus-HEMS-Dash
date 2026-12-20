@@ -26,6 +26,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   EVChargerData,
   UnifiedEnergyModel,
@@ -177,10 +178,24 @@ export interface EEBUSAdapterConfig extends Partial<AdapterConnectionConfig> {
 
 // ─── Adapter Implementation ─────────────────────────────────────────
 
+const EEBUS_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_EV_CURRENT',
+  'SET_EV_POWER',
+  'START_CHARGING',
+  'STOP_CHARGING',
+  'SET_HEAT_PUMP_MODE',
+  'SET_HEAT_PUMP_POWER',
+  'SET_GRID_LIMIT',
+]);
+
 export class EEBUSAdapter extends BaseAdapter {
   readonly id = 'eebus';
   readonly name = 'EEBUS SPINE/SHIP';
   readonly capabilities: AdapterCapability[] = ['evCharger', 'load', 'grid'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return EEBUS_SUPPORTED_COMMANDS.has(type);
+  }
 
   private eventCallbacks: Array<(event: EEBUSConnectionEvent) => void> = [];
   private ws: WebSocket | null = null;

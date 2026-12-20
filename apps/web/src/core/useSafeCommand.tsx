@@ -28,7 +28,11 @@ import {
   requiresConfirmation,
   validateCommandShape,
 } from './command-safety';
-import { sendAdapterCommand } from './useEnergyStore';
+import {
+  type AdapterCommandDispatchResult,
+  type AdapterDispatchRejectionReason,
+  dispatchAdapterCommand,
+} from './useEnergyStore';
 
 interface SafeCommandState {
   pending: boolean;
@@ -54,6 +58,10 @@ function auditLog(
 interface CommandResult {
   ok: boolean;
   error?: string;
+  reason?: AdapterDispatchRejectionReason;
+  adapterId?: string;
+  candidateIds?: string[];
+  commandType?: AdapterCommand['type'];
 }
 
 async function executeCommand(
@@ -63,16 +71,23 @@ async function executeCommand(
   setState({ pending: true, lastError: null });
   try {
     // Await the real dispatch outcome — the authoritative "executed"/"failed"
-    // audit row is written by BaseAdapter.sendCommand, so we do NOT log an
-    // (optimistic, possibly-contradictory) outcome here.
-    const accepted = await sendAdapterCommand(command);
-    if (accepted) {
+    // audit row is written by BaseAdapter.sendCommand (or by dispatchAdapterCommand
+    // on pre-dispatch target rejections), so we do NOT duplicate an outcome row here.
+    const dispatch: AdapterCommandDispatchResult = await dispatchAdapterCommand(command);
+    if (dispatch.accepted) {
       setState({ pending: false, lastError: null });
       return { ok: true };
     }
-    const notAccepted = 'command_not_accepted';
-    setState({ pending: false, lastError: notAccepted });
-    return { ok: false, error: notAccepted };
+    const notAccepted = dispatch.reason ?? 'command_not_accepted';
+    setState({ pending: false, lastError: dispatch.error ?? notAccepted });
+    return {
+      ok: false,
+      error: dispatch.error ?? notAccepted,
+      ...(dispatch.reason ? { reason: dispatch.reason } : {}),
+      ...(dispatch.adapterId ? { adapterId: dispatch.adapterId } : {}),
+      ...(dispatch.candidateIds ? { candidateIds: dispatch.candidateIds } : {}),
+      commandType: command.type,
+    };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'Command execution failed';
     setState({ pending: false, lastError: errorMsg });
@@ -100,21 +115,40 @@ export function useSafeCommand() {
     };
   }, []);
 
+  /** Resolve localized failure detail for a rejected command result. */
+  const formatRejectionDetail = (res: CommandResult): string | undefined => {
+    switch (res.reason) {
+      case 'ambiguous_target':
+        return t('safety.commandTargetAmbiguous', {
+          adapters: res.candidateIds?.join(', ') ?? '',
+        });
+      case 'invalid_target':
+        return t('safety.invalidTargetAdapter');
+      case 'unknown_target':
+        return t('safety.commandTargetUnknown', { adapter: res.adapterId ?? '' });
+      case 'target_disconnected':
+        return t('safety.commandTargetDisconnected', { adapter: res.adapterId ?? '' });
+      case 'target_identity_mismatch':
+        return t('safety.commandTargetMismatch', { adapter: res.adapterId ?? '' });
+      case 'no_capable_adapter':
+        return t('safety.commandNoCapableAdapter', { type: res.commandType ?? '' });
+      case 'browser_control_disabled':
+        return t('safety.commandControlDisabled');
+      case 'no_connected_adapter':
+        return t('safety.commandNotAccepted');
+      default:
+        return res.error === 'command_not_accepted' ? t('safety.commandNotAccepted') : res.error;
+    }
+  };
+
   /** Surface command outcome to the user via a toast (i18n) */
   const notifyResult = (res: CommandResult) => {
     if (res.ok) {
-      toast.success(t('safety.commandExecuted', 'Command executed'));
+      toast.success(t('safety.commandExecuted'));
       return;
     }
-    const detail =
-      res.error === 'command_not_accepted'
-        ? t('safety.commandNotAccepted', 'No connected adapter accepted the command')
-        : res.error;
-    toast.error(
-      detail
-        ? `${t('safety.commandFailed', 'Command failed')}: ${detail}`
-        : t('safety.commandFailed', 'Command failed'),
-    );
+    const detail = formatRejectionDetail(res);
+    toast.error(detail ? `${t('safety.commandFailed')}: ${detail}` : t('safety.commandFailed'));
   };
 
   /** Execute a command — validates, optionally shows confirmation, then sends */
@@ -123,10 +157,12 @@ export function useSafeCommand() {
     // consumed once at the dispatch boundary in BaseAdapter.sendCommand)
     const validation = validateCommandShape(command);
     if (!validation.valid) {
-      const reason = validation.error ?? t('safety.validationFailed', 'Validation failed');
+      const reason = validation.errorKey
+        ? t(validation.errorKey)
+        : (validation.error ?? t('safety.validationFailed'));
       stateSetterRef.current({ pending: false, lastError: reason });
       auditLog(command, 'rejected', validation.error);
-      toast.error(`${t('safety.commandRejected', 'Command rejected')}: ${reason}`);
+      toast.error(`${t('safety.commandRejected')}: ${reason}`);
       return;
     }
 

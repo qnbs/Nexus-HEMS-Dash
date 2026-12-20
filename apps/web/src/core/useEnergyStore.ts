@@ -37,7 +37,9 @@ import { useAppStore } from '../store';
 import { createRegisteredAdapter, registerBuiltinAdapters } from './adapters/adapter-registry';
 import type { BaseAdapter } from './adapters/BaseAdapter';
 import type {
+  AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   AdapterStatus,
   EnergyAdapter,
@@ -45,6 +47,7 @@ import type {
 } from './adapters/EnergyAdapter';
 import { ModbusSunSpecAdapter } from './adapters/ModbusSunSpecAdapter';
 import type { CircuitState } from './circuit-breaker';
+import { logCommandAudit } from './command-safety';
 import { unregisterCommandProvider } from './commands/command-registry';
 import { mapServerEnergyDataToUnified } from './server-energy-mapping';
 import { useAdapterWorker } from './useAdapterWorker';
@@ -303,14 +306,21 @@ export const useEnergyStoreBase = create<EnergyStoreState>()((set) => ({
 
   addContribAdapter: (id, config) => {
     const state = useEnergyStoreBase.getState();
-    if (state.adapters[id]) return false; // Already exists
+    if (Object.hasOwn(state.adapters, id)) return false; // Already exists
 
     try {
       const adapter = createAdapterInstance(id, config);
+      const canonicalId = (
+        typeof adapter.id === 'string' && adapter.id.trim().length > 0 ? adapter.id.trim() : id
+      ) as AdapterId;
+      if (Object.hasOwn(useEnergyStoreBase.getState().adapters, canonicalId)) {
+        adapter.destroy();
+        return false; // Prevent silent overwrite on colliding canonical adapter.id
+      }
       set((s) => ({
         adapters: {
           ...s.adapters,
-          [id]: {
+          [canonicalId]: {
             adapter,
             enabled: false,
             status: 'disconnected' as AdapterStatus,
@@ -462,41 +472,315 @@ function deepMergeModel(
 
 // ─── Standalone command dispatcher ───────────────────────────────────
 
+export type AdapterDispatchRejectionReason =
+  | 'browser_control_disabled'
+  | 'invalid_target'
+  | 'unknown_target'
+  | 'target_disconnected'
+  | 'target_identity_mismatch'
+  | 'no_connected_adapter'
+  | 'no_capable_adapter'
+  | 'ambiguous_target';
+
+export interface AdapterCommandDispatchResult {
+  accepted: boolean;
+  adapterId?: AdapterId;
+  reason?: AdapterDispatchRejectionReason;
+  candidateIds?: AdapterId[];
+  error?: string;
+}
+
 /**
- * sendAdapterCommand — Sends a command to connected adapters.
- * When `command.targetAdapterId` is set, only that adapter receives the command.
- * Each adapter's BaseAdapter.sendCommand() runs the full validation
- * pipeline (Zod schema, rate limit, circuit breaker, audit trail).
- *
- * No outer pre-check is performed here on purpose: it would consume a
- * second rate-limit slot per command, halving the documented 30 cmd/min.
- *
- * Returns the real dispatch outcome (resolves true iff at least one connected
- * adapter accepted the command) so callers can surface the true result instead
- * of an optimistic "executed". The authoritative per-adapter audit row is
- * written inside BaseAdapter.sendCommand; this dispatcher does not audit.
+ * Canonical domain capability required for implicit single-capable-adapter
+ * resolution in multi-adapter installations (CID-003).
  */
-export async function sendAdapterCommand(command: AdapterCommand): Promise<boolean> {
-  if (!isBrowserDirectControlAllowed()) {
-    return false;
+const COMMAND_REQUIRED_CAPABILITY: Record<AdapterCommandType, AdapterCapability> = {
+  SET_BATTERY_POWER: 'battery',
+  SET_BATTERY_MODE: 'battery',
+  SET_EV_POWER: 'evCharger',
+  SET_EV_CURRENT: 'evCharger',
+  SET_EV_MODE: 'evCharger',
+  SET_EV_TARGET_SOC: 'evCharger',
+  SET_EV_PHASES: 'evCharger',
+  SET_EV_MIN_CURRENT: 'evCharger',
+  SET_SMART_COST_LIMIT: 'evCharger',
+  START_CHARGING: 'evCharger',
+  STOP_CHARGING: 'evCharger',
+  SET_V2X_DISCHARGE: 'evCharger',
+  SET_V2G_BPT_PARAMS: 'evCharger',
+  SET_HEAT_PUMP_MODE: 'load',
+  SET_HEAT_PUMP_POWER: 'load',
+  SET_GRID_LIMIT: 'grid',
+  VPP_OFFER_FLEX: 'grid',
+  KNX_TOGGLE_LIGHTS: 'knx',
+  KNX_SET_TEMPERATURE: 'knx',
+  KNX_TOGGLE_WINDOW: 'knx',
+  OPENADR_ACKNOWLEDGE_EVENT: 'tariff',
+  OPENADR_SUBMIT_REPORT: 'tariff',
+};
+
+type ResolvedAdapterTarget =
+  | { ok: true; adapterId: AdapterId; entry: AdapterEntry; command: AdapterCommand }
+  | {
+      ok: false;
+      reason: AdapterDispatchRejectionReason;
+      error: string;
+      adapterId?: AdapterId;
+      candidateIds?: AdapterId[];
+    };
+
+function rejectAdapterDispatch(
+  command: AdapterCommand,
+  reason: AdapterDispatchRejectionReason,
+  error: string,
+  adapterId?: AdapterId,
+  candidateIds?: AdapterId[],
+): AdapterCommandDispatchResult {
+  logger.warn(error, 'useEnergyStore', {
+    type: command.type,
+    reason,
+    ...(adapterId ? { adapterId } : {}),
+    ...(candidateIds ? { candidateIds } : {}),
+  });
+  // Persist durable rejected outcome in IndexedDB + Prometheus without
+  // consuming a rate-limit token or reaching any hardware adapter.
+  void logCommandAudit({
+    timestamp: Date.now(),
+    commandType: command.type,
+    value: command.value,
+    targetDeviceId: command.targetDeviceId,
+    status: 'rejected',
+    error,
+    adapterId,
+  });
+  return {
+    accepted: false,
+    reason,
+    ...(adapterId ? { adapterId } : {}),
+    ...(candidateIds ? { candidateIds } : {}),
+    error,
+  };
+}
+
+function resolveExplicitAdapterTarget(
+  command: AdapterCommand,
+  rawTargetId: string,
+  adapters: Record<AdapterId, AdapterEntry>,
+): ResolvedAdapterTarget {
+  const targetId = rawTargetId.trim() as AdapterId;
+  if (targetId.length === 0 || targetId.length > 128) {
+    return {
+      ok: false,
+      reason: 'invalid_target',
+      error: 'targetAdapterId must be a non-empty string up to 128 characters',
+    };
   }
 
-  const entries = Object.entries(useEnergyStoreBase.getState().adapters) as [
-    AdapterId,
-    AdapterEntry,
-  ][];
-  const dispatches: Promise<boolean>[] = [];
-  for (const [id, entry] of entries) {
-    if (command.targetAdapterId && id !== command.targetAdapterId) continue;
-    if (entry.enabled && entry.status === 'connected') {
-      // BaseAdapter.sendCommand() handles CB + validation + confirm + audit internally.
-      // A user-cancel throws CommandCancelledError — treat any rejection as "not accepted".
-      dispatches.push(Promise.resolve(entry.adapter.sendCommand(command)).catch(() => false));
+  const entry = Object.hasOwn(adapters, targetId) ? adapters[targetId] : undefined;
+  if (!entry) {
+    return {
+      ok: false,
+      reason: 'unknown_target',
+      error: `Target adapter "${targetId}" is not registered`,
+      adapterId: targetId,
+    };
+  }
+
+  if (!entry.enabled || entry.status !== 'connected') {
+    return {
+      ok: false,
+      reason: 'target_disconnected',
+      error: `Target adapter "${targetId}" is not connected`,
+      adapterId: targetId,
+    };
+  }
+
+  if (entry.adapter.id !== targetId) {
+    return {
+      ok: false,
+      reason: 'target_identity_mismatch',
+      error: `Target adapter "${targetId}" identity mismatch (found "${entry.adapter.id}")`,
+      adapterId: targetId,
+    };
+  }
+
+  return {
+    ok: true,
+    adapterId: targetId,
+    entry,
+    command: { ...command, targetAdapterId: targetId },
+  };
+}
+
+function verifyCanonicalEntry(
+  adapterId: AdapterId,
+  entry: AdapterEntry,
+  command: AdapterCommand,
+): ResolvedAdapterTarget {
+  if (entry.adapter.id !== adapterId) {
+    return {
+      ok: false,
+      reason: 'target_identity_mismatch',
+      error: `Target adapter "${adapterId}" identity mismatch (found "${entry.adapter.id}")`,
+      adapterId,
+    };
+  }
+  return {
+    ok: true,
+    adapterId,
+    entry,
+    command: { ...command, targetAdapterId: adapterId },
+  };
+}
+
+function adapterSupportsCommand(adapter: EnergyAdapter, commandType: AdapterCommandType): boolean {
+  if (typeof adapter.supportsCommand === 'function') {
+    return adapter.supportsCommand(commandType);
+  }
+  const requiredCapability = COMMAND_REQUIRED_CAPABILITY[commandType];
+  return Array.isArray(adapter.capabilities) && adapter.capabilities.includes(requiredCapability);
+}
+
+function resolveImplicitAdapterTarget(
+  command: AdapterCommand,
+  adapters: Record<AdapterId, AdapterEntry>,
+): ResolvedAdapterTarget {
+  const connected = (Object.entries(adapters) as [AdapterId, AdapterEntry][]).filter(
+    ([, entry]) => entry.enabled && entry.status === 'connected',
+  );
+
+  if (connected.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_connected_adapter',
+      error: 'No connected adapter available',
+    };
+  }
+
+  if (connected.length === 1) {
+    const sole = connected[0];
+    if (!sole) {
+      return {
+        ok: false,
+        reason: 'no_connected_adapter',
+        error: 'No connected adapter available',
+      };
+    }
+    return verifyCanonicalEntry(sole[0], sole[1], command);
+  }
+
+  // Multiple adapters are connected: only dispatch implicitly when exactly ONE
+  // connected adapter supports the command (explicit supportsCommand() or
+  // required domain capability). Overlapping adapters fail closed (CID-003).
+  const requiredCapability = COMMAND_REQUIRED_CAPABILITY[command.type];
+  const capable = connected.filter(([, entry]) =>
+    adapterSupportsCommand(entry.adapter, command.type),
+  );
+
+  if (capable.length === 1) {
+    const soleCapable = capable[0];
+    if (soleCapable) {
+      return verifyCanonicalEntry(soleCapable[0], soleCapable[1], command);
     }
   }
-  if (dispatches.length === 0) return false;
-  const results = await Promise.all(dispatches);
-  return results.some((accepted) => accepted);
+
+  if (capable.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_capable_adapter',
+      error: `No connected adapter supports command "${command.type}" (required capability: ${requiredCapability})`,
+    };
+  }
+
+  const candidateIds = capable.map(([id]) => id).sort();
+  return {
+    ok: false,
+    reason: 'ambiguous_target',
+    candidateIds,
+    error: `Ambiguous target for command "${command.type}": multiple connected adapters (${candidateIds.join(', ')}); specify targetAdapterId`,
+  };
+}
+
+/**
+ * Resolve the unique canonical adapter id for a command type when callers want
+ * to inspect or pre-bind an explicit target (returns `undefined` when zero or
+ * multiple connected adapters match).
+ */
+export function resolveUniqueAdapterTarget(commandType: AdapterCommandType): AdapterId | undefined {
+  const { adapters } = useEnergyStoreBase.getState();
+  const connected = (Object.entries(adapters) as [AdapterId, AdapterEntry][]).filter(
+    ([, entry]) => entry.enabled && entry.status === 'connected',
+  );
+  if (connected.length === 1) {
+    const sole = connected[0];
+    return sole && sole[1].adapter.id === sole[0] ? sole[0] : undefined;
+  }
+  const capable = connected.filter(([, entry]) =>
+    adapterSupportsCommand(entry.adapter, commandType),
+  );
+  if (capable.length !== 1) return undefined;
+  const soleCapable = capable[0];
+  return soleCapable && soleCapable[1].adapter.id === soleCapable[0] ? soleCapable[0] : undefined;
+}
+
+/**
+ * dispatchAdapterCommand — Fail-closed single-target browser command dispatcher (CID-003).
+ *
+ * - When `command.targetAdapterId` is set, validates non-empty canonical identity,
+ *   registration, enabled+connected state, and `entry.adapter.id === targetAdapterId`
+ *   before dispatching strictly once.
+ * - When `command.targetAdapterId` is omitted and multiple enabled adapters are
+ *   connected, routes only when a single connected adapter declares the command's
+ *   required capability; overlapping adapters fail closed with zero dispatches
+ *   and a durable `rejected` audit entry.
+ * - Single-connected-adapter deployments retain backward compatibility when
+ *   `targetAdapterId` is omitted.
+ */
+export async function dispatchAdapterCommand(
+  command: AdapterCommand,
+): Promise<AdapterCommandDispatchResult> {
+  if (!isBrowserDirectControlAllowed()) {
+    return rejectAdapterDispatch(
+      command,
+      'browser_control_disabled',
+      'Browser direct hardware control is disabled',
+    );
+  }
+
+  const { adapters } = useEnergyStoreBase.getState();
+  const resolution =
+    command.targetAdapterId !== undefined
+      ? resolveExplicitAdapterTarget(command, command.targetAdapterId, adapters)
+      : resolveImplicitAdapterTarget(command, adapters);
+
+  if (!resolution.ok) {
+    return rejectAdapterDispatch(
+      command,
+      resolution.reason,
+      resolution.error,
+      resolution.adapterId,
+      resolution.candidateIds,
+    );
+  }
+
+  // BaseAdapter.sendCommand() handles CB + validation + confirm + audit internally.
+  // A user-cancel throws CommandCancelledError — treat any rejection as "not accepted".
+  const accepted = await Promise.resolve(
+    resolution.entry.adapter.sendCommand(resolution.command),
+  ).catch(() => false);
+
+  return accepted
+    ? { accepted: true, adapterId: resolution.adapterId }
+    : { accepted: false, adapterId: resolution.adapterId };
+}
+
+/**
+ * sendAdapterCommand — Boolean wrapper over `dispatchAdapterCommand` for
+ * existing UI and automation callers.
+ */
+export async function sendAdapterCommand(command: AdapterCommand): Promise<boolean> {
+  const result = await dispatchAdapterCommand(command);
+  return result.accepted;
 }
 
 // ─── Per-adapter listener wiring (bridge + post-save reconfigure) ────

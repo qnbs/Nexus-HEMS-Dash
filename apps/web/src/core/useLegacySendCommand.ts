@@ -11,10 +11,15 @@
 
 import type { CommandType } from '../types';
 import type { AdapterCommand } from './adapters/EnergyAdapter';
+import type { AdapterId } from './useEnergyStore';
 import { useSafeCommand } from './useSafeCommand';
 
 /** Map legacy CommandType to AdapterCommand */
-function toLegacyCommand(type: CommandType, value: number): AdapterCommand {
+function toLegacyCommand(
+  type: CommandType,
+  value: number,
+  targetAdapterId?: AdapterId,
+): AdapterCommand {
   const mapping: Record<CommandType, AdapterCommand> = {
     SET_EV_POWER: { type: 'SET_EV_POWER', value },
     SET_HEAT_PUMP_MODE: { type: 'SET_HEAT_PUMP_MODE', value },
@@ -24,14 +29,15 @@ function toLegacyCommand(type: CommandType, value: number): AdapterCommand {
     TOGGLE_KNX_WINDOW: { type: 'KNX_TOGGLE_WINDOW', value: value === 1 },
     SET_ROOM_TEMPERATURE: { type: 'KNX_SET_TEMPERATURE', value },
   };
-  return mapping[type] ?? { type: 'SET_EV_POWER', value };
+  const base = mapping[type] ?? { type: 'SET_EV_POWER', value };
+  return targetAdapterId !== undefined ? { ...base, targetAdapterId } : base;
 }
 
 export function useLegacySendCommand() {
   const { execute, pending, lastError, ConfirmationDialog } = useSafeCommand();
 
-  const sendCommand = (type: CommandType, value: number) => {
-    execute(toLegacyCommand(type, value));
+  const sendCommand = (type: CommandType, value: number, targetAdapterId?: AdapterId) => {
+    execute(toLegacyCommand(type, value, targetAdapterId));
   };
 
   return { sendCommand, pending, lastError, ConfirmationDialog };

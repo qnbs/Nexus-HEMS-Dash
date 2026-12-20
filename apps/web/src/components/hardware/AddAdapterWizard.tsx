@@ -115,12 +115,21 @@ export function AddAdapterWizard({ device, onClose }: AddAdapterWizardProps) {
   };
 
   const finishWizard = () => {
-    const state = useEnergyStoreBase.getState();
-    if (!state.adapters[adapterId]) {
-      addContribAdapter(adapterId, connectionConfig);
+    const beforeKeys = new Set(Object.keys(useEnergyStoreBase.getState().adapters));
+    let resolvedId = adapterId;
+    if (!beforeKeys.has(adapterId)) {
+      const added = addContribAdapter(adapterId, connectionConfig);
+      if (!added) {
+        toast.error(t('hardwareRegistry.wizard.addFailed', { name }));
+        return;
+      }
+      const newlyAdded = Object.keys(useEnergyStoreBase.getState().adapters).find(
+        (key) => !beforeKeys.has(key),
+      );
+      if (newlyAdded) resolvedId = newlyAdded;
     }
     applySettingsPatch();
-    enableAdapter(adapterId, true);
+    enableAdapter(resolvedId, true);
     toast.success(t('hardwareRegistry.wizard.enabledToast', { name }));
     setStep('done');
     setTimeout(() => {
