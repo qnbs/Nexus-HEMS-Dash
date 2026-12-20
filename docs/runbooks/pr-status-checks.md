@@ -15,7 +15,9 @@
 | `lighthouse` | `lighthouse.yml` |
 
 CodeQL merge protection separately evaluates critical security findings and standard errors.
-The [review procedure](pr-review-correction-loop.md) also requires green Security Full, SBOM, fuzz, unit, build and configured Chromatic checks. The feedback comment summarizes CI, Security Full and Lighthouse CI. Performance Benchmark runs on main or by dispatch.
+The [review procedure](pr-review-correction-loop.md) also requires `Security Gate`, `Lint & Type Check`, `Unit Tests`, `Build`, `Security Fuzz Tests` and configured `chromatic` checks.
+For supply-chain remediation, verify the production audit and all three [SBOM and Grype scans](../Supply-Chain-Grype-Policy.md) separately.
+The feedback comment summarizes CI, Security Full and Lighthouse CI. Performance Benchmark runs on main or by dispatch.
 
 ## Optional / Informational Checks
 
