@@ -23,10 +23,10 @@ Run only the checks relevant to the touched surface, sequentially:
 - **Repo guards:** `pnpm test:conflict-markers` and `pnpm check:invariants`
 - **Production audit:** `pnpm audit --audit-level=high --prod` (must remain 0 high/critical)
 - **Helm charts:** `pnpm check:helm-trusted` and `pnpm check:helm-wal` (requires `helm` 3.x)
-- **Secrets & bidi:** `pnpm security:trojan` and `gitleaks git --pre-commit --staged`
+- **Secrets & bidi:** `pnpm security:trojan`, `gitleaks git --pre-commit --staged` (uncommitted staged changes), and `gitleaks git --log-opts="origin/main..HEAD"` (outgoing commits before push)
 
 ## 3. Code-Scanning & Alert Triage
 
-- Reconcile live alerts via `gh api repos/qnbs/Nexus-HEMS-Dash/code-scanning/alerts?state=open` before acting on historical issue text.
+- Reconcile live alerts via `gh api --paginate 'repos/qnbs/Nexus-HEMS-Dash/code-scanning/alerts?state=open&per_page=100'` before acting on historical issue text.
 - Fix true positives in code; document intentional false positives or compensating controls in `docs/runbooks/code-scanning-alert-acceptance-ledger-421.md` rather than weakening scanner rules.
 - For workflow changes that only trigger on `push: [main]` (e.g., `.github/workflows/graphify.yml`, `.github/workflows/scorecard.yml`), verify the resulting `main` workflow run and alert closure after merge.

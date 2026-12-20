@@ -25,4 +25,4 @@ Canonical authority remains in `docs/Safety-Certification-Notice.md`, `CLAUDE.md
 
 1. Run a **blast-radius check** across callers, store selectors, and test mocks (especially `../lib/db` mocks when touching `useEnergyStore.ts`).
 2. Add targeted **red-before / green-after** Vitest regression tests proving the bug fails before the fix and passes after.
-3. Verify affected API/web unit tests and `pnpm exec tsc --noEmit` cleanly before pushing.
+3. Verify affected API/web unit tests and `pnpm exec turbo run type-check --concurrency=1` (or workspace-scoped `pnpm --filter <pkg> exec tsc --noEmit --incremental false`) cleanly before pushing.
