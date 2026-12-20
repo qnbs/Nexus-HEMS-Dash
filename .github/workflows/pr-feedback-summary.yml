@@ -1,7 +1,7 @@
 name: PR Feedback Summary
 
 # Posts one bot-owned summary comment per PR, updated in place as CI,
-# security, Lighthouse, and perf workflows complete (sections keyed by
+# security, and Lighthouse workflows complete (sections keyed by
 # workflow display name). Reduces delete/recreate churn vs a fresh comment
 # per upstream completion (#443).
 #
@@ -14,7 +14,6 @@ on:
       - CI
       - Security Full
       - Lighthouse CI
-      - Performance Benchmark
     types:
       - completed
 
@@ -22,12 +21,12 @@ permissions:
   contents: read
 
 concurrency:
-  # Key on the head branch (repeats across the 4 upstream workflow_run completions
+  # Key on the head branch (repeats across the upstream workflow_run completions
   # for the same PR) so overlapping summary-postings dedupe. workflow_run.id would be
   # unique per run, making the group a no-op.
   group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
   # Queue all summary runs for this branch — do not cancel in-progress, or the
-  # burst of four completions drops sections (#446).
+  # burst of completions drops sections (#446).
   cancel-in-progress: false
   queue: max
 
