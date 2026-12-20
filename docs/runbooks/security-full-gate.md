@@ -30,7 +30,7 @@ Comprehensive SAST, secret detection, supply-chain, and repository-hardening gat
 | `dependency-check`           | `pnpm audit` (high and critical gate)  | Production dependency vulnerabilities; high and critical counts must be zero     |
 | `license-check`              | `license-checker` (scheduled / dispatch only)     | Advisory GPL/AGPL production license report (see workflow `if:`)       |
 | `audit-full`                 | `pnpm audit` incl. dev-deps (sched./dispatch)     | Weekly/manual full dependency report                                    |
-| `branch-protection-reminder` | Effective main rules and file checklist | Fails on missing policy evidence in the upstream repository                       |
+| `branch-protection-reminder` | Effective main rules and advisory file checklist | Fails on missing policy evidence in the upstream repository; missing checklist files emit a warning |
 | `security-gate`              | Shell rollup                                      | Requires all five direct dependencies to succeed                           |
 
 **CodeQL** and **OpenSSF Scorecard** are **not** jobs in this file; they run in `codeql.yml` and `scorecard.yml` (ADR-027 single-source workflows). The rollup job prints their status as informational lines only.
@@ -82,9 +82,10 @@ See [code-scanning-tool-health-421.md](code-scanning-tool-health-421.md) §0 and
 
 ### Dependency audit fails
 
-- `dependency-check` fails only on **critical** vulnerabilities.
-- If a HIGH vulnerability is reported, open a dedicated remediation issue/PR.
-- The separate `pnpm audit` step in `ci.yml` is currently report-only for HIGH CVEs until remediation.
+- `dependency-check` runs `pnpm audit --audit-level=high --prod` and blocks on **high** and **critical** production vulnerabilities.
+- `ci.yml` (`Lint & Type Check` and `Security Gate`) runs the same `pnpm audit --audit-level=high --prod` gate on production dependencies.
+- Reproduce locally with `pnpm audit --audit-level=high --prod`, patch or override the affected production dependency, and verify `pnpm audit --audit-level=high --prod` returns clean before re-pushing.
+- Dev-only findings are reported by the scheduled/manual `audit-full` job (`pnpm audit --audit-level=high`) and tracked separately in `#430`.
 
 ### License compliance (scheduled / manual)
 

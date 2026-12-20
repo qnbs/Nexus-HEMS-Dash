@@ -42,6 +42,8 @@ updates:
     commit-message:
       prefix: build
 
+  # Dependabot's docker fetcher scans directory `/` for Dockerfile* files
+  # (Dockerfile, Dockerfile.server); confirm both in updater logs per runbook #393.
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -51,6 +53,8 @@ updates:
     commit-message:
       prefix: build
 
+  # Dependabot's docker-compose fetcher scans directory `/` for *compose*.y{a,}ml
+  # (docker-compose.yml, docker-compose.prod.yml); confirm both in updater logs per runbook #393.
   - package-ecosystem: docker-compose
     directory: /
     schedule:

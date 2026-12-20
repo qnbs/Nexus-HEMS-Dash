@@ -14,7 +14,7 @@ Quality feedback is organized into three layers by **latency and authority**:
 
 | Layer | Tools | Authority | What it catches |
 |-------|-------|-----------|-----------------|
-| **1. Deterministic gates** (fast, blocking) | `ci.yml` (lint, type-check, unit tests + coverage baseline, build, size-limit, E2E, fuzz), `security-full.yml` (CodeQL, Semgrep, Gitleaks, anti-trojan-source, dep audit), Helm lint | **BLOCKING** — merge is gated on these | Compile errors, lint violations, test failures, coverage-floor drops, known CVEs, secrets, SAST findings, bundle-size regressions |
+| **1. Deterministic gates** (fast, blocking) | `ci.yml` (lint, type-check, unit tests + coverage baseline, build, size-limit, E2E, fuzz), `codeql.yml` (CodeQL), `security-full.yml` (Semgrep, Gitleaks, anti-trojan-source, dep audit), Helm lint | **BLOCKING** — merge is gated on these | Compile errors, lint violations, test failures, coverage-floor drops, known CVEs, secrets, SAST findings, bundle-size regressions |
 | **2. Structured quality signals** | **DeepSource** (static analysis, secrets, docker, coverage diff), **Codecov** (coverage %, patch/project delta) | **Advisory** (informational) | Maintainability trends, per-line coverage, complexity hotspots, coverage deltas vs base |
 | **3. AI contextual review** | **CodeRabbit** (`.coderabbit.yaml`), **CodeAnt.ai** (`.codeant/`) | **Advisory** | Architecture/logic smells, missing tests for complex logic, error-handling gaps, domain-specific risk the deterministic tools can't model |
 
@@ -29,7 +29,7 @@ No AI tool auto-merges, auto-approves, or auto-applies fixes to safety-critical 
 | Lint (React rules) | ESLint (slim: react-compiler, react-hooks, react-refresh) | Everything else → Biome. |
 | Type safety | `tsc --noEmit` (ultra-strict) | |
 | Secret detection | **Gitleaks** (blocking) + DeepSource secrets | CodeAnt `secrets_analysis` **disabled** to avoid triple-report. |
-| SAST | **CodeQL** + **Semgrep** (single defs in `security-full.yml`) + DeepSource | CodeAnt `sast_analysis` kept (AI SAST complements). |
+| SAST | **CodeQL** (`codeql.yml`) + **Semgrep** (`security-full.yml`) + DeepSource | CodeAnt `sast_analysis` kept (AI SAST complements). |
 | Dependency vulns (SCA) | **pnpm audit** (blocking) + Grype/Trivy + Dependabot alerts | CodeAnt `sca_analysis` **disabled**. |
 | IaC / container | **Trivy** (Helm) + DeepSource docker analyzer | CodeAnt `iac_analysis` **disabled**. |
 | Coverage floor | **`scripts/check-coverage-baseline.mjs`** (blocking, PRF-03) | The one hard coverage gate. |
