@@ -54,7 +54,7 @@ function getWsCmdRateLimit(): number {
 /** @internal Exported for unit tests (energy-ws.test.ts). */
 export function validateWSCommand(
   parsed: unknown,
-): { valid: true; command: WSCommand } | { valid: false; error: string } {
+): { valid: true; command: WSCommand; error?: undefined } | { valid: false; error: string } {
   const result = WSCommandSchema.safeParse(parsed);
   if (!result.success) {
     const firstIssue = result.error.issues[0];

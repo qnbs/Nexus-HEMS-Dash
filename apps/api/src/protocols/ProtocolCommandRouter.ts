@@ -100,20 +100,25 @@ function resolveImplicitSingleTarget(
     return { ok: false, result: { handled: false, success: false } };
   }
   if (supporting.length > 1) {
-    const candidates = supporting.map((h) => normalizeHandlerId(h) ?? '<unnamed>').sort();
+    const namedCandidates = supporting
+      .map((h) => normalizeHandlerId(h))
+      .filter((id): id is string => id !== undefined)
+      .sort();
+    const hasUnnamed = namedCandidates.length < supporting.length;
+    const guidance =
+      namedCandidates.length > 0
+        ? `specify targetAdapterId (${namedCandidates.join(', ')}${hasUnnamed ? '; plus unnamed handler(s) that must be assigned an id' : ''})`
+        : 'assign unique adapter ids to the registered handlers and specify targetAdapterId';
     return {
       ok: false,
       result: {
         handled: false,
         success: false,
-        error: `Ambiguous target for command '${commandType}': multiple handlers support it (${candidates.join(', ')}); specify targetAdapterId`,
+        error: `Ambiguous target for command '${commandType}': multiple handlers support it; ${guidance}`,
       },
     };
   }
-  const [sole] = supporting;
-  if (!sole) {
-    return { ok: false, result: { handled: false, success: false } };
-  }
+  const sole = supporting[0];
   return { ok: true, handler: sole, handlerId: normalizeHandlerId(sole) };
 }
 

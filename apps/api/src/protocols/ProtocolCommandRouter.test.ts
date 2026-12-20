@@ -131,6 +131,20 @@ describe('ProtocolCommandRouter', () => {
     expect(ha.sendCommand).not.toHaveBeenCalled();
   });
 
+  it('gives actionable guidance when multiple unnamed handlers support an untargeted command (CID-002)', async () => {
+    const sendA = vi.fn(async () => ({ handled: true, success: true }));
+    const sendB = vi.fn(async () => ({ handled: true, success: true }));
+    registerProtocolCommandHandler({ supportsCommand: () => true, sendCommand: sendA });
+    registerProtocolCommandHandler({ id: '   ', supportsCommand: () => true, sendCommand: sendB });
+
+    const result = await dispatchProtocolCommand({ type: 'SET_EV_POWER', value: 7200 });
+    expect(result.handled).toBe(false);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/assign unique adapter ids/i);
+    expect(sendA).not.toHaveBeenCalled();
+    expect(sendB).not.toHaveBeenCalled();
+  });
+
   it('routes strictly to targetAdapterId regardless of registration order (CID-002)', async () => {
     const ocpp = stubHandler('ocpp-csms-01', ['SET_EV_POWER'], { success: true });
     const ha = stubHandler('ha-ws-01', ['SET_EV_POWER'], { success: true });
