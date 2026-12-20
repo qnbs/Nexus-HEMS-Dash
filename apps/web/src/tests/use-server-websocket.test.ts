@@ -41,7 +41,15 @@ vi.mock('../core/adapters/OCPP21Adapter', () => ({
 vi.mock('../core/adapters/EEBUSAdapter', () => ({
   EEBUSAdapter: createMockAdapterClass('eebus', 'EEBUS'),
 }));
-vi.mock('../lib/db', () => ({ persistSnapshot: vi.fn() }));
+vi.mock('../lib/db', () => ({
+  persistSnapshot: vi.fn(),
+  nexusDb: {
+    table: vi.fn(() => ({
+      add: vi.fn().mockResolvedValue(1),
+      count: vi.fn().mockResolvedValue(1),
+    })),
+  },
+}));
 vi.mock('../store', () => ({
   useAppStore: Object.assign(
     vi.fn(() => vi.fn()),

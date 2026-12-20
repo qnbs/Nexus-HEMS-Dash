@@ -22,6 +22,7 @@ export function createLazyEnergyAdapter(
   loadCtor: () => Promise<{ default?: AdapterCtor; [key: string]: unknown }>,
   exportName: string,
   config?: Partial<AdapterConnectionConfig>,
+  initialCapabilities: AdapterCapability[] = [],
 ): EnergyAdapter {
   let delegate: EnergyAdapter | null = null;
   let loadPromise: Promise<EnergyAdapter> | null = null;
@@ -49,7 +50,7 @@ export function createLazyEnergyAdapter(
 
   const lazyStatus = (): AdapterStatus => delegate?.status ?? 'disconnected';
 
-  const lazyCapabilities = (): AdapterCapability[] => delegate?.capabilities ?? [];
+  const lazyCapabilities = (): AdapterCapability[] => delegate?.capabilities ?? initialCapabilities;
 
   return {
     id,

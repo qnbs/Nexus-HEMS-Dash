@@ -56,4 +56,37 @@ describe('controller-command-bridge', () => {
     });
     expect(dispatchHardwareCommand).toHaveBeenCalledWith({ type: 'SET_EV_CURRENT', value: 12 });
   });
+
+  it('forwards explicit per-domain targetAdapterId overrides (CID-003)', async () => {
+    const accepted = await dispatchControllerOutputs(
+      {
+        sgReadyMode: 3,
+        essPowerW: 1500,
+        evCurrentA: 10,
+        reason: 'targeted',
+        confidence: 0.95,
+      },
+      {
+        heatPump: 'eebus',
+        battery: 'victron-mqtt',
+        evCharger: 'ocpp-21',
+      },
+    );
+    expect(accepted).toBe(3);
+    expect(dispatchHardwareCommand).toHaveBeenCalledWith({
+      type: 'SET_HEAT_PUMP_MODE',
+      value: 3,
+      targetAdapterId: 'eebus',
+    });
+    expect(dispatchHardwareCommand).toHaveBeenCalledWith({
+      type: 'SET_BATTERY_POWER',
+      value: 1500,
+      targetAdapterId: 'victron-mqtt',
+    });
+    expect(dispatchHardwareCommand).toHaveBeenCalledWith({
+      type: 'SET_EV_CURRENT',
+      value: 10,
+      targetAdapterId: 'ocpp-21',
+    });
+  });
 });

@@ -2471,6 +2471,16 @@ export const de = {
     commandExecuted: 'Befehl ausgeführt',
     commandFailed: 'Befehl fehlgeschlagen',
     commandNotAccepted: 'Kein verbundener Adapter hat den Befehl akzeptiert',
+    invalidTargetAdapter:
+      'Ziel-Adapter-ID muss eine nicht-leere Zeichenkette sein (max. 128 Zeichen)',
+    commandTargetAmbiguous:
+      'Mehrere verbundene Adapter unterstützen diesen Befehl ({{adapters}}) — bitte Ziel-Adapter auswählen',
+    commandTargetUnknown: 'Ziel-Adapter „{{adapter}}“ ist nicht registriert',
+    commandTargetDisconnected: 'Ziel-Adapter „{{adapter}}“ ist nicht verbunden',
+    commandTargetMismatch:
+      'Kanonische Identitätsprüfung für Ziel-Adapter „{{adapter}}“ fehlgeschlagen',
+    commandNoCapableAdapter: 'Kein verbundener Adapter unterstützt den Befehl {{type}}',
+    commandControlDisabled: 'Direkte Browser-Hardwaresteuerung ist in diesem Modus deaktiviert',
     validationFailed: 'Validierung fehlgeschlagen',
     rateLimitExceeded: 'Befehlsrate überschritten (max. 30/min)',
     circuitBreakerOpen: 'Schutzschalter offen — Adapter gesperrt',

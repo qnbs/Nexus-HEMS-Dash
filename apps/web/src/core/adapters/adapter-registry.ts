@@ -303,6 +303,7 @@ export function registerBuiltinAdapters(): void {
         () => import('./OCPP21Adapter'),
         'OCPP21Adapter',
         config,
+        ['evCharger'],
       ),
     {
       displayName: 'OCPP 2.1',
@@ -326,6 +327,7 @@ export function registerBuiltinAdapters(): void {
         () => import('./EvccAdapter'),
         'EvccAdapter',
         config,
+        ['pv', 'battery', 'grid', 'load', 'evCharger', 'tariff'],
       ),
     {
       displayName: 'evcc Backend',
@@ -343,6 +345,7 @@ export function registerBuiltinAdapters(): void {
         () => import('./OpenEMSAdapter'),
         'OpenEMSAdapter',
         config,
+        ['pv', 'battery', 'grid', 'load', 'evCharger'],
       ),
     {
       displayName: 'OpenEMS Edge',

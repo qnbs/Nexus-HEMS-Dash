@@ -4,13 +4,19 @@ import type { AdapterCommand } from '../core/adapters/EnergyAdapter';
 
 const mockValidateShape = vi.fn();
 const mockRequiresConfirmation = vi.fn();
-const mockSend = vi.fn();
+const mockDispatch = vi.fn();
 const mockAudit = vi.fn();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, def?: unknown) => (typeof def === 'string' ? def : key),
+    t: (key: string, opts?: unknown) => {
+      if (typeof opts === 'string') return opts;
+      if (opts && typeof opts === 'object') {
+        return `${key}:${JSON.stringify(opts)}`;
+      }
+      return key;
+    },
   }),
 }));
 vi.mock('../components/ConfirmDialog', () => ({ ConfirmDialog: () => null }));
@@ -21,7 +27,7 @@ vi.mock('../core/command-safety', () => ({
   logCommandAudit: (entry: unknown) => mockAudit(entry),
 }));
 vi.mock('../core/useEnergyStore', () => ({
-  sendAdapterCommand: (c: AdapterCommand) => mockSend(c),
+  dispatchAdapterCommand: (c: AdapterCommand) => mockDispatch(c),
 }));
 vi.mock('../store', () => ({
   useAppStore: (selector: (s: Record<string, unknown>) => unknown) =>
@@ -37,7 +43,7 @@ describe('useSafeCommand — command feedback', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRequiresConfirmation.mockReturnValue(false);
-    mockSend.mockResolvedValue(true);
+    mockDispatch.mockResolvedValue({ accepted: true, adapterId: 'victron-mqtt' });
   });
 
   it('rejects an invalid command with an error toast and does not send it', () => {
@@ -46,19 +52,35 @@ describe('useSafeCommand — command feedback', () => {
 
     act(() => result.current.execute(command));
 
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('value out of range'));
     expect(mockAudit).toHaveBeenCalledWith(expect.objectContaining({ status: 'rejected' }));
   });
 
+  it('translates structured validation errorKey via t() (CID-003)', () => {
+    mockValidateShape.mockReturnValue({
+      valid: false,
+      error: 'targetAdapterId must be a non-empty string up to 128 characters',
+      errorKey: 'safety.invalidTargetAdapter',
+    });
+    const { result } = renderHook(() => useSafeCommand());
+
+    act(() => result.current.execute({ ...command, targetAdapterId: '   ' }));
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('safety.invalidTargetAdapter'),
+    );
+  });
+
   it('executes a valid non-danger command and shows a success toast', async () => {
     mockValidateShape.mockReturnValue({ valid: true });
-    mockSend.mockResolvedValue(true);
+    mockDispatch.mockResolvedValue({ accepted: true, adapterId: 'victron-mqtt' });
     const { result } = renderHook(() => useSafeCommand());
 
     act(() => result.current.execute(command));
 
-    expect(mockSend).toHaveBeenCalledWith(command);
+    expect(mockDispatch).toHaveBeenCalledWith(command);
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(toast.error).not.toHaveBeenCalled();
     // The React layer no longer writes an optimistic 'executed' audit row — the
@@ -68,23 +90,42 @@ describe('useSafeCommand — command feedback', () => {
 
   it('surfaces a rejected dispatch (no adapter accepted) as an error toast', async () => {
     mockValidateShape.mockReturnValue({ valid: true });
-    mockSend.mockResolvedValue(false);
+    mockDispatch.mockResolvedValue({ accepted: false, reason: 'no_connected_adapter' });
     const { result } = renderHook(() => useSafeCommand());
 
     act(() => result.current.execute(command));
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        expect.stringContaining('No connected adapter accepted the command'),
+        expect.stringContaining('safety.commandNotAccepted'),
       ),
     );
-    // Outcome auditing belongs to the adapter layer — the hook does not log 'failed'.
+    // Outcome auditing belongs to the adapter/dispatcher layer — the hook does not log 'failed'.
     expect(mockAudit).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  it('surfaces localized ambiguous-target failure semantics with candidate adapter IDs (CID-003)', async () => {
+    mockValidateShape.mockReturnValue({ valid: true });
+    mockDispatch.mockResolvedValue({
+      accepted: false,
+      reason: 'ambiguous_target',
+      candidateIds: ['eebus', 'ocpp-21'],
+      error: 'Ambiguous target',
+    });
+    const { result } = renderHook(() => useSafeCommand());
+
+    act(() => result.current.execute(command));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('safety.commandTargetAmbiguous:{"adapters":"eebus, ocpp-21"}'),
+      ),
+    );
   });
 
   it('surfaces an execution failure as an error toast', async () => {
     mockValidateShape.mockReturnValue({ valid: true });
-    mockSend.mockRejectedValue(new Error('adapter offline'));
+    mockDispatch.mockRejectedValue(new Error('adapter offline'));
     const { result } = renderHook(() => useSafeCommand());
 
     act(() => result.current.execute(command));
@@ -101,7 +142,7 @@ describe('useSafeCommand — danger-command confirmation gate', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     mockValidateShape.mockReturnValue({ valid: true });
-    mockSend.mockResolvedValue(true);
+    mockDispatch.mockResolvedValue({ accepted: true, adapterId: 'victron-mqtt' });
     // This command requires confirmation (danger command).
     mockRequiresConfirmation.mockReturnValue(true);
   });
@@ -117,7 +158,7 @@ describe('useSafeCommand — danger-command confirmation gate', () => {
     act(() => result.current.execute(command));
 
     // Confirmation is pending — the command must not have been dispatched.
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
     // No 'executed'/'confirmed' audit yet either.
     expect(mockAudit).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'executed' }));
     expect(mockAudit).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'confirmed' }));
@@ -130,7 +171,7 @@ describe('useSafeCommand — danger-command confirmation gate', () => {
     act(() => vi.advanceTimersByTime(3_000));
 
     // Timed out → rejected audit, still never sent.
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
     expect(mockAudit).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'rejected', error: expect.stringContaining('timeout') }),
     );

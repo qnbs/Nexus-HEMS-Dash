@@ -119,6 +119,8 @@ export function checkRateLimit(commandType: string): boolean {
 export interface CommandValidationResult {
   valid: boolean;
   error?: string;
+  /** Optional i18n key under `safety.*` for localized UI error rendering. */
+  errorKey?: string;
 }
 
 /**
@@ -136,6 +138,7 @@ export function validateCommandShape(command: AdapterCommand): CommandValidation
     return {
       valid: false,
       error: 'System is in read-only mode — control commands are disabled',
+      errorKey: 'safety.readOnlyBlocked',
     };
   }
 
@@ -144,6 +147,7 @@ export function validateCommandShape(command: AdapterCommand): CommandValidation
     return {
       valid: false,
       error: browserControlDeniedMessage(authority),
+      errorKey: 'safety.commandControlDisabled',
     };
   }
 
@@ -153,6 +157,7 @@ export function validateCommandShape(command: AdapterCommand): CommandValidation
       return {
         valid: false,
         error: 'targetAdapterId must be a non-empty string up to 128 characters',
+        errorKey: 'safety.invalidTargetAdapter',
       };
     }
   }

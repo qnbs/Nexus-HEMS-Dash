@@ -152,6 +152,7 @@ describe('command-safety', () => {
       ).toEqual({
         valid: false,
         error: 'targetAdapterId must be a non-empty string up to 128 characters',
+        errorKey: 'safety.invalidTargetAdapter',
       });
       expect(
         validateCommandShape({

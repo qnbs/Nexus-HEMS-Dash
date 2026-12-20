@@ -8,6 +8,13 @@
 import type { ActiveDREvent } from './adapters/contrib/openadr-3-1';
 import type { AdapterCommand } from './adapters/EnergyAdapter';
 import { dispatchHardwareCommand } from './hardware-command-dispatch';
+import type { AdapterId } from './useEnergyStore';
+
+/** Optional explicit target adapters per domain for multi-adapter DR dispatch (CID-003). */
+export interface OpenADRCommandTargets {
+  heatPump?: AdapterId;
+  evCharger?: AdapterId;
+}
 
 interface DispatchSnapshot {
   sgReadyMode?: number;
@@ -37,17 +44,32 @@ function snapshotFromEvent(event: ActiveDREvent): DispatchSnapshot {
   return snap;
 }
 
-function commandsFromSnapshot(snap: DispatchSnapshot): AdapterCommand[] {
+function commandsFromSnapshot(
+  snap: DispatchSnapshot,
+  targets?: OpenADRCommandTargets,
+): AdapterCommand[] {
   const commands: AdapterCommand[] = [];
 
   if (snap.sgReadyMode !== undefined) {
-    commands.push({ type: 'SET_HEAT_PUMP_MODE', value: snap.sgReadyMode });
+    commands.push({
+      type: 'SET_HEAT_PUMP_MODE',
+      value: snap.sgReadyMode,
+      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+    });
   }
   if (snap.hvacMaxPowerW !== undefined) {
-    commands.push({ type: 'SET_HEAT_PUMP_POWER', value: snap.hvacMaxPowerW });
+    commands.push({
+      type: 'SET_HEAT_PUMP_POWER',
+      value: snap.hvacMaxPowerW,
+      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+    });
   }
   if (snap.evMaxPowerW !== undefined) {
-    commands.push({ type: 'SET_EV_POWER', value: snap.evMaxPowerW });
+    commands.push({
+      type: 'SET_EV_POWER',
+      value: snap.evMaxPowerW,
+      ...(targets?.evCharger ? { targetAdapterId: targets.evCharger } : {}),
+    });
   }
 
   return commands;
@@ -64,12 +86,15 @@ function snapshotChanged(a: DispatchSnapshot, b: DispatchSnapshot): boolean {
 /**
  * Dispatch hardware commands for a single DR event when values change.
  */
-export async function dispatchOpenADRHardwareActions(event: ActiveDREvent): Promise<number> {
+export async function dispatchOpenADRHardwareActions(
+  event: ActiveDREvent,
+  targets?: OpenADRCommandTargets,
+): Promise<number> {
   const snap = snapshotFromEvent(event);
   if (!snapshotChanged(lastSnapshot, snap)) return 0;
 
   let accepted = 0;
-  for (const command of commandsFromSnapshot(snap)) {
+  for (const command of commandsFromSnapshot(snap, targets)) {
     const ok = await dispatchHardwareCommand(command);
     if (ok) accepted++;
   }
@@ -83,11 +108,14 @@ export async function dispatchOpenADRHardwareActions(event: ActiveDREvent): Prom
 /**
  * Dispatch aggregate DR state rebuilt from all active events.
  */
-export async function dispatchOpenADRAggregateState(state: {
-  sgReady?: 1 | 2 | 3 | 4;
-  evMaxPowerW?: number;
-  hvacMaxPowerW?: number;
-}): Promise<number> {
+export async function dispatchOpenADRAggregateState(
+  state: {
+    sgReady?: 1 | 2 | 3 | 4;
+    evMaxPowerW?: number;
+    hvacMaxPowerW?: number;
+  },
+  targets?: OpenADRCommandTargets,
+): Promise<number> {
   const snap: DispatchSnapshot = {
     ...(state.sgReady !== undefined ? { sgReadyMode: state.sgReady } : {}),
     ...(state.evMaxPowerW !== undefined ? { evMaxPowerW: state.evMaxPowerW } : {}),
@@ -97,7 +125,7 @@ export async function dispatchOpenADRAggregateState(state: {
   if (!snapshotChanged(lastSnapshot, snap)) return 0;
 
   let accepted = 0;
-  for (const command of commandsFromSnapshot(snap)) {
+  for (const command of commandsFromSnapshot(snap, targets)) {
     const ok = await dispatchHardwareCommand(command);
     if (ok) accepted++;
   }

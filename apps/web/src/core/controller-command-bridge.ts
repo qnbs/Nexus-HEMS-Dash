@@ -9,6 +9,14 @@
 import type { AdapterCommand } from './adapters/EnergyAdapter';
 import type { ControllerOutput } from './energy-controllers';
 import { dispatchHardwareCommand } from './hardware-command-dispatch';
+import type { AdapterId } from './useEnergyStore';
+
+/** Optional explicit target adapters per domain for multi-adapter deployments (CID-003). */
+export interface ControllerCommandTargets {
+  heatPump?: AdapterId;
+  battery?: AdapterId;
+  evCharger?: AdapterId;
+}
 
 const MIN_DISPATCH_INTERVAL_MS = 60_000;
 
@@ -37,17 +45,32 @@ export function resetControllerCommandBridgeState(): void {
   state.lastEvAt = 0;
 }
 
-function commandsFromOutput(output: ControllerOutput): AdapterCommand[] {
+function commandsFromOutput(
+  output: ControllerOutput,
+  targets?: ControllerCommandTargets,
+): AdapterCommand[] {
   const commands: AdapterCommand[] = [];
 
   if (output.sgReadyMode !== undefined) {
-    commands.push({ type: 'SET_HEAT_PUMP_MODE', value: output.sgReadyMode });
+    commands.push({
+      type: 'SET_HEAT_PUMP_MODE',
+      value: output.sgReadyMode,
+      ...(targets?.heatPump ? { targetAdapterId: targets.heatPump } : {}),
+    });
   }
   if (output.essPowerW !== undefined) {
-    commands.push({ type: 'SET_BATTERY_POWER', value: output.essPowerW });
+    commands.push({
+      type: 'SET_BATTERY_POWER',
+      value: output.essPowerW,
+      ...(targets?.battery ? { targetAdapterId: targets.battery } : {}),
+    });
   }
   if (output.evCurrentA !== undefined) {
-    commands.push({ type: 'SET_EV_CURRENT', value: output.evCurrentA });
+    commands.push({
+      type: 'SET_EV_CURRENT',
+      value: output.evCurrentA,
+      ...(targets?.evCharger ? { targetAdapterId: targets.evCharger } : {}),
+    });
   }
 
   return commands;
@@ -74,11 +97,14 @@ function shouldDispatch(
  * Dispatch controller pipeline outputs to connected adapters.
  * Returns the number of commands successfully accepted.
  */
-export async function dispatchControllerOutputs(output: ControllerOutput): Promise<number> {
+export async function dispatchControllerOutputs(
+  output: ControllerOutput,
+  targets?: ControllerCommandTargets,
+): Promise<number> {
   const now = Date.now();
   let accepted = 0;
 
-  for (const command of commandsFromOutput(output)) {
+  for (const command of commandsFromOutput(output, targets)) {
     const key =
       command.type === 'SET_HEAT_PUMP_MODE' && typeof command.value === 'number'
         ? ('sgReadyMode' as const)
