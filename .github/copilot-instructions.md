@@ -203,7 +203,7 @@ Circuit Breaker (`apps/web/src/core/circuit-breaker.ts`): FSM with CLOSED → OP
 - **Playwright** — local E2E is Chromium-only; CI installs and runs Chromium + Firefox; WebKit/mobile projects are disabled for now
 - **Lighthouse CI** (Perf ≥ 85%, A11y ≥ 90%, Best Practices ≥ 90%; `errors-in-console` disabled for demo mode)
 - **Storybook 10** — component stories in `*.stories.tsx` co-located with components
-- `.devcontainer` for reproducible dev environments (Node 24 image, Rust stable, pnpm 10.33.0 via corepack)
+- `.devcontainer` for reproducible dev environments (Node 24 image, Rust stable, pnpm from the root packageManager field via Corepack)
 - **Project-wide no-any policy** — do not introduce explicit `any` in app code, tests, or TypeScript tooling files; prefer `unknown`, precise interfaces, discriminated unions, or narrowly scoped helper types
 - **CI Node.js baseline**: Node.js 24 LTS (no canary/Node 26 matrix — does not exist yet)
 
@@ -455,7 +455,7 @@ Vite proxies `/api/*`, `/metrics`, and `/ws` to `http://localhost:3000` — brow
 - Use `pnpm.overrides` (inside the `"pnpm"` key), NOT top-level `"overrides"` (npm-only)
 - Nested overrides use `parent>child` syntax, e.g. `"@lhci/cli>tmp": "0.2.5"`
 - Run `pnpm audit` after any override change to verify resolution
-- The authoritative set of active security overrides lives in `package.json` `pnpm.overrides`; representative entries: `protobufjs^7.5.5`, `undici^7.28.0`, `cross-spawn>=7.0.6`, `@xmldom/xmldom>=0.9.0`, `basic-ftp>=5.3.1`, `serialize-javascript>=7.0.5`, `dompurify>=3.4.11`, `tar>=7.5.16`. See `docs/Technical-Debt-Registry.md` for rationale.
+- The authoritative set of active security overrides lives in `package.json` `pnpm.overrides`. See `docs/Technical-Debt-Registry.md` for rationale.
 - `pnpm.onlyBuiltDependencies`: include approved native/postinstall packages (`esbuild`, `better-sqlite3`, `@serialport/bindings-cpp`, `core-js`, `protobufjs`) plus all `@rolldown/binding-*` platform entries to suppress install warnings
 - `pnpm.peerDependencyRules.allowedVersions`: add `@storybook/react>react: ^19.0.0` etc. when Storybook lags behind React version
 

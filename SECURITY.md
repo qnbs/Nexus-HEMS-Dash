@@ -26,11 +26,11 @@ This project employs multiple layers of security:
 
 - **Static Analysis**: CodeQL, Semgrep, ESLint security rules
 - **Secret Detection**: Gitleaks (pre-commit + CI)
-- **Dependency Scanning**: pnpm audit, Snyk, Socket.dev, Aikido Safe Chain
-- **Supply Chain**: OpenSSF Scorecard, Renovate automated updates, Dependabot
+- **Dependency Scanning**: pnpm audit, Dependabot alerts and Socket checks
+- **Supply Chain**: OpenSSF Scorecard and reviewed Dependabot PRs
 - **CI Hardening**: GitHub Actions pinned to commit SHA, mandatory security workflow gate
-- **Deploy Governance**: GitHub Pages deploy requires manual `workflow_dispatch` confirmation (`approveDeploy=DEPLOY`)
-- **Container Security**: Grype/Snyk image scanning, read-only containers, non-root user, per-IP nginx connection limits (`limit_conn 50`), per-IP WebSocket connection limit (max 10 per IP)
+- **Deploy Governance**: GitHub Pages publishes after CI passes on the pushed main SHA. Manual dispatch requires `approveDeploy=DEPLOY`.
+- **Container Security**: Grype image scanning, read-only containers, non-root user, per-IP nginx connection limits (`limit_conn 50`), per-IP WebSocket connection limit (max 10 per IP)
 - **Anti-Trojan-Source**: Unicode Bidi character detection
 - **Pre-commit Hooks**: Gitleaks, detect-private-key, anti-trojan-source
 - **Conventional Commits**: Enforced via commitlint
@@ -46,7 +46,7 @@ This project employs multiple layers of security:
 
 - **Production runtime**: Node.js 24 LTS (Docker + CI release path)
 - **Runtime framework**: Express 5.x + `@types/express` 5.x
-- **Package manager**: pnpm 10.33.0 (pinned via `packageManager` field and corepack)
+- **Package manager**: pnpm 10.34.10 (pinned via `packageManager` field and corepack)
 
 ## Environment Variables (Security-Relevant)
 
@@ -84,7 +84,7 @@ This project is tracked by the [OpenSSF Scorecard](https://scorecard.dev/viewer/
 
 - **Branch-Protection** / **Code-Review**: enable required status checks and at least one approving review on `main` where team size allows.
 - **CII-Best-Practices**: enrol in the [OpenSSF Best Practices](https://www.bestpractices.dev/) badge when there is maintainer bandwidth.
-- **Maintained** / **Vulnerabilities**: keep merging dependency updates (Dependabot/Renovate) and triage GitHub **Dependabot security** / **Code scanning** alerts promptly.
+- **Maintained** / **Vulnerabilities**: keep merging dependency updates (Dependabot) and triage GitHub **Dependabot security** / **Code scanning** alerts promptly.
 
 **In-repo mitigations** (workflows and containers): workflows declare minimal `permissions:` (typically `contents: read` at workflow scope, with narrow write scopes only on jobs that cut releases or open PR comments). Docker base images use **immutable digests** where the Scorecard **Pinned-Dependencies** check applies.
 

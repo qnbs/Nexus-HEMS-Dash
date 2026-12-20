@@ -217,7 +217,7 @@ The main branch is guarded by a rollup CI gate plus dedicated security, SBOM, Li
 
 | Area | Gate | Local reproduction |
 | :--- | :--- | :--- |
-| Toolchain | Node 24, pnpm 10.33.0, frozen lockfile, shared setup action | `pnpm install --frozen-lockfile` |
+| Toolchain | Node 24, pnpm 10.34.10, frozen lockfile, shared setup action | `pnpm install --frozen-lockfile` |
 | Quality | Biome, React ESLint, TypeScript strict mode | `pnpm lint && pnpm type-check` |
 | Tests | API/Web unit tests, Web V8 coverage, Playwright Chromium locally | `pnpm test:run && pnpm test:coverage && pnpm test:e2e` |
 | Supply chain | Prod and full `pnpm audit`, Gitleaks, Semgrep, CodeQL, Trojan Source, SBOM | `pnpm audit --audit-level=high && pnpm security:trojan && pnpm security:secrets` |

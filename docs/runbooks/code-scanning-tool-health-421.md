@@ -134,7 +134,7 @@ Evidence from repo **Security** tab (maintainer mobile capture; archived in agen
 ### How this maps to the recovery plan
 
 1. **37 code scanning alerts** exceeds the **22** owner-supplied IDs in §6 — expect additional Semgrep/CodeQL/Scorecard (and possibly default-setup) findings. Inventory via **Code scanning → All alerts** export after Tool status is healthy; do not bulk-dismiss.
-2. **60 Dependabot** items are **dependency alerts**, not the code-scanning acceptance ledger. Triage via Renovate/Dependabot + `pnpm audit` waves; malware-flagged items need maintainer priority review.
+2. **60 Dependabot** items are **dependency alerts**, not the code-scanning acceptance ledger. Triage via Dependabot + `pnpm audit` waves; malware-flagged items need maintainer priority review.
 3. **Scorecard + Trivy configuration errors** on **Tool status** can persist while **`scorecard.yml` Actions jobs are green** (verified on `main` push after #427). Likely causes:
    - **CodeQL default setup** still enabled alongside advanced `security-full.yml` (§7) — blocks coherent SARIF ingest.
    - **Trivy** in Tool status may refer to GitHub’s default/integrated scanner name; this repo’s CI uses **Grype** for image/SBOM gates (`sbom-scan.yml`, `container-publish.yml`) and does **not** upload Grype SARIF to Code scanning today. Orphaned or default **Trivy** registration may need removal or a deliberate SARIF upload workflow (#424).

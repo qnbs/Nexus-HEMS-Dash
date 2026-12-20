@@ -51,5 +51,6 @@ its consequences.
 | [029](ADR-029-local-llm-csp-deferral.md) | Defer In-Browser Local-LLM Engines (CSP + Bundle) | ✅ Accepted | 2026-07-09 | F-03; AUD-02 CSP; `ai-core/providers/local` |
 | [030](ADR-030-offline-sync-redis-persistence.md) | Offline Sync State — Optional Redis Backend | ✅ Accepted | 2026-09-02 | `REDIS_URL`; Helm `server.redisUrl` |
 | [031](ADR-031-kubernetes-wal-deployment-contract.md) | Kubernetes WAL Deployment Contract | ✅ Accepted | 2026-11-09 | `verify-helm-wal-contract.mjs`; #452 |
+| [032](ADR-032-dependabot-ownership.md) | Dependabot ownership and pnpm version selection | ✅ Accepted | 2026-12-20 | ADR-027, #393, #430 |
 
 _Legend: ✅ Accepted/in effect · 🔄 In progress · ⏳ Proposed or Deferred (open). See the root [`docs/README.md`](../README.md) for the project-wide status legend._
