@@ -670,5 +670,23 @@ describe('useEnergyStore', () => {
         unregisterAdapter('ha-lighting-test');
       }
     });
+
+    it('forwards lazy OCPP21 supportsCommand for SET_GRID_LIMIT alongside KNX (CID-003)', async () => {
+      useEnergyStoreBase.setState((s) => ({
+        adapters: {
+          ...s.adapters,
+          eebus: { ...s.adapters.eebus, enabled: false, status: 'disconnected' },
+        },
+      }));
+      connectAdapter('knx');
+      const knxSpy = vi.mocked(useEnergyStoreBase.getState().adapters.knx.adapter.sendCommand);
+      knxSpy.mockClear().mockResolvedValue(true);
+      ocppSendSpy.mockClear();
+
+      const res = await dispatchAdapterCommand({ type: 'SET_GRID_LIMIT', value: 4200 });
+      expect(res).toEqual({ accepted: true, adapterId: 'ocpp-21' });
+      expect(ocppSendSpy).toHaveBeenCalledTimes(1);
+      expect(knxSpy).not.toHaveBeenCalled();
+    });
   });
 });

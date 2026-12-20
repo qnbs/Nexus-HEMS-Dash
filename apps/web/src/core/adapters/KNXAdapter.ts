@@ -23,6 +23,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   KNXRoom,
   UnifiedEnergyModel,
@@ -129,6 +130,10 @@ export class KNXAdapter extends BaseAdapter {
   readonly id = 'knx';
   readonly name = 'KNX/IP Gateway';
   readonly capabilities: AdapterCapability[] = ['knx'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return type === 'KNX_TOGGLE_LIGHTS' || type === 'KNX_SET_TEMPERATURE';
+  }
 
   private ws: WebSocket | null = null;
   private mqttClient: {

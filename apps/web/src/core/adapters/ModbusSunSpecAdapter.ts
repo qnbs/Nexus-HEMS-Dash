@@ -29,6 +29,7 @@ import { BaseAdapter } from './BaseAdapter';
 import type {
   AdapterCapability,
   AdapterCommand,
+  AdapterCommandType,
   AdapterConnectionConfig,
   UnifiedEnergyModel,
 } from './EnergyAdapter';
@@ -137,10 +138,20 @@ const DEFAULT_RECONNECT = {
   backoffMultiplier: 2,
 };
 
+const MODBUS_SUPPORTED_COMMANDS: ReadonlySet<AdapterCommandType> = new Set([
+  'SET_BATTERY_POWER',
+  'SET_BATTERY_MODE',
+  'SET_GRID_LIMIT',
+]);
+
 export class ModbusSunSpecAdapter extends BaseAdapter {
   readonly id = 'modbus-sunspec';
   readonly name = 'Modbus TCP / SunSpec';
   readonly capabilities: AdapterCapability[] = ['pv', 'battery', 'grid'];
+
+  supportsCommand(type: AdapterCommandType): boolean {
+    return MODBUS_SUPPORTED_COMMANDS.has(type);
+  }
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private consecutiveErrors = 0;

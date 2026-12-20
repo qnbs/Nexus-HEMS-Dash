@@ -81,10 +81,23 @@ function destinationKey(command: AdapterCommand): string {
 
 async function dispatchChangedCommands(
   snap: DispatchSnapshot,
-  targets?: OpenADRCommandTargets,
+  targets: OpenADRCommandTargets | undefined,
+  invalidateAbsent: boolean,
 ): Promise<number> {
+  const commands = commandsFromSnapshot(snap, targets);
+  if (invalidateAbsent) {
+    const activeTypes = new Set(commands.map((command) => command.type));
+    for (const cachedKey of [...lastDispatchedByDestination.keys()]) {
+      const separatorIndex = cachedKey.indexOf('::');
+      const commandType = separatorIndex >= 0 ? cachedKey.slice(0, separatorIndex) : cachedKey;
+      if (!activeTypes.has(commandType as AdapterCommand['type'])) {
+        lastDispatchedByDestination.delete(cachedKey);
+      }
+    }
+  }
+
   let accepted = 0;
-  for (const command of commandsFromSnapshot(snap, targets)) {
+  for (const command of commands) {
     const key = destinationKey(command);
     if (lastDispatchedByDestination.get(key) === command.value) {
       continue;
@@ -106,7 +119,7 @@ export async function dispatchOpenADRHardwareActions(
   targets?: OpenADRCommandTargets,
 ): Promise<number> {
   const snap = snapshotFromEvent(event);
-  return dispatchChangedCommands(snap, targets);
+  return dispatchChangedCommands(snap, targets, false);
 }
 
 /**
@@ -126,5 +139,5 @@ export async function dispatchOpenADRAggregateState(
     ...(state.hvacMaxPowerW !== undefined ? { hvacMaxPowerW: state.hvacMaxPowerW } : {}),
   };
 
-  return dispatchChangedCommands(snap, targets);
+  return dispatchChangedCommands(snap, targets, true);
 }
