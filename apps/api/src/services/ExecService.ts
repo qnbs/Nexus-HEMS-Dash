@@ -212,7 +212,11 @@ export async function runScript(req: ExecRunRequest): Promise<ExecScriptOutput> 
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     // Log to console only — do not expose internal error to caller
-    console.warn('[ExecService] Script execution failed:', req.scriptId, message);
+    console.warn(
+      '[ExecService] Script execution failed:',
+      sanitizeLogValue(req.scriptId),
+      sanitizeLogValue(message),
+    );
     return { readings: [], error: 'Script execution failed' };
   }
 
@@ -241,13 +245,21 @@ export async function runScript(req: ExecRunRequest): Promise<ExecScriptOutput> 
   }
 }
 
+/** Strip line breaks and tabs to prevent log-injection forging. */
+function sanitizeLogValue(value: string): string {
+  return value.replace(/[\r\n\t]+/g, ' ').slice(0, 128);
+}
+
 /**
  * Execute a command script (for ExecAdapter._sendCommand).
  * Blocked in READ_ONLY_MODE.
  */
 export async function runCommandScript(req: ExecCommandRequest): Promise<{ success: boolean }> {
   if (isReadOnlyMode()) {
-    console.info('[ExecService] Command blocked — READ_ONLY_MODE active', req.scriptId);
+    console.info(
+      '[ExecService] Command blocked — READ_ONLY_MODE active',
+      sanitizeLogValue(req.scriptId),
+    );
     return { success: false };
   }
   const output = await runScript(req);

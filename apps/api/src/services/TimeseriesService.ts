@@ -456,11 +456,8 @@ export class TimeseriesService implements EventBusSubscriber {
           primaryLinesBefore,
           payloadDigest: slicePayloadDigest,
         });
-        if (existsSync(this.walPath)) {
-          appendFileSync(this.walPath, lines, 'utf8');
-        } else {
-          writeFileSync(this.walPath, lines, 'utf8');
-        }
+        // Atomic O_APPEND create-or-append avoids existsSync/writeFileSync TOCTOU race.
+        appendFileSync(this.walPath, lines, 'utf8');
         this.writeMergeStaged(full, {
           phase: 'appended',
           lineCount: slice.length,

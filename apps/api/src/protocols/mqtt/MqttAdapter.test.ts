@@ -157,4 +157,46 @@ describe('MqttAdapter', () => {
 
     expect(result.value?.value).toBeCloseTo(1234.56);
   });
+
+  it('extracts nested payload deviceId safely and ignores prototype keys', async () => {
+    const payloadAdapter = new MqttAdapter({
+      id: 'test-mqtt-payload',
+      protocol: 'victron-mqtt',
+      brokerUrl: 'mqtt://localhost:1883',
+      topicPatterns: [
+        {
+          pattern: 'telemetry/nested',
+          metric: 'POWER_W',
+          deviceIdExtract: 'payload.device.id',
+        },
+        {
+          pattern: 'telemetry/proto',
+          metric: 'POWER_W',
+          deviceIdExtract: 'payload.constructor.name',
+        },
+      ],
+    });
+    await payloadAdapter.connect();
+
+    const stream = payloadAdapter.getDataStream();
+    const firstPromise = stream.next();
+    mockClientInstance.emit(
+      'message',
+      'telemetry/nested',
+      Buffer.from(JSON.stringify({ value: 500, device: { id: 'inv-42' } })),
+    );
+    const first = await firstPromise;
+    expect(first.value?.deviceId).toBe('inv-42');
+
+    const secondPromise = stream.next();
+    mockClientInstance.emit(
+      'message',
+      'telemetry/proto',
+      Buffer.from(JSON.stringify({ value: 42 })),
+    );
+    const second = await secondPromise;
+    expect(second.value?.deviceId).toBe('test-mqtt-payload');
+
+    await payloadAdapter.disconnect();
+  });
 });

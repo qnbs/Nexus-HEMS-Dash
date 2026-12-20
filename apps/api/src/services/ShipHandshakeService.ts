@@ -268,7 +268,8 @@ export async function initiateHandshake(ski: string, hostname: string, port = 47
 
   // Run handshake asynchronously — errors update state to 'failed'
   runHandshake(entry).catch((err: unknown) => {
-    console.error('[SHIP] Unexpected error in handshake for', ski, err);
+    const safeSki = ski.replace(/[\r\n\t]+/g, ' ').slice(0, 128);
+    console.error('[SHIP] Unexpected error in handshake for', safeSki, err);
     entry.state = 'failed';
     entry.message = String(err);
     cleanupSession(entry);

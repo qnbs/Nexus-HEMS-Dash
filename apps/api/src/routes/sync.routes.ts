@@ -15,6 +15,8 @@ const SinceQuerySchema = z.object({
   since: z.coerce.number().finite().nonnegative().optional().default(0),
 });
 
+const FORBIDDEN_PATCH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function parseSettingsBody(body: unknown): {
   patch: Record<string, unknown>;
   clientUpdatedAt?: number;
@@ -25,9 +27,19 @@ function parseSettingsBody(body: unknown): {
   const record = body as Record<string, unknown>;
   const updatedAtRaw = record.updatedAt;
   const { updatedAt, ...rest } = record;
-  const patch: Record<string, unknown> = {};
+  const patch: Record<string, unknown> = Object.create(null);
   for (const [key, value] of Object.entries(rest)) {
-    if (value !== undefined) patch[key] = value;
+    if (FORBIDDEN_PATCH_KEYS.has(key)) {
+      throw new Error('invalid_body');
+    }
+    if (value !== undefined) {
+      Object.defineProperty(patch, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
   }
   if (Object.keys(patch).length === 0) {
     throw new Error('empty_patch');
