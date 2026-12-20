@@ -118,44 +118,9 @@ jobs:
       - name: Dependency audit (production)
         run: pnpm audit --audit-level=high --prod
 
-      - name: Check for critical vulnerabilities
+      - name: Verify a single Node version for Dependabot
         run: |
-          pnpm audit --json --audit-level=high --prod > audit.json || true
-          node <<'NODE'
-          const fs = require('fs');
-          const text = fs.readFileSync('audit.json', 'utf8').trim();
-          const docs = text
-            ? text
-                .split(/\n+/)
-                .map((line) => {
-                  try {
-                    return JSON.parse(line);
-                  } catch {
-                    return null;
-                  }
-                })
-                .filter(Boolean)
-            : [];
-          const flattened = docs.flatMap((doc) => (Array.isArray(doc) ? doc : [doc]));
-          const summary =
-            [...flattened].reverse().find((doc) => doc?.metadata?.vulnerabilities || doc?.vulnerabilities) ?? {};
-          const vulnerabilities = summary.metadata?.vulnerabilities ?? summary.vulnerabilities ?? {};
-          const critical = Number(vulnerabilities.critical ?? 0);
-          const high = Number(vulnerabilities.high ?? 0);
-          console.log(`critical=${critical}`);
-          console.log(`high=${high}`);
-          NODE
-          CRITICAL=$(node -e "const fs=require('fs'); const text=fs.readFileSync('audit.json','utf8').trim(); const docs=text?text.split(/\\n+/).map((line)=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean):[]; const flattened=docs.flatMap((doc)=>Array.isArray(doc)?doc:[doc]); const summary=[...flattened].reverse().find((doc)=>doc?.metadata?.vulnerabilities||doc?.vulnerabilities) ?? {}; const vulnerabilities=summary.metadata?.vulnerabilities ?? summary.vulnerabilities ?? {}; process.stdout.write(String(Number(vulnerabilities.critical ?? 0)));" )
-          HIGH=$(node -e "const fs=require('fs'); const text=fs.readFileSync('audit.json','utf8').trim(); const docs=text?text.split(/\\n+/).map((line)=>{try{return JSON.parse(line)}catch{return null}}).filter(Boolean):[]; const flattened=docs.flatMap((doc)=>Array.isArray(doc)?doc:[doc]); const summary=[...flattened].reverse().find((doc)=>doc?.metadata?.vulnerabilities||doc?.vulnerabilities) ?? {}; const vulnerabilities=summary.metadata?.vulnerabilities ?? summary.vulnerabilities ?? {}; process.stdout.write(String(Number(vulnerabilities.high ?? 0)));" )
-          echo "## Dependency Audit Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Severity | Count |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|----------|-------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Critical | $CRITICAL |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| High     | $HIGH |" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$CRITICAL" -gt 0 ]; then
-            echo "::error::Critical vulnerabilities found!"
-            exit 1
-          fi
+          node -e "require('node:assert/strict').deepEqual(require('node:fs').readFileSync('.nvmrc', 'utf8').trim().split(/\s+/), [process.versions.node.split('.')[0]])"
 
       - name: Verify Dependabot config exists
         run: |
@@ -197,11 +162,13 @@ jobs:
 
       - name: License summary
         run: |
-          echo "## License Compliance Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          npx license-checker --production --summary 2>&1 | tail -50 >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## License Compliance Summary"
+            echo ""
+            echo '```'
+            npx license-checker --production --summary 2>&1 | tail -50 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   audit-full:
     name: Full Dependency Audit (incl. dev-deps)
@@ -220,22 +187,34 @@ jobs:
 
       - name: Audit ALL deps (including dev-deps)
         run: |
-          echo "## Full pnpm Audit (incl. dev-deps)" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          pnpm audit --audit-level=high 2>&1 | tail -40 >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "_Production-deps gate runs on every push in the dependency-check job above._" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Full pnpm Audit (incl. dev-deps)"
+            echo ""
+            echo '```'
+            pnpm audit --audit-level=high 2>&1 | tail -40
+            echo '```'
+            echo ""
+            echo "_Production-deps gate runs on every push in the dependency-check job above._"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ════════════════════════════════════════════════════════════════
-  #  8. Branch Protection Reminder — Verify repo hardening
+  #  8. Verify main rules and repository hardening
   # ════════════════════════════════════════════════════════════════
   branch-protection-reminder:
     name: Branch Protection Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify effective main rules (#390)
+        if: github.repository == 'qnbs/Nexus-HEMS-Dash'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/rules/branches/main?per_page=100" |
+            jq -se 'add | select(type == "array" and length > 0)' | jq -e -f .github/scripts/main-rules.jq
 
       - name: Check required files exist
         run: |
@@ -246,42 +225,32 @@ jobs:
 
           check_file() {
             if [ -f "$1" ]; then
-              echo "- ✅ \`$1\` exists" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ✅ \`$1\` exists"
               PASS=$((PASS + 1))
             else
-              echo "- ❌ \`$1\` **missing**" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ❌ \`$1\` **missing**"
               FAIL=$((FAIL + 1))
             fi
           }
 
-          echo "### Required Files" >> "$GITHUB_STEP_SUMMARY"
-          check_file "SECURITY.md"
-          check_file "CODE_OF_CONDUCT.md"
-          check_file "CONTRIBUTING.md"
-          check_file "LICENSE"
-          check_file ".github/CODEOWNERS"
-          check_file ".github/dependabot.yml"
-          check_file ".github/ISSUE_TEMPLATE/bug_report.md"
-          check_file ".github/ISSUE_TEMPLATE/feature_request.md"
-          check_file ".github/PULL_REQUEST_TEMPLATE.md"
-          check_file ".gitleaks.toml"
+          {
+            echo "### Required Files"
+            check_file "SECURITY.md"
+            check_file "CODE_OF_CONDUCT.md"
+            check_file "CONTRIBUTING.md"
+            check_file "LICENSE"
+            check_file ".github/CODEOWNERS"
+            check_file ".github/dependabot.yml"
+            check_file ".github/ISSUE_TEMPLATE/bug_report.md"
+            check_file ".github/ISSUE_TEMPLATE/feature_request.md"
+            check_file ".github/PULL_REQUEST_TEMPLATE.md"
+            check_file ".gitleaks.toml"
 
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Summary: $PASS passed, $FAIL missing" >> "$GITHUB_STEP_SUMMARY"
+            echo ""
+            echo "### Summary: $PASS passed, $FAIL missing"
 
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "### 🔒 Branch Protection Reminder" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Ensure the following are enabled in **Settings → Branches → main**:" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Require pull request before merging" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Require approvals (optional in single-maintainer mode)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Require status checks to pass (CI, Security Full)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Require branches to be up to date" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Require signed commits" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Include administrators" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Restrict force pushes" >> "$GITHUB_STEP_SUMMARY"
-          echo "- [ ] Restrict deletions" >> "$GITHUB_STEP_SUMMARY"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$FAIL" -gt 0 ]; then
             echo "::warning::$FAIL required files are missing — see Job Summary"
@@ -303,22 +272,21 @@ jobs:
     steps:
       - name: Evaluate security results
         run: |
-          echo "## Security Gate Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Job | Status |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|-----|--------|" >> "$GITHUB_STEP_SUMMARY"
-          echo "| CodeQL (codeql.yml) | see CodeQL Advanced workflow |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Gitleaks | ${{ needs.gitleaks.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Semgrep | ${{ needs.semgrep.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Anti-Trojan-Source | ${{ needs.anti-trojan-source.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Dependency Audit | ${{ needs.dependency-check.result }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Branch Protection | ${{ needs.branch-protection-reminder.result }} |" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Security Gate Results"
+            echo ""
+            echo "| Job | Status |"
+            echo "|-----|--------|"
+            echo "| CodeQL (codeql.yml) | see CodeQL Advanced workflow |"
+            echo "| Gitleaks | ${{ needs.gitleaks.result }} |"
+            echo "| Semgrep | ${{ needs.semgrep.result }} |"
+            echo "| Anti-Trojan-Source | ${{ needs.anti-trojan-source.result }} |"
+            echo "| Dependency Audit | ${{ needs.dependency-check.result }} |"
+            echo "| Branch Protection | ${{ needs.branch-protection-reminder.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          # Fail the gate if any critical job failed
-          if [[ "${{ needs.gitleaks.result }}" == "failure" || \
-                "${{ needs.semgrep.result }}" == "failure" || \
-                "${{ needs.anti-trojan-source.result }}" == "failure" || \
-                "${{ needs.dependency-check.result }}" == "failure" ]]; then
+          # Every job in needs must finish successfully, including branch protection.
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" == "true" ]]; then
             echo ""
             echo "::error::Security Gate FAILED — one or more critical checks did not pass"
             exit 1

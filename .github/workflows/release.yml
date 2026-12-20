@@ -80,7 +80,7 @@ jobs:
               echo "## ⚠️ Release did not run"
               echo ""
               echo "semantic-release failed — most likely it cannot push the release commit/tag to the protected \`main\` branch."
-              echo "Fix: add a \`GH_TOKEN\` PAT secret (repo scope) or a ruleset bypass for \`github-actions[bot]\`."
+              echo "Inspect the failed rule suite and token permissions before retrying. Keep branch protections in place."
               echo "Fallback: cut releases manually per **docs/adr/ADR-015-release-automation.md**."
             } >> "$GITHUB_STEP_SUMMARY"
           else

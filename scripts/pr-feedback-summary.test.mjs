@@ -41,7 +41,7 @@ describe('pr-feedback-summary', () => {
     });
     assert.equal(rollup.overall, 'failed');
     assert.equal(rollup.counts.failure, 1);
-    assert.equal(rollup.pendingWorkflows.length, 2);
+    assert.equal(rollup.pendingWorkflows.length, 1);
     assert.ok(formatRollupStatusLine(rollup).includes('failed 1'));
   });
 
@@ -72,14 +72,14 @@ describe('pr-feedback-summary', () => {
     assert.ok(neutral.includes('run_attempt 2'));
   });
 
-  it('rollup overall stays pending until all four tracked workflows have sections', () => {
+  it('rollup overall stays pending until all tracked workflows have sections', () => {
     const rollup = rollupTrackedWorkflowConclusions({
       CI: '### ✅ CI finished\n\n_Conclusion: `success` (run_attempt 1)._',
     });
     assert.equal(rollup.overall, 'pending');
     assert.ok(rollup.pendingWorkflows.includes('Security Full'));
     const line = formatRollupStatusLine(rollup);
-    assert.ok(line.includes('pending 3'));
+    assert.ok(line.includes('pending 2'));
     assert.ok(line.includes('awaiting:'));
   });
 
@@ -576,6 +576,12 @@ describe('isNewestWorkflowRunForHead', () => {
 });
 
 describe('compareWorkflowRunsForSameHead', () => {
+  it('orders equal attempts by timestamp before considering run IDs', () => {
+    const earlier = { id: 20, updated_at: '2026-01-01T10:00:00Z' };
+    const later = { id: 10, updated_at: '2026-01-01T11:00:00Z' };
+    assert.deepEqual([earlier, later].sort(compareWorkflowRunsForSameHead), [later, earlier]);
+  });
+
   it('orders by run_attempt before timestamps', () => {
     const a = {
       id: 1,
@@ -752,7 +758,7 @@ describe('upsertPrFeedbackSummary resilience', () => {
 });
 
 describe('upsertPrFeedbackSummary burst', () => {
-  it('merges four sequential workflow sections into one keeper comment', async () => {
+  it('reports success after the three PR workflows finish without a main-only benchmark', async () => {
     const sha = 'b'.repeat(40);
     /** @type {Array<{ id: number, body: string | null, user: { login: string } }>} */
     let stored = [];
@@ -785,7 +791,7 @@ describe('upsertPrFeedbackSummary burst', () => {
       },
     };
 
-    const workflows = ['CI', 'Security Full', 'Lighthouse CI', 'Performance Benchmark'];
+    const workflows = ['CI', 'Security Full', 'Lighthouse CI'];
     let rid = 10;
     for (const name of workflows) {
       const eventRun = {
@@ -817,6 +823,8 @@ describe('upsertPrFeedbackSummary burst', () => {
 
     assert.equal(stored.length, 1);
     const body = stored[0]?.body ?? '';
+    assert.ok(body.includes('overall **success**'));
+    assert.ok(!body.includes('awaiting:'));
     for (const w of workflows) {
       assert.ok(body.includes(`### ✅ ${w} finished`), `missing section ${w}`);
     }

@@ -4,23 +4,20 @@
 
 ---
 
-## Required Checks (intended branch-protection configuration)
+## Enforced main rules
 
-These checks should be configured in **Settings → Branches → main → Require status checks to pass before merging**:
+[Ruleset 15007889](ruleset-hardening-proposal-15007889.md) requires these exact contexts from GitHub Actions (app 15368) on an up-to-date branch.
 
-| Check                    | Workflow                              | Notes                                                  |
-| ------------------------ | ------------------------------------- | ------------------------------------------------------ |
-| `✅ CI Passed`           | `.github/workflows/ci.yml`            | Primary merge rollup gate                              |
-| `Security Gate`          | `.github/workflows/security-full.yml` | Security rollup gate                                   |
-| `DeepSource: JavaScript` | DeepSource GitHub App                 | Advisory initially; will become required after tuning  |
-| `DeepSource: Secrets`    | DeepSource GitHub App                 | Advisory initially; will become required after tuning  |
-| `Lighthouse CI`          | `.github/workflows/lighthouse.yml`    | Performance / a11y budgets                             |
-| `chromatic`              | `.github/workflows/chromatic.yml`     | Visual regression (requires `CHROMATIC_PROJECT_TOKEN`) |
-| `Security Fuzz Tests`    | `.github/workflows/ci.yml` (`fuzz-tests` job) | Required via `ci-passed` rollup; `fuzz.yml` is weekly supplement |
+| Context | Workflow |
+| --- | --- |
+| `✅ CI Passed` | `ci.yml` |
+| `🎭 E2E Tests` | `ci.yml` |
+| `lighthouse` | `lighthouse.yml` |
 
-> `CodeAnt AI` is intentionally **not required** because it is advisory.
-
----
+CodeQL merge protection separately evaluates critical security findings and standard errors.
+The [review procedure](pr-review-correction-loop.md) also requires `Security Gate`, `Lint & Type Check`, `Unit Tests`, `Build`, `Security Fuzz Tests` and configured `chromatic` checks.
+For supply-chain remediation, verify the production audit and all three [SBOM and Grype scans](../Supply-Chain-Grype-Policy.md) separately.
+The feedback comment summarizes CI, Security Full and Lighthouse CI. Performance Benchmark runs on main or by dispatch.
 
 ## Optional / Informational Checks
 
@@ -30,29 +27,12 @@ These checks should be configured in **Settings → Branches → main → Requir
 | `CodeAnt AI`                   | CodeAnt.ai GitHub App                  | AI review summary                  |
 | `OpenSSF Scorecard`            | `.github/workflows/scorecard.yml`      | Supply-chain score                 |
 | `📊 Benchmark Report`          | `.github/workflows/perf-benchmark.yml` | Bundle/dependency/lint timing      |
-| `SBOM — Source & Dependencies` | `.github/workflows/sbom-scan.yml`      | Software bill of materials         |
 
 ---
 
-## How to Update Branch Protection
+## Updating required checks
 
-1. Go to **Settings → Branches → main**.
-2. Enable **Require status checks to pass before merging**.
-3. Enable **Require branches to be up to date before merging**.
-4. Add each required check name from the table above.
-5. Enable **Restrict who can push to matching branches** and **Restrict pushes that create files larger than 100 MB** if not already set.
-6. Save.
-
----
-
-## How to Add a New Required Check
-
-1. Add the job/workflow to the repository.
-2. Run it on a PR so GitHub learns the check name.
-3. Update this runbook and `docs/PR-FEEDBACK-PLAYBOOK.md`.
-4. Add the check name to branch protection.
-
----
+Obtain explicit approval and save the current ruleset version before edits. Run the new job on a real PR, verify its exact check name and source app, update the ruleset and `.github/scripts/main-rules.jq`, then confirm the effective rules and post-merge suite. Avoid duplicate classic branch protections.
 
 ## Related
 

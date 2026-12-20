@@ -27,7 +27,6 @@ export const TRACKED_FEEDBACK_WORKFLOWS = [
   'CI',
   'Security Full',
   'Lighthouse CI',
-  'Performance Benchmark',
 ];
 
 /** Bot identities allowed to own summary comments (workflow GITHUB_TOKEN). */
@@ -218,7 +217,7 @@ export function assembleSummaryBody(headSha, sections) {
     '',
     `**Tracked workflow rollup (partial):** ${formatRollupStatusLine(rollup)}`,
     '',
-    '_Scope: conclusions from the four upstream workflows above only — branch rulesets and other Checks (e.g. CodeQL) may still be **pending** on the Checks tab._',
+    '_Scope: conclusions from the tracked PR workflows only — branch rulesets and other Checks (e.g. CodeQL) may still be **pending** on the Checks tab._',
     '',
   ];
   for (const k of keys) {
@@ -293,13 +292,8 @@ export async function listAllIssueComments(github, repo, issueNumber) {
 }
 
 /**
- * True when this `workflow_run` is the latest attempt/recency for the same workflow + branch + head SHA
- * (avoids late/out-of-order completions overwriting a newer summary — including re-run attempts).
- *
- * @param {unknown} github
- * @param {RepoSlug} repo
- * @param {WorkflowRunLike & { workflow_id?: number }} run
- * @returns {Promise<boolean>}
+ * @param {WorkflowRunLike} w
+ * @returns {number}
  */
 function runRecencyTimestampMs(w) {
   const u = w.updated_at ?? w.created_at;
@@ -324,6 +318,15 @@ export function compareWorkflowRunsForSameHead(a, b) {
   return b.id - a.id;
 }
 
+/**
+ * True when this `workflow_run` is the latest attempt/recency for the same workflow + branch + head SHA
+ * (avoids late/out-of-order completions overwriting a newer summary — including re-run attempts).
+ *
+ * @param {unknown} github
+ * @param {RepoSlug} repo
+ * @param {WorkflowRunLike & { workflow_id?: number }} run
+ * @returns {Promise<boolean>}
+ */
 export async function isNewestWorkflowRunForHead(github, repo, run) {
   const wfId = run.workflow_id;
   const branch = run.head_branch;

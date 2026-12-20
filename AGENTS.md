@@ -51,7 +51,7 @@ Do not embed German (or other) inline `t('key', 'fallback')` strings in componen
 | `eslint.config.js` | React-only supplemental rules (`react-compiler`, `react-hooks`, `react-refresh`) for `apps/web/src/**/*.tsx`. Biome handles everything else. |
 | `commitlint.config.js` | Conventional Commits with project types (`feat`, `fix`, `security`, `a11y`, `i18n`, …) and scopes (`sankey`, `floorplan`, `adapter`, `ocpp`, `eebus`, `ui`, …). |
 | `lint-staged.config.js` | Staged `biome check --write` for TS/TSX; ESLint --fix for web TSX; Biome format for JSON/CSS/YAML in `apps/` / `packages/`. |
-| `.nvmrc` | Node 24 (two lines, both `24`). |
+| `.nvmrc` | Exactly one Node version (`24`), required by Dependabot. |
 | `.npmrc` | `engine-strict=true`, `strict-peer-dependencies=true`, `prefer-frozen-lockfile=true`, `package-manager-strict=true`, `prefer-workspace-packages=true`, hoisting enabled. |
 | `.releaserc.json` | Manual semantic-release config; syncs version across root, workspace, Tauri, and Helm manifests. |
 
@@ -383,7 +383,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 |---|---|---|
 | `ci.yml` | push/PR `main`, `develop` | Primary gate: lint/type-check, unit tests + coverage baseline, build + SLSA attestation + size-limit, E2E, fuzz, security audit, rollup `ci-passed`. |
 | `security-full.yml` | push/PR `main`, weekly | CodeQL, Semgrep, Gitleaks, anti-trojan-source, dependency audit, license + full dev-dep audit on schedule. |
-| `sbom-scan.yml` | push `main`, PR, manual | Syft SBOMs + Grype critical scans for frontend/backend/source. |
+| `sbom-scan.yml` | push `main`, PR, daily, manual | Syft SBOMs + critical Grype scans for frontend/backend/source. Retain SARIF for 30 days, including failures. |
 | `container-publish.yml` | push `main`, tags `v*`, manual | Build images, Grype gate, push to GHCR, cosign keyless sign + SLSA provenance. |
 | `deploy.yml` | push `main`, manual (`DEPLOY`) | GitHub Pages live demo with deployment pruning. |
 | `release.yml` | manual (`RELEASE`) only | semantic-release; versions synced across manifests. |
@@ -466,7 +466,8 @@ Cloud agents share the maintainer’s **cloud-first CI** rules in `CLAUDE.md` (s
 ### Merge
 
 - Do **not** merge without **explicit maintainer approval** and **review quiescence** (§15).
-- **Auto-merge:** when the repository has **Settings → General → Allow auto-merge** enabled **and** the maintainer asks you to finish the merge, use `gh pr merge <n> --<merge-method> --auto` after §7 exit criteria (match allowed methods: squash/merge/rebase per branch rules). Do **not** toggle repo/org settings yourself unless the maintainer asks.
+- For authorized squashes, follow [the merge procedure](docs/runbooks/ruleset-hardening-proposal-15007889.md). Pin the reviewed head with `--match-head-commit` in both automatic and immediate modes. Stop on unexplained blocks. A privileged caller can bypass rules even without an admin flag.
+- Verify the signed merge, tree, rule suite, main CI, deployment and security evidence. A bypass is a governance incident.
 
 ---
 
