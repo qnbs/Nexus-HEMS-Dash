@@ -909,11 +909,11 @@ advisory database for the specific IDs.
 | Override | Purpose |
 | -------- | ------- |
 | `serialize-javascript >=7.0.5` | Hardened serializer release (XSS in serialized output) |
-| `@xmldom/xmldom >=0.9.0` | XML mis-parsing / prototype-pollution fixes |
-| `basic-ftp >=5.3.1` | SSRF / connection-handling fixes |
+| `@xmldom/xmldom ^0.9.12` | XML mis-parsing / prototype-pollution fixes |
+| `basic-ftp ^6.2.6` | SSRF / connection-handling fixes |
 | `cross-spawn ^7.1.2` | Windows command and argument injection fixes for spawned tools |
 | `protobufjs >=7.6.5` | Prototype-pollution fix |
-| `undici ^7.29.1` | HTTP client security + correctness fixes |
+| `undici ^7.30.5` | HTTP client security + correctness fixes |
 | `ws @^8 → ^8.23.4` | Bound automatic pong buffering on API and transitive clients. Lighthouse retains its native 7.x range (locked at 7.5.16). |
 | `dompurify ^3.5.1` | Prevent template expression reassembly when sanitized HTML is reparsed |
 | `fflate >=0.8.3` | Compression and archive processing hardening |
@@ -924,8 +924,13 @@ advisory database for the specific IDs.
 | `qs ^6.17.2` | Harden comma-array serialization against invalid conversion methods |
 | `uuid >=11.1.1` | Consolidate on the hardened ESM-native line |
 | `form-data >=4.0.6` | Safe multipart boundary generation |
-| `tar >=7.5.21` | Path-traversal / symlink fixes |
-| `js-yaml >=4.2.0` | Safer default load behaviour |
+| `tar ^7.5.24` | Last 7.x patch for archive tooling. Remaining advisories require separate 8.x qualification under #430. |
+| `js-yaml ^5.6.1` | Bound parser work on crafted maps and collections |
+| `fast-uri @^3 → ^3.1.9` | Harden authority parsing in schema tooling |
+| `compression @^1 → ^1.8.2` | Release resources after premature response close |
+| `@humanfs/node @^0.16 → ^0.16.8` | Guard recursive copies against symlink traversal |
+| `source-map-js @^1 → ^1.3.0`, `terser @^5 → ^5.51.4` | Protect map processing against excessive work and source disclosure |
+| `baseline-browser-mapping @^2 → ^2.11.45`, `browserslist @^4 → ^4.29.6` | Avoid process termination on invalid input and unbounded query caching |
 | `esbuild >=0.28.1` | Dev-server request-forwarding (SSRF) fix |
 | `brace-expansion @^1→^1.1.22, @^2→^2.1.8, @^5→^5.1.6` | Bound expansion and recursion within each consumer major |
 | `semver @^5→^5.7.3, @^6→^6.3.2, @^7→^7.8.6` | Prevent range parsing ReDoS while preserving the three tooling APIs |

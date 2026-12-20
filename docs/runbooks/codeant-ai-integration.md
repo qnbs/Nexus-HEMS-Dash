@@ -42,7 +42,7 @@ the deterministic stack are **disabled** so CodeAnt adds signal, not noise (see
 [DEVOPS.md](../../DEVOPS.md) ownership matrix / [ADR-027](../adr/ADR-027-layered-quality-platforms.md)):
 
 - `secrets_analysis` → **disabled** (Gitleaks + DeepSource own secrets)
-- `sca_analysis` → **disabled** (pnpm audit + Grype/Trivy + Renovate)
+- `sca_analysis` → **disabled** (pnpm audit + Grype/Trivy + Dependabot)
 - `iac_analysis` → **disabled** (Trivy Helm + DeepSource docker)
 - `docstring_analysis` → **disabled** (DeepSource doc-coverage)
 - **Kept:** `sast_analysis` (AI SAST complements CodeQL/Semgrep), `deadcode`,

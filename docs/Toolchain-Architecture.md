@@ -1,7 +1,7 @@
 # Toolchain Architecture — Nexus-HEMS-Dash
 
 **Last updated:** 2026-11-09 (Europe/Berlin)
-**Status:** Active — Biome-first monorepo; Node **24 LTS** (`packageManager: pnpm@10.34.4`, enforced via Corepack)
+**Status:** Active — Biome-first monorepo; Node **24 LTS** (`packageManager: pnpm@10.34.10`, enforced via Corepack)
 
 ---
 
@@ -89,9 +89,9 @@ All root scripts delegate to Turborepo; Turbo fan-outs across `apps/*` and `pack
 
 ### Dependency upgrades
 
-**Renovate** (`renovate.yml`) owns npm/docker/cargo version bumps; **Dependabot** owns GitHub
-Actions only (`DEVOPS.md`, ADR-027). Do not batch-upgrade the full workspace locally on
-RAM-constrained machines — let CI validate Renovate PRs. Pull-request audit gates use
+[Dependabot](runbooks/dependabot-pr-triage-393.md) proposes GitHub Actions, pnpm workspace,
+Cargo, Docker and Compose updates. The root `packageManager` field selects pnpm for CI,
+Corepack and the dev container. Qualify major migrations separately. Pull-request audit gates use
 `pnpm audit --audit-level=high --prod` (production dependencies only). Dev-only advisories
 do not block merges there; the scheduled `security-full.yml` job runs the broader dev-dep
 audit on `main`.

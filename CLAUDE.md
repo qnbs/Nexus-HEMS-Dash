@@ -99,7 +99,7 @@ pnpm --filter @nexus-hems/web test:ui     # vitest --ui
 
 **Local verification order:** `type-check` → `lint` → targeted unit tests. Do not run heavy checks in parallel on local hardware. Full E2E/Lighthouse/security scans are CI-first; only run locally when CI is unavailable or explicitly requested.
 
-**Playwright policy:** local `pnpm test:e2e` is intentionally Chromium-only. CI installs and runs Chromium + Firefox. For GitHub Pages route tests, always use base-relative navigation (`page.goto('./')`, `page.goto('./settings')`) — never `page.goto('/')` or `page.goto('/settings')`. The `baseURL` is `http://127.0.0.1:4173/Nexus-HEMS-Dash/`; an absolute path like `/settings` strips the base and lands on the wrong origin path.
+**Playwright policy:** local `pnpm test:e2e` is intentionally Chromium-only. The primary CI job runs Chromium. For GitHub Pages route tests, always use base-relative navigation (`page.goto('./')`, `page.goto('./settings')`) — never `page.goto('/')` or `page.goto('/settings')`. The `baseURL` is `http://127.0.0.1:4173/Nexus-HEMS-Dash/`; an absolute path like `/settings` strips the base and lands on the wrong origin path.
 
 **Writing new E2E tests:** Every `test.describe` block must call `await page.addInitScript(setupLocalStorage)` in `beforeEach` (imported from `./e2e-setup`). This seeds the persisted Zustand store with an empty state so tests start from a clean, known baseline.
 
@@ -327,7 +327,7 @@ Quality feedback is layered (full matrix + ownership in `DEVOPS.md`, ADR-027):
 - **Advisory signals (Layer 2):** **DeepSource** (`.deepsource.toml`) + **Codecov** (`.codecov.yml`, `informational`, flags web/api). The hard coverage floor stays `check-coverage-baseline.mjs` — Codecov never blocks.
 - **Advisory AI review (Layer 3):** **CodeRabbit** (`.coderabbit.yaml`) + **CodeAnt.ai** (`.codeant/`). Analyzers are de-duplicated so each signal has one owner.
 
-When acting on any platform's findings: never auto-apply fixes to control logic, adapters, auth, rate limits, or safety guardrails — surface for human review. Dependency updates: **Renovate** owns npm/docker/cargo, **Dependabot** owns github-actions only. Never re-add a duplicate CodeQL/Semgrep/Scorecard definition — they are single-sourced (`security-full.yml` / `scorecard.yml`).
+When acting on any platform's findings: never auto-apply fixes to control logic, adapters, auth, rate limits, or safety guardrails — surface for human review. Dependency updates: **Dependabot** owns npm/pnpm, Docker, Compose, Cargo and GitHub Actions under ADR-032. Never re-add a duplicate CodeQL/Semgrep/Scorecard definition — they are single-sourced (`security-full.yml` / `scorecard.yml`).
 
 ## graphify
 

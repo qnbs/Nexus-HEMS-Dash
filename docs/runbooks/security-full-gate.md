@@ -27,11 +27,11 @@ Comprehensive SAST, secret detection, supply-chain, and repository-hardening gat
 | `gitleaks`                   | Gitleaks Action + integrity probe                 | Secret/credential detection                                             |
 | `semgrep`                    | `semgrep/semgrep@sha256:…` (pinned digest)        | SAST with `semgrep scan --config auto` → SARIF upload (best effort)    |
 | `anti-trojan-source`         | `anti-trojan-source` + Biome                      | Unicode bidi attack detection; Biome lint                               |
-| `dependency-check`           | `pnpm audit` (HIGH report + **critical** gate)  | Production dependency vulnerabilities; critical count must be zero     |
+| `dependency-check`           | `pnpm audit` (high and critical gate)  | Production dependency vulnerabilities; high and critical counts must be zero     |
 | `license-check`              | `license-checker` (scheduled / dispatch only)     | Advisory GPL/AGPL production license report (see workflow `if:`)       |
 | `audit-full`                 | `pnpm audit` incl. dev-deps (sched./dispatch)     | Weekly/manual full dependency report                                    |
-| `branch-protection-reminder` | Shell checklist                                   | Prints branch-protection checklist to job summary                       |
-| `security-gate`              | Shell rollup                                      | Fails if any **critical** upstream job failed                           |
+| `branch-protection-reminder` | Effective main rules and file checklist | Fails on missing policy evidence in the upstream repository                       |
+| `security-gate`              | Shell rollup                                      | Requires all five direct dependencies to succeed                           |
 
 **CodeQL** and **OpenSSF Scorecard** are **not** jobs in this file; they run in `codeql.yml` and `scorecard.yml` (ADR-027 single-source workflows). The rollup job prints their status as informational lines only.
 
