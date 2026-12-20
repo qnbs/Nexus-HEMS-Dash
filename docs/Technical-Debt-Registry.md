@@ -911,22 +911,24 @@ advisory database for the specific IDs.
 | `serialize-javascript >=7.0.5` | Hardened serializer release (XSS in serialized output) |
 | `@xmldom/xmldom >=0.9.0` | XML mis-parsing / prototype-pollution fixes |
 | `basic-ftp >=5.3.1` | SSRF / connection-handling fixes |
-| `cross-spawn >=7.0.6` | ReDoS fix in argument parsing |
-| `protobufjs ^7.5.5` | Prototype-pollution fix |
-| `undici ^7.28.0` | HTTP client security + correctness fixes |
-| `ws @^7 → >=7.5.11` | DoS fix (header / per-message-deflate handling) |
-| `dompurify >=3.4.17` | Active mXSS sanitizer pin (#386 / #403); supersedes prior `>=3.4.12` floor |
+| `cross-spawn ^7.1.2` | Windows command and argument injection fixes for spawned tools |
+| `protobufjs >=7.6.5` | Prototype-pollution fix |
+| `undici ^7.29.1` | HTTP client security + correctness fixes |
+| `ws @^8 → ^8.23.4` | Bound automatic pong buffering on API and transitive clients. Lighthouse retains its native 7.x range (locked at 7.5.16). |
+| `dompurify ^3.5.1` | Prevent template expression reassembly when sanitized HTML is reparsed |
+| `fflate >=0.8.3` | Compression and archive processing hardening |
 | `body-parser >=2.4.0` | Express transitive body parsing hardening (#386) |
 | `proxy-addr >=2.0.8` | Transitive Express chain below 2.0.8 (forwarded-header / trust-proxy parsing, #386). **Remove override** when `pnpm why proxy-addr` resolves ≥2.0.8 without `pnpm.overrides` after a lockfile refresh. **Regression guards:** `scripts/proxy-addr-supply-chain.test.mjs`, `apps/api/src/tests/trust-proxy.test.ts`, `apps/api/src/middleware/security.ts` (`req.ip`, not raw `x-forwarded-for`). |
 | `@nexus-hems/api>zod >=4.6.6` | Scoped API workspace pin (global `zod` bump breaks ESLint/react-compiler) |
-| `ip-address >=10.3.1` | SSRF / IP parsing hardening (transitive audit HIGH) |
-| `qs >=6.15.2` | Prototype-pollution / resource-exhaustion fix |
+| `ip-address ^10.7.7` | Avoid quadratic IPv6 zone parsing in the rate limiter dependency |
+| `qs ^6.17.2` | Harden comma-array serialization against invalid conversion methods |
 | `uuid >=11.1.1` | Consolidate on the hardened ESM-native line |
 | `form-data >=4.0.6` | Safe multipart boundary generation |
-| `tar >=7.5.16` | Path-traversal / symlink fixes |
+| `tar >=7.5.21` | Path-traversal / symlink fixes |
 | `js-yaml >=4.2.0` | Safer default load behaviour |
 | `esbuild >=0.28.1` | Dev-server request-forwarding (SSRF) fix |
-| `brace-expansion @^1→1.1.14, @^2→2.1.0, @^5→5.0.7` | ReDoS fix across every range in the tree |
+| `brace-expansion @^1→^1.1.22, @^2→^2.1.8, @^5→^5.1.6` | Bound expansion and recursion within each consumer major |
+| `semver @^5→^5.7.3, @^6→^6.3.2, @^7→^7.8.6` | Prevent range parsing ReDoS while preserving the three tooling APIs |
 | `picomatch @^2→2.3.2, @^4→4.0.4` | ReDoS fix across both major ranges |
 | `yaml @^1→1.10.3, @^2→2.8.3` | Parser hardening across both major ranges |
 | `tmp >=0.2.6` (via `@lhci/cli`, `external-editor`) | Arbitrary-write / symlink fix |
@@ -941,7 +943,7 @@ advisory database for the specific IDs.
 | `lodash 4.18.1`, `lodash-es 4.18.1` | Pin transitive lodash / lodash-es to one resolution |
 | `apps/web` Adapters core chunk size-limit **88 kB** gzip (`adapters-core-*`; was 85 kB / interim 92 kB) | [#405](https://github.com/qnbs/Nexus-HEMS-Dash/issues/405); lazy OCPP/evcc/OpenEMS splits — core ~84.8 kB gzip (2026-11-04) |
 
-> Nested `parent>child` overrides (`npm>brace-expansion`, `npm>picomatch`,
+> Nested `parent>child` overrides (`npm>picomatch`,
 > `@lhci/cli>tmp`, `external-editor>tmp`) scope a pin to a specific dependency
 > path; see `package.json` for the exact form.
 

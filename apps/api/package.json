@@ -28,7 +28,7 @@
     "modbus-serial": "^8.0.25",
     "mqtt": "catalog:",
     "tsx": "catalog:",
-    "ws": "^8.21.0",
+    "ws": "^8.23.4",
     "zod": "catalog:"
   },
   "devDependencies": {
