@@ -225,7 +225,7 @@ export interface AdapterCommand {
   type: AdapterCommandType;
   value: number | string | boolean;
   targetDeviceId?: string;
-  /** Route command to a single adapter when set (ARCH-03). Omit to broadcast to all connected adapters. */
+  /** Route command to a single canonical adapter instance (CID-003). Required whenever multiple enabled adapters are connected. */
   targetAdapterId?: string;
   /**
    * Structured payload for commands that require complex objects beyond a scalar value.

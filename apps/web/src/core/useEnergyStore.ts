@@ -32,6 +32,7 @@ import {
 } from '../lib/adapter-mode';
 import { persistSnapshot } from '../lib/db';
 import { logger } from '../lib/logger';
+import { metricsCollector } from '../lib/metrics';
 import { queryClient } from '../lib/query-client';
 import { useAppStore } from '../store';
 import { createRegisteredAdapter, registerBuiltinAdapters } from './adapters/adapter-registry';
@@ -462,41 +463,189 @@ function deepMergeModel(
 
 // ─── Standalone command dispatcher ───────────────────────────────────
 
-/**
- * sendAdapterCommand — Sends a command to connected adapters.
- * When `command.targetAdapterId` is set, only that adapter receives the command.
- * Each adapter's BaseAdapter.sendCommand() runs the full validation
- * pipeline (Zod schema, rate limit, circuit breaker, audit trail).
- *
- * No outer pre-check is performed here on purpose: it would consume a
- * second rate-limit slot per command, halving the documented 30 cmd/min.
- *
- * Returns the real dispatch outcome (resolves true iff at least one connected
- * adapter accepted the command) so callers can surface the true result instead
- * of an optimistic "executed". The authoritative per-adapter audit row is
- * written inside BaseAdapter.sendCommand; this dispatcher does not audit.
- */
-export async function sendAdapterCommand(command: AdapterCommand): Promise<boolean> {
-  if (!isBrowserDirectControlAllowed()) {
-    return false;
+export interface AdapterCommandDispatchResult {
+  accepted: boolean;
+  adapterId?: AdapterId;
+  error?: string;
+}
+
+type ResolvedAdapterTarget =
+  | { ok: true; adapterId: AdapterId; entry: AdapterEntry; command: AdapterCommand }
+  | { ok: false; reason: string; error: string; adapterId?: AdapterId };
+
+function rejectAdapterDispatch(
+  command: AdapterCommand,
+  reason: string,
+  error: string,
+  adapterId?: AdapterId,
+): AdapterCommandDispatchResult {
+  logger.warn(error, 'useEnergyStore', {
+    type: command.type,
+    reason,
+    ...(adapterId ? { adapterId } : {}),
+  });
+  metricsCollector.recordCommandRejected(command.type, reason);
+  return {
+    accepted: false,
+    ...(adapterId ? { adapterId } : {}),
+    error,
+  };
+}
+
+function resolveExplicitAdapterTarget(
+  command: AdapterCommand,
+  rawTargetId: string,
+  adapters: Record<AdapterId, AdapterEntry>,
+): ResolvedAdapterTarget {
+  const targetId = rawTargetId.trim() as AdapterId;
+  if (targetId.length === 0 || targetId.length > 128) {
+    return {
+      ok: false,
+      reason: 'invalid_target',
+      error: 'targetAdapterId must be a non-empty string up to 128 characters',
+    };
   }
 
-  const entries = Object.entries(useEnergyStoreBase.getState().adapters) as [
-    AdapterId,
-    AdapterEntry,
-  ][];
-  const dispatches: Promise<boolean>[] = [];
-  for (const [id, entry] of entries) {
-    if (command.targetAdapterId && id !== command.targetAdapterId) continue;
-    if (entry.enabled && entry.status === 'connected') {
-      // BaseAdapter.sendCommand() handles CB + validation + confirm + audit internally.
-      // A user-cancel throws CommandCancelledError — treat any rejection as "not accepted".
-      dispatches.push(Promise.resolve(entry.adapter.sendCommand(command)).catch(() => false));
-    }
+  const entry = Object.hasOwn(adapters, targetId) ? adapters[targetId] : undefined;
+  if (!entry) {
+    return {
+      ok: false,
+      reason: 'unknown_target',
+      error: `Target adapter "${targetId}" is not registered`,
+      adapterId: targetId,
+    };
   }
-  if (dispatches.length === 0) return false;
-  const results = await Promise.all(dispatches);
-  return results.some((accepted) => accepted);
+
+  if (!entry.enabled || entry.status !== 'connected') {
+    return {
+      ok: false,
+      reason: 'target_disconnected',
+      error: `Target adapter "${targetId}" is not connected`,
+      adapterId: targetId,
+    };
+  }
+
+  if (entry.adapter.id !== targetId) {
+    return {
+      ok: false,
+      reason: 'target_identity_mismatch',
+      error: `Target adapter "${targetId}" identity mismatch (found "${entry.adapter.id}")`,
+      adapterId: targetId,
+    };
+  }
+
+  return {
+    ok: true,
+    adapterId: targetId,
+    entry,
+    command: { ...command, targetAdapterId: targetId },
+  };
+}
+
+function resolveImplicitAdapterTarget(
+  command: AdapterCommand,
+  adapters: Record<AdapterId, AdapterEntry>,
+): ResolvedAdapterTarget {
+  const connected = (Object.entries(adapters) as [AdapterId, AdapterEntry][]).filter(
+    ([, entry]) => entry.enabled && entry.status === 'connected',
+  );
+
+  if (connected.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_connected_adapter',
+      error: 'No connected adapter available',
+    };
+  }
+
+  if (connected.length > 1) {
+    const candidateIds = connected
+      .map(([id]) => id)
+      .sort()
+      .join(', ');
+    return {
+      ok: false,
+      reason: 'ambiguous_target',
+      error: `Ambiguous target for command "${command.type}": multiple connected adapters (${candidateIds}); specify targetAdapterId`,
+    };
+  }
+
+  const sole = connected[0];
+  if (!sole) {
+    return {
+      ok: false,
+      reason: 'no_connected_adapter',
+      error: 'No connected adapter available',
+    };
+  }
+
+  const [soleId, soleEntry] = sole;
+  if (soleEntry.adapter.id !== soleId) {
+    return {
+      ok: false,
+      reason: 'target_identity_mismatch',
+      error: `Target adapter "${soleId}" identity mismatch (found "${soleEntry.adapter.id}")`,
+      adapterId: soleId,
+    };
+  }
+
+  return { ok: true, adapterId: soleId, entry: soleEntry, command };
+}
+
+/**
+ * dispatchAdapterCommand — Fail-closed single-target browser command dispatcher (CID-003).
+ *
+ * - When `command.targetAdapterId` is set, validates non-empty canonical identity,
+ *   registration, enabled+connected state, and `entry.adapter.id === targetAdapterId`
+ *   before dispatching strictly once.
+ * - When `command.targetAdapterId` is omitted and multiple enabled adapters are
+ *   connected, fails closed with zero dispatches instead of fanning out.
+ * - Single-connected-adapter deployments retain backward compatibility when
+ *   `targetAdapterId` is omitted.
+ */
+export async function dispatchAdapterCommand(
+  command: AdapterCommand,
+): Promise<AdapterCommandDispatchResult> {
+  if (!isBrowserDirectControlAllowed()) {
+    return {
+      accepted: false,
+      error: 'Browser direct hardware control is disabled',
+    };
+  }
+
+  const { adapters } = useEnergyStoreBase.getState();
+  const resolution =
+    command.targetAdapterId !== undefined
+      ? resolveExplicitAdapterTarget(command, command.targetAdapterId, adapters)
+      : resolveImplicitAdapterTarget(command, adapters);
+
+  if (!resolution.ok) {
+    return rejectAdapterDispatch(
+      command,
+      resolution.reason,
+      resolution.error,
+      resolution.adapterId,
+    );
+  }
+
+  // BaseAdapter.sendCommand() handles CB + validation + confirm + audit internally.
+  // A user-cancel throws CommandCancelledError — treat any rejection as "not accepted".
+  const accepted = await Promise.resolve(
+    resolution.entry.adapter.sendCommand(resolution.command),
+  ).catch(() => false);
+
+  return accepted
+    ? { accepted: true, adapterId: resolution.adapterId }
+    : { accepted: false, adapterId: resolution.adapterId };
+}
+
+/**
+ * sendAdapterCommand — Boolean wrapper over `dispatchAdapterCommand` for
+ * existing UI and automation callers.
+ */
+export async function sendAdapterCommand(command: AdapterCommand): Promise<boolean> {
+  const result = await dispatchAdapterCommand(command);
+  return result.accepted;
 }
 
 // ─── Per-adapter listener wiring (bridge + post-save reconfigure) ────

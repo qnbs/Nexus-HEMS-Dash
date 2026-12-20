@@ -147,6 +147,16 @@ export function validateCommandShape(command: AdapterCommand): CommandValidation
     };
   }
 
+  if (command.targetAdapterId !== undefined) {
+    const trimmedTarget = command.targetAdapterId.trim();
+    if (trimmedTarget.length === 0 || trimmedTarget.length > 128) {
+      return {
+        valid: false,
+        error: 'targetAdapterId must be a non-empty string up to 128 characters',
+      };
+    }
+  }
+
   const schema = commandSchemas[command.type];
   if (!schema) {
     return { valid: false, error: `Unknown command type: ${command.type}` };

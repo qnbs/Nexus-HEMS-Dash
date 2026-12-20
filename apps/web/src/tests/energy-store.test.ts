@@ -60,7 +60,11 @@ vi.mock('../store', () => ({
 }));
 
 import type { AdapterId } from '../core/useEnergyStore';
-import { sendAdapterCommand, useEnergyStoreBase } from '../core/useEnergyStore';
+import {
+  dispatchAdapterCommand,
+  sendAdapterCommand,
+  useEnergyStoreBase,
+} from '../core/useEnergyStore';
 
 describe('useEnergyStore', () => {
   beforeEach(() => {
@@ -341,7 +345,7 @@ describe('useEnergyStore', () => {
     });
   });
 
-  describe('sendAdapterCommand (ARCH-03)', () => {
+  describe('sendAdapterCommand (ARCH-03 / CID-003)', () => {
     function connectAdapter(id: AdapterId) {
       useEnergyStoreBase.setState((s) => ({
         adapters: {
@@ -354,26 +358,130 @@ describe('useEnergyStore', () => {
     beforeEach(() => {
       for (const id of ['knx', 'eebus'] as AdapterId[]) {
         connectAdapter(id);
-        vi.mocked(useEnergyStoreBase.getState().adapters[id].adapter.sendCommand).mockClear();
+        const spy = vi.mocked(useEnergyStoreBase.getState().adapters[id].adapter.sendCommand);
+        spy.mockClear();
+        spy.mockResolvedValue(true);
       }
     });
 
-    it('broadcasts to all connected adapters when targetAdapterId is omitted', () => {
-      sendAdapterCommand({ type: 'KNX_TOGGLE_LIGHTS', value: true });
+    it('fails closed with zero sends when multiple adapters are connected and targetAdapterId is omitted (CID-003)', async () => {
+      const dispatchResult = await dispatchAdapterCommand({
+        type: 'KNX_TOGGLE_LIGHTS',
+        value: true,
+      });
+      const accepted = await sendAdapterCommand({ type: 'KNX_TOGGLE_LIGHTS', value: true });
       const { adapters } = useEnergyStoreBase.getState();
-      expect(adapters.knx.adapter.sendCommand).toHaveBeenCalledTimes(1);
-      expect(adapters.eebus.adapter.sendCommand).toHaveBeenCalledTimes(1);
+      expect(dispatchResult.accepted).toBe(false);
+      expect(dispatchResult.error).toMatch(/ambiguous/i);
+      expect(dispatchResult.error).toContain('eebus');
+      expect(dispatchResult.error).toContain('knx');
+      expect(accepted).toBe(false);
+      expect(adapters.knx.adapter.sendCommand).not.toHaveBeenCalled();
+      expect(adapters.eebus.adapter.sendCommand).not.toHaveBeenCalled();
     });
 
-    it('routes only to the specified adapter when targetAdapterId is set', () => {
-      sendAdapterCommand({
+    it('routes strictly once to the specified adapter when targetAdapterId is set (CID-003)', async () => {
+      const accepted = await sendAdapterCommand({
+        type: 'SET_EV_POWER',
+        value: 7000,
+        targetAdapterId: ' eebus ',
+      });
+      const { adapters } = useEnergyStoreBase.getState();
+      expect(accepted).toBe(true);
+      expect(adapters.knx.adapter.sendCommand).not.toHaveBeenCalled();
+      expect(adapters.eebus.adapter.sendCommand).toHaveBeenCalledTimes(1);
+      expect(adapters.eebus.adapter.sendCommand).toHaveBeenCalledWith({
         type: 'SET_EV_POWER',
         value: 7000,
         targetAdapterId: 'eebus',
       });
+    });
+
+    it('preserves single-adapter dispatch when exactly one adapter is connected and targetAdapterId is omitted (CID-003)', async () => {
+      useEnergyStoreBase.setState((s) => ({
+        adapters: {
+          ...s.adapters,
+          knx: { ...s.adapters.knx, enabled: false, status: 'disconnected' },
+        },
+      }));
+
+      const accepted = await sendAdapterCommand({ type: 'SET_EV_POWER', value: 5000 });
+      const { adapters } = useEnergyStoreBase.getState();
+      expect(accepted).toBe(true);
+      expect(adapters.eebus.adapter.sendCommand).toHaveBeenCalledTimes(1);
+      expect(adapters.knx.adapter.sendCommand).not.toHaveBeenCalled();
+    });
+
+    it('fails closed for disconnected, unknown, stale, or blank targetAdapterId (CID-003)', async () => {
+      useEnergyStoreBase.setState((s) => ({
+        adapters: {
+          ...s.adapters,
+          eebus: { ...s.adapters.eebus, enabled: true, status: 'disconnected' },
+        },
+      }));
+
+      expect(
+        await sendAdapterCommand({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: 'eebus',
+        }),
+      ).toBe(false);
+      expect(
+        await sendAdapterCommand({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: 'stale-adapter-id',
+        }),
+      ).toBe(false);
+      expect(
+        await sendAdapterCommand({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: '   ',
+        }),
+      ).toBe(false);
+      expect(
+        await sendAdapterCommand({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: '__proto__',
+        }),
+      ).toBe(false);
+
       const { adapters } = useEnergyStoreBase.getState();
       expect(adapters.knx.adapter.sendCommand).not.toHaveBeenCalled();
-      expect(adapters.eebus.adapter.sendCommand).toHaveBeenCalledTimes(1);
+      expect(adapters.eebus.adapter.sendCommand).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when a connected adapter entry has a mismatched canonical adapter.id (CID-003)', async () => {
+      const originalId = useEnergyStoreBase.getState().adapters.eebus.adapter.id;
+      Object.defineProperty(useEnergyStoreBase.getState().adapters.eebus.adapter, 'id', {
+        value: 'reassigned-other-id',
+        configurable: true,
+        writable: true,
+      });
+
+      try {
+        const accepted = await sendAdapterCommand({
+          type: 'SET_EV_POWER',
+          value: 5000,
+          targetAdapterId: 'eebus',
+        });
+        expect(accepted).toBe(false);
+        expect(
+          useEnergyStoreBase.getState().adapters.eebus.adapter.sendCommand,
+        ).not.toHaveBeenCalled();
+        expect(
+          useEnergyStoreBase.getState().adapters.knx.adapter.sendCommand,
+        ).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(useEnergyStoreBase.getState().adapters.eebus.adapter, 'id', {
+          value: originalId,
+          configurable: true,
+          writable: true,
+        });
+      }
     });
   });
 });
