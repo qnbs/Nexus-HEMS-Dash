@@ -406,6 +406,123 @@ describe('OcppCsmsProtocolAdapter', () => {
     clientB.close();
   });
 
+  describe('CID-001 per-socket outbound messageId ownership (#458)', () => {
+    it('ignores CALLRESULT from socket B for socket A pending messageId', async () => {
+      const clientA = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-OWN-A`, 'ocpp2.0.1');
+      const clientB = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-OWN-B`, 'ocpp2.0.1');
+      await Promise.all([
+        new Promise<void>((resolve, reject) => {
+          clientA.once('open', () => resolve());
+          clientA.once('error', reject);
+        }),
+        new Promise<void>((resolve, reject) => {
+          clientB.once('open', () => resolve());
+          clientB.once('error', reject);
+        }),
+      ]);
+
+      let settled = false;
+      const callOnA = new Promise<string>((resolve) => {
+        clientA.on('message', (data) => {
+          const msg = JSON.parse(String(data)) as [number, string, ...unknown[]];
+          if (msg[0] === 2) resolve(msg[1]);
+        });
+      });
+
+      const cmdPromise = adapter
+        .sendCommand({ type: 'SET_EV_POWER', value: 4200, chargePointId: 'CP-OWN-A' })
+        .then((res) => {
+          settled = true;
+          return res;
+        });
+
+      const msgId = await callOnA;
+      // Socket B attempts to spoof Accepted for Socket A's pending messageId
+      clientB.send(JSON.stringify([3, msgId, { status: 'Accepted' }]));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(settled).toBe(false);
+
+      // Socket A's real Rejected response must still decide the outcome
+      clientA.send(JSON.stringify([3, msgId, { status: 'Rejected' }]));
+      const result = await cmdPromise;
+      expect(result.success).toBe(false);
+
+      clientA.close();
+      clientB.close();
+    });
+
+    it('ignores CALLERROR from socket B for socket A pending messageId', async () => {
+      const clientA = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-ERR-A`, 'ocpp2.0.1');
+      const clientB = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-ERR-B`, 'ocpp2.0.1');
+      await Promise.all([
+        new Promise<void>((resolve, reject) => {
+          clientA.once('open', () => resolve());
+          clientA.once('error', reject);
+        }),
+        new Promise<void>((resolve, reject) => {
+          clientB.once('open', () => resolve());
+          clientB.once('error', reject);
+        }),
+      ]);
+
+      let settled = false;
+      const callOnA = new Promise<string>((resolve) => {
+        clientA.on('message', (data) => {
+          const msg = JSON.parse(String(data)) as [number, string, ...unknown[]];
+          if (msg[0] === 2) resolve(msg[1]);
+        });
+      });
+
+      const cmdPromise = adapter
+        .sendCommand({ type: 'SET_EV_POWER', value: 3600, chargePointId: 'CP-ERR-A' })
+        .then((res) => {
+          settled = true;
+          return res;
+        });
+
+      const msgId = await callOnA;
+      clientB.send(JSON.stringify([4, msgId, 'InternalError', 'spoofed', {}]));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(settled).toBe(false);
+
+      clientA.send(JSON.stringify([3, msgId, { status: 'Accepted' }]));
+      const result = await cmdPromise;
+      expect(result.success).toBe(true);
+
+      clientA.close();
+      clientB.close();
+    });
+
+    it('fails closed immediately when owning socket disconnects mid-flight', async () => {
+      const clientA = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-DROP-A`, 'ocpp2.0.1');
+      await new Promise<void>((resolve, reject) => {
+        clientA.once('open', () => resolve());
+        clientA.once('error', reject);
+      });
+
+      const callOnA = new Promise<void>((resolve) => {
+        clientA.on('message', (data) => {
+          const msg = JSON.parse(String(data)) as [number, string, ...unknown[]];
+          if (msg[0] === 2) resolve();
+        });
+      });
+
+      const started = Date.now();
+      const cmdPromise = adapter.sendCommand({
+        type: 'SET_EV_POWER',
+        value: 3000,
+        chargePointId: 'CP-DROP-A',
+      });
+
+      await callOnA;
+      clientA.close();
+
+      const result = await cmdPromise;
+      expect(result.success).toBe(false);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    });
+  });
+
   it('returns error when chargePointId is not found', async () => {
     const client = await connectChargePoint(boundPort, 'CP-ONLY');
 
