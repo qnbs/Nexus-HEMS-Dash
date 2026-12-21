@@ -226,6 +226,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
   private readonly emitter = new EventEmitter();
   private readonly outboundPending = new Map<string, OutboundPending>();
   private outboundMessageId = 0;
+  private remoteStartIdCounter = 0;
 
   constructor(config: OcppCsmsProtocolAdapterConfig) {
     this.config = {
@@ -276,6 +277,10 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
         // Count every upgraded socket (including pending/rejected closes), not only admitted sessions.
         if (wss.clients.size > this.config.maxSessions) {
           closeWithBoundedTeardown(ws, 1013, 'CSMS session limit reached');
+          return;
+        }
+        if (this.hasOpenSessionWithChargePointId(chargePointId, ws)) {
+          closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID');
           return;
         }
         this.sessions.set(ws, {
@@ -505,19 +510,33 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     switch (action) {
       case 'BootNotification': {
         const station = ChargingStationSchema.safeParse(payload.chargingStation);
-        if (station.success && station.data.serialNumber) {
-          session.chargePointId = station.data.serialNumber;
-        }
-        if (resolveOcppStationAdmission(session.chargePointId) === 'rejected') {
+        const candidateId =
+          station.success && station.data.serialNumber
+            ? station.data.serialNumber
+            : session.chargePointId;
+        if (resolveOcppStationAdmission(candidateId) === 'rejected') {
           this.sendCallResult(ws, messageId, {
             currentTime: new Date().toISOString(),
             interval: HEARTBEAT_INTERVAL_S,
             status: 'Rejected',
           });
           this.sessions.delete(ws);
+          this.failOutboundPendingForSocket(ws);
           closeWithBoundedTeardown(ws, 1008, 'Charge point not allowlisted');
           break;
         }
+        if (this.hasOpenSessionWithChargePointId(candidateId, ws)) {
+          this.sendCallResult(ws, messageId, {
+            currentTime: new Date().toISOString(),
+            interval: HEARTBEAT_INTERVAL_S,
+            status: 'Rejected',
+          });
+          this.sessions.delete(ws);
+          this.failOutboundPendingForSocket(ws);
+          closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID');
+          break;
+        }
+        session.chargePointId = candidateId;
         this.sendCallResult(ws, messageId, {
           currentTime: new Date().toISOString(),
           interval: HEARTBEAT_INTERVAL_S,
@@ -723,10 +742,10 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     if (open.length === 0) return { kind: 'none' };
 
     if (chargePointId) {
-      const match = open.find((entry) => entry.session.chargePointId === chargePointId);
-      return match
-        ? { kind: 'single', ws: match.ws, session: match.session }
-        : { kind: 'not_found', chargePointId };
+      const matches = open.filter((entry) => entry.session.chargePointId === chargePointId);
+      if (matches.length === 0) return { kind: 'not_found', chargePointId };
+      if (matches.length > 1) return { kind: 'ambiguous' };
+      return { kind: 'single', ws: matches[0]!.ws, session: matches[0]!.session };
     }
 
     if (open.length > 1) return { kind: 'ambiguous' };
@@ -851,10 +870,29 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     });
   }
 
+  private hasOpenSessionWithChargePointId(chargePointId: string, excludeWs: WebSocket): boolean {
+    for (const [otherWs, otherSession] of this.sessions) {
+      if (
+        otherWs !== excludeWs &&
+        otherWs.readyState === WebSocket.OPEN &&
+        otherSession.chargePointId === chargePointId
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private nextRemoteStartId(): number {
+    this.remoteStartIdCounter =
+      this.remoteStartIdCounter >= 0x7fff_ffff ? 1 : this.remoteStartIdCounter + 1;
+    return this.remoteStartIdCounter;
+  }
+
   private sendRequestStartTransaction(ws: WebSocket): Promise<boolean> {
     return this.sendOutboundCall(ws, 'RequestStartTransaction', {
       evseId: 1,
-      remoteStartId: Date.now(),
+      remoteStartId: this.nextRemoteStartId(),
       idToken: {
         idToken: 'nexus-hems',
         type: 'Central',
