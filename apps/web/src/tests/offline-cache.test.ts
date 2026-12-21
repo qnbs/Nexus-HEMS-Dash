@@ -5,6 +5,7 @@ import {
   cacheSankeyData,
   cacheTariffData,
   clearOfflineCache,
+  DEFAULT_MAX_ENERGY_SNAPSHOTS,
   db,
   evictOldestOfflineEntries,
   getBrowserStorageUsage,
@@ -12,8 +13,11 @@ import {
   getLatestSankeyData,
   getLatestTariffData,
   getStorageStats,
+  LOW_FREE_STORAGE_BYTES,
+  LOW_STORAGE_MAX_ENERGY_SNAPSHOTS,
   monitorOfflineStorageQuota,
   OFFLINE_STORAGE_QUOTA_WARNING_RATIO,
+  resolveMaxEnergySnapshots,
 } from '../lib/offline-cache';
 
 describe('Offline Cache (IndexedDB)', () => {
@@ -202,6 +206,115 @@ describe('Offline Cache (IndexedDB)', () => {
       expect(stats.energySnapshots).toBeLessThan(2);
 
       stop();
+    });
+  });
+
+  describe('Adaptive energy snapshot trimming (mobile quota headroom)', () => {
+    const originalStorage = navigator.storage;
+
+    afterEach(() => {
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: originalStorage,
+      });
+      vi.restoreAllMocks();
+    });
+
+    it('resolveMaxEnergySnapshots returns default when usage is null or >= 20 MiB free', () => {
+      expect(resolveMaxEnergySnapshots(null)).toBe(DEFAULT_MAX_ENERGY_SNAPSHOTS);
+      expect(
+        resolveMaxEnergySnapshots({
+          usage: 30 * 1024 * 1024,
+          quota: 50 * 1024 * 1024,
+          ratio: 0.6,
+        }),
+      ).toBe(DEFAULT_MAX_ENERGY_SNAPSHOTS);
+    });
+
+    it('resolveMaxEnergySnapshots returns 500 when free space is below 20 MiB', () => {
+      const quota = 50 * 1024 * 1024;
+      const usage = quota - (LOW_FREE_STORAGE_BYTES - 1);
+      expect(
+        resolveMaxEnergySnapshots({
+          usage,
+          quota,
+          ratio: usage / quota,
+        }),
+      ).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS);
+    });
+
+    it('trims energySnapshots to 500 entries when free storage is below 20 MiB', async () => {
+      const quota = 50 * 1024 * 1024;
+      const usage = 35 * 1024 * 1024; // 15 MiB free
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {
+          estimate: vi.fn().mockResolvedValue({ usage, quota }),
+        },
+      });
+
+      const baseTs = Date.now() - 10_000;
+      const seed = Array.from({ length: LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 5 }, (_, i) => ({
+        timestamp: baseTs + i,
+        data: JSON.stringify({ pvPower: i }),
+        createdAt: baseTs + i,
+      }));
+      await db.energySnapshots.bulkAdd(seed);
+
+      await cacheEnergySnapshot({ pvPower: 9999 });
+
+      const count = await db.energySnapshots.count();
+      expect(count).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS);
+
+      const latest = await getLatestEnergySnapshot();
+      expect((latest!.data as { pvPower: number }).pvPower).toBe(9999);
+
+      const oldest = await db.energySnapshots.orderBy('timestamp').first();
+      expect((JSON.parse(oldest!.data) as { pvPower: number }).pvPower).toBe(6);
+    });
+
+    it('keeps more than 500 snapshots when free storage is >= 20 MiB', async () => {
+      const quota = 100 * 1024 * 1024;
+      const usage = 50 * 1024 * 1024; // 50 MiB free
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {
+          estimate: vi.fn().mockResolvedValue({ usage, quota }),
+        },
+      });
+
+      const baseTs = Date.now() - 10_000;
+      const seed = Array.from({ length: LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 5 }, (_, i) => ({
+        timestamp: baseTs + i,
+        data: JSON.stringify({ pvPower: i }),
+        createdAt: baseTs + i,
+      }));
+      await db.energySnapshots.bulkAdd(seed);
+
+      await cacheEnergySnapshot({ pvPower: 7777 });
+
+      const count = await db.energySnapshots.count();
+      expect(count).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 6);
+    });
+
+    it('falls back to default retention when storage estimate is unavailable', async () => {
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: undefined,
+      });
+
+      const baseTs = Date.now() - 10_000;
+      const seed = Array.from({ length: LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 5 }, (_, i) => ({
+        timestamp: baseTs + i,
+        data: JSON.stringify({ pvPower: i }),
+        createdAt: baseTs + i,
+      }));
+      await db.energySnapshots.bulkAdd(seed);
+
+      await cacheEnergySnapshot({ pvPower: 8888 });
+
+      const count = await db.energySnapshots.count();
+      expect(count).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 6);
     });
   });
 });

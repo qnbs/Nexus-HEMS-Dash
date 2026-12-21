@@ -51,25 +51,49 @@ export class NexusDatabase extends Dexie {
 
 export const db = new NexusDatabase();
 
+/** Default retention limit for cached energy snapshots. */
+export const DEFAULT_MAX_ENERGY_SNAPSHOTS = 1000;
+
+/** Aggressive retention limit when browser free storage drops below {@link LOW_FREE_STORAGE_BYTES}. */
+export const LOW_STORAGE_MAX_ENERGY_SNAPSHOTS = 500;
+
+/** Free-storage threshold (20 MiB) below which aggressive snapshot trimming activates. */
+export const LOW_FREE_STORAGE_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Resolve the maximum number of energy snapshots to retain based on browser storage headroom.
+ * Falls back to {@link DEFAULT_MAX_ENERGY_SNAPSHOTS} when storage usage is unavailable.
+ */
+export function resolveMaxEnergySnapshots(usage: BrowserStorageUsage | null): number {
+  if (!usage) return DEFAULT_MAX_ENERGY_SNAPSHOTS;
+  const freeBytes = usage.quota - usage.usage;
+  return freeBytes < LOW_FREE_STORAGE_BYTES
+    ? LOW_STORAGE_MAX_ENERGY_SNAPSHOTS
+    : DEFAULT_MAX_ENERGY_SNAPSHOTS;
+}
+
 /**
  * Cache current energy data snapshot
  */
 export async function cacheEnergySnapshot(data: unknown): Promise<void> {
   try {
+    const now = Date.now();
     const snapshot: CachedEnergySnapshot = {
-      timestamp: Date.now(),
+      timestamp: now,
       data: JSON.stringify(data),
-      createdAt: Date.now(),
+      createdAt: now,
     };
 
     await db.energySnapshots.add(snapshot);
 
-    // Keep only last 1000 snapshots
+    // Trim aggressively on quota-constrained origins (e.g. mobile < 20 MiB free).
+    const storageUsage = await getBrowserStorageUsage();
+    const maxSnapshots = resolveMaxEnergySnapshots(storageUsage);
     const count = await db.energySnapshots.count();
-    if (count > 1000) {
+    if (count > maxSnapshots) {
       const oldestIds = await db.energySnapshots
         .orderBy('timestamp')
-        .limit(count - 1000)
+        .limit(count - maxSnapshots)
         .primaryKeys();
       await db.energySnapshots.bulkDelete(oldestIds);
     }
