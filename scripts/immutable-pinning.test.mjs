@@ -2,52 +2,59 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
+import { isScalar, LineCounter, parseAllDocuments, visit } from 'yaml';
 
 const REPO_ROOT = process.cwd();
 const FULL_SHA_RE = /@[0-9a-f]{40}$/;
 const SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
-const USES_LINE_RE = /^\s*(?:-\s*)?uses:\s*([^\s#]+)/;
 const FROM_LINE_RE = /^\s*FROM\s+(?:--[^\s]+\s+)*([^\s]+)(?:\s+AS\s+([^\s]+))?/i;
 
 /**
- * Strip surrounding single or double quotes from a YAML scalar value.
- */
-function stripQuotes(value) {
-  if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
-  ) {
-    return value.slice(1, -1);
-  }
-  return value;
-}
-
-/**
  * Return unpinned third-party GitHub Action references found in workflow/action YAML text.
+ * Uses a real YAML parser so flow mappings (`- { uses: ... }`) and quoted keys (`"uses": ...`)
+ * are validated identically to plain block mappings.
  */
 export function findUnpinnedActions(yamlText, filePath) {
   const violations = [];
-  const lines = yamlText.split(/\r?\n/);
+  const lineCounter = new LineCounter();
+  const docs = parseAllDocuments(yamlText, { lineCounter });
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line.trimStart().startsWith('#')) continue;
-    const match = USES_LINE_RE.exec(line);
-    if (!match) continue;
-
-    const ref = stripQuotes(match[1]);
-    if (ref.startsWith('./') || ref.startsWith('../')) continue;
-
-    if (ref.startsWith('docker://')) {
-      if (!SHA256_DIGEST_RE.test(ref)) {
-        violations.push({ filePath, line: i + 1, ref, reason: 'missing @sha256 digest' });
+  for (const doc of docs) {
+    if (doc.errors.length > 0) {
+      for (const err of doc.errors) {
+        violations.push({
+          filePath,
+          line: err.linePos?.[0]?.line ?? 1,
+          ref: '<invalid-yaml>',
+          reason: err.message,
+        });
       }
       continue;
     }
 
-    if (!FULL_SHA_RE.test(ref)) {
-      violations.push({ filePath, line: i + 1, ref, reason: 'missing 40-char commit SHA' });
-    }
+    visit(doc, {
+      Pair(_key, node) {
+        if (!isScalar(node.key) || node.key.value !== 'uses') return;
+        if (!isScalar(node.value) || typeof node.value.value !== 'string') return;
+
+        const ref = node.value.value.trim();
+        if (ref.startsWith('./') || ref.startsWith('../')) return;
+
+        const offset = node.value.range?.[0] ?? 0;
+        const line = lineCounter.linePos(offset).line;
+
+        if (ref.startsWith('docker://')) {
+          if (!SHA256_DIGEST_RE.test(ref)) {
+            violations.push({ filePath, line, ref, reason: 'missing @sha256 digest' });
+          }
+          return;
+        }
+
+        if (!FULL_SHA_RE.test(ref)) {
+          violations.push({ filePath, line, ref, reason: 'missing 40-char commit SHA' });
+        }
+      },
+    });
   }
 
   return violations;
@@ -110,6 +117,23 @@ describe('immutable pinning regression guard (#423)', () => {
     assert.equal(violations.length, 2);
     assert.equal(violations[0].ref, 'actions/setup-node@v4');
     assert.equal(violations[1].ref, 'docker://alpine:3.20');
+  });
+
+  it('detects unpinned actions inside flow mappings and quoted keys', () => {
+    const sample = [
+      'steps:',
+      '  - { uses: actions/checkout@v4 }',
+      '  - "uses": actions/setup-node@v4',
+      "  - 'uses': 'docker://busybox:1.36'",
+      '  - { "uses": actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 }',
+    ].join('\n');
+
+    const violations = findUnpinnedActions(sample, 'flow-fixture.yml');
+    assert.equal(violations.length, 3);
+    assert.deepEqual(
+      violations.map((v) => v.ref),
+      ['actions/checkout@v4', 'actions/setup-node@v4', 'docker://busybox:1.36'],
+    );
   });
 
   it('detects unpinned Dockerfile FROM images while allowing stage references', () => {
