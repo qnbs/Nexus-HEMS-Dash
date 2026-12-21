@@ -357,9 +357,7 @@ describe('Offline Cache (IndexedDB)', () => {
       const originalAdd = db.energySnapshots.add.bind(db.energySnapshots);
       const addSpy = vi
         .spyOn(db.energySnapshots, 'add')
-        .mockImplementationOnce(async () => {
-          throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
-        })
+        .mockRejectedValueOnce(new DOMException('Storage quota exceeded', 'QuotaExceededError'))
         .mockImplementation(originalAdd);
 
       await cacheEnergySnapshot({ pvPower: 4242 });
