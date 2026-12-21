@@ -13,6 +13,7 @@ import {
   getLatestSankeyData,
   getLatestTariffData,
   getStorageStats,
+  isQuotaExceededError,
   LOW_FREE_STORAGE_BYTES,
   LOW_STORAGE_MAX_ENERGY_SNAPSHOTS,
   monitorOfflineStorageQuota,
@@ -315,6 +316,116 @@ describe('Offline Cache (IndexedDB)', () => {
 
       const count = await db.energySnapshots.count();
       expect(count).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS + 6);
+    });
+
+    it('isQuotaExceededError detects direct and Dexie-wrapped QuotaExceededError', () => {
+      const direct = new DOMException('Quota exceeded', 'QuotaExceededError');
+      expect(isQuotaExceededError(direct)).toBe(true);
+      expect(isQuotaExceededError({ name: 'DatabaseClosedError', inner: direct })).toBe(true);
+      expect(isQuotaExceededError(new Error('Other failure'))).toBe(false);
+      expect(isQuotaExceededError(null)).toBe(false);
+    });
+
+    it('recovers from QuotaExceededError before trimming and preserves recent/unrelated data', async () => {
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {
+          estimate: vi.fn().mockResolvedValue({
+            usage: 35 * 1024 * 1024,
+            quota: 50 * 1024 * 1024,
+          }),
+        },
+      });
+
+      await db.userPreferences.add({ key: 'theme', value: 'ocean-dark', updatedAt: Date.now() });
+      await db.sankeySnapshots.add({
+        timestamp: Date.now(),
+        nodes: '[]',
+        links: '[]',
+        createdAt: Date.now(),
+      });
+
+      const baseTs = Date.now() - 10_000;
+      await db.energySnapshots.bulkAdd(
+        Array.from({ length: 10 }, (_, i) => ({
+          timestamp: baseTs + i,
+          data: JSON.stringify({ pvPower: i }),
+          createdAt: baseTs + i,
+        })),
+      );
+
+      const originalAdd = db.energySnapshots.add.bind(db.energySnapshots);
+      const addSpy = vi
+        .spyOn(db.energySnapshots, 'add')
+        .mockImplementationOnce(async () => {
+          throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+        })
+        .mockImplementation(originalAdd);
+
+      await cacheEnergySnapshot({ pvPower: 4242 });
+
+      expect(addSpy).toHaveBeenCalledTimes(2);
+      const latest = await getLatestEnergySnapshot();
+      expect((latest!.data as { pvPower: number }).pvPower).toBe(4242);
+
+      // Oldest half evicted, most recent prior snapshots retained
+      const remainingCount = await db.energySnapshots.count();
+      expect(remainingCount).toBe(6);
+      const oldest = await db.energySnapshots.orderBy('timestamp').first();
+      expect((JSON.parse(oldest!.data) as { pvPower: number }).pvPower).toBe(5);
+
+      // Unrelated persistent tables untouched
+      expect(await db.userPreferences.count()).toBe(1);
+      expect(await db.sankeySnapshots.count()).toBe(1);
+    });
+
+    it('serializes concurrent cacheEnergySnapshot writes under low storage limit', async () => {
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {
+          estimate: vi.fn().mockResolvedValue({
+            usage: 35 * 1024 * 1024,
+            quota: 50 * 1024 * 1024,
+          }),
+        },
+      });
+
+      const baseTs = Date.now() - 10_000;
+      await db.energySnapshots.bulkAdd(
+        Array.from({ length: LOW_STORAGE_MAX_ENERGY_SNAPSHOTS - 2 }, (_, i) => ({
+          timestamp: baseTs + i,
+          data: JSON.stringify({ pvPower: i }),
+          createdAt: baseTs + i,
+        })),
+      );
+
+      await Promise.all([
+        cacheEnergySnapshot({ pvPower: 1001 }),
+        cacheEnergySnapshot({ pvPower: 1002 }),
+        cacheEnergySnapshot({ pvPower: 1003 }),
+        cacheEnergySnapshot({ pvPower: 1004 }),
+        cacheEnergySnapshot({ pvPower: 1005 }),
+      ]);
+
+      expect(await db.energySnapshots.count()).toBe(LOW_STORAGE_MAX_ENERGY_SNAPSHOTS);
+    });
+
+    it('does not evict existing snapshots on non-quota add errors', async () => {
+      await db.energySnapshots.add({
+        timestamp: Date.now() - 1000,
+        data: JSON.stringify({ pvPower: 111 }),
+        createdAt: Date.now() - 1000,
+      });
+
+      vi.spyOn(db.energySnapshots, 'add').mockRejectedValueOnce(new Error('Transient failure'));
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await cacheEnergySnapshot({ pvPower: 222 });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(await db.energySnapshots.count()).toBe(1);
+      const latest = await getLatestEnergySnapshot();
+      expect((latest!.data as { pvPower: number }).pvPower).toBe(111);
     });
   });
 });
