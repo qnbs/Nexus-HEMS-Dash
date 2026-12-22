@@ -136,6 +136,38 @@ describe('REST replay audit', () => {
     expect(entries[0]).toMatchObject({ targetAdapterId: 'fake-battery' });
   });
 
+  it('records that nothing was sent when the ledger fails before the dispatch', async () => {
+    simulateLiveMode();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(modules.ledger, 'beginPhysicalCommandReplay').mockRejectedValue(new Error('disk'));
+    expect(await replay()).toBe(500);
+    expect(send).not.toHaveBeenCalled();
+    expect(entries).toEqual([
+      expect.objectContaining({
+        ...identified,
+        outcome: 'rejected_dispatch',
+        reason: 'Not sent: command ledger failed',
+      }),
+    ]);
+  });
+
+  it.each<[string, express.RequestHandler, number]>([
+    ['sendStatus', (_req, res) => void res.sendStatus(418), 418],
+    ['send', (_req, res) => void res.status(418).send('no'), 418],
+    ['end', (_req, res) => void res.status(418).end(), 418],
+    ['json', (_req, res) => void res.status(418).json({}), 418],
+    ['a thrown error', () => Promise.reject(new Error('broken step')), 500],
+  ])('records a step that ends the request with %s', async (_name, step, status) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { auditCommandRequest } = await import('../middleware/command-audit.js');
+    const describeRequest = () => ({ commandType: 'SET_BATTERY_POWER', value: 1 });
+    const app = express().post('/', auditCommandRequest(describeRequest), step);
+    expect((await supertest(app).post('/')).status).toBe(status);
+    expect(entries).toEqual([
+      expect.objectContaining({ outcome: 'rejected_validation', reason: `HTTP ${status}` }),
+    ]);
+  });
+
   it('records the dispatch even when the ledger rejects the result', async () => {
     simulateLiveMode();
     ledgerRejects();

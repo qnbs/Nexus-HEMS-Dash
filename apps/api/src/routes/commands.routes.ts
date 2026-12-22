@@ -248,13 +248,14 @@ export function createCommandsRoutes(): Router {
         return;
       }
 
-      // Applies if the ledger itself fails: nothing has been sent yet.
-      audit.setStage('rejected_dispatch');
       const physicalBegin = await beginPhysicalCommandReplay({
         commandId: envelope.commandId,
         idempotencyKey: envelope.idempotencyKey,
+      }).catch((error: unknown) => {
+        audit.record('rejected_dispatch', 'Not sent: command ledger failed');
+        throw error;
       });
-      if (physicalBegin.kind !== 'proceed') audit.setStage('duplicate');
+      audit.setStage(physicalBegin.kind === 'proceed' ? 'rejected_dispatch' : 'duplicate');
       if (physicalBegin.kind === 'replay') {
         res.status(physicalBegin.statusCode).json(physicalBegin.body);
         return;

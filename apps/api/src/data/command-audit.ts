@@ -30,6 +30,7 @@ export type CommandOutcome =
   /** Repeat of a command already handled or in progress; nothing was dispatched. */
   | 'duplicate'
   | 'rejected_validation'
+  /** Refused by the adapter, or not sent because the command ledger failed; see `reason`. */
   | 'rejected_dispatch'
   | 'rejected_scope'
   | 'rejected_ratelimit'

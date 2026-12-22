@@ -27,8 +27,9 @@ export function getRequestAudit(res: Response): RequestAudit {
 }
 
 /**
- * Guarantees one audit entry per authenticated request. A step that answers with `res.json` without
- * recording anything is audited with its stage, so a new early return cannot be forgotten.
+ * Guarantees one audit entry per answered request. Every answer ends in `res.end`, also `send`,
+ * `sendStatus` and Express's error handler. If no step has recorded anything by then, the request is
+ * audited with its stage. A client that disconnects changes nothing: the command may still run.
  */
 export function auditCommandRequest(
   describe: (body: unknown) => RequestAuditDetails,
@@ -66,6 +67,11 @@ export function auditCommandRequest(
       audit.record(stage, typeof error === 'string' ? error : `HTTP ${res.statusCode}`);
       return sendJson(body);
     };
+    const end = res.end.bind(res) as (...args: unknown[]) => Response;
+    res.end = ((...args: unknown[]) => {
+      audit.record(stage, `HTTP ${res.statusCode}`);
+      return end(...args);
+    }) as Response['end'];
     next();
   };
 }
