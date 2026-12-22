@@ -4,7 +4,6 @@ import { Router } from 'express';
 import { reloadJwtKeysFromEnv, revokeToken, signToken, verifyToken } from '../jwt-utils.js';
 import type { JWTScope } from '../middleware/auth.js';
 import { clampScope, requireJWT, requireScope, validateApiKey } from '../middleware/auth.js';
-import { serverStartTime } from '../middleware/metrics.js';
 import { wsTicketStore } from '../services/ws-ticket-store.js';
 
 const JWT_EXPIRY = '24h';
@@ -13,17 +12,6 @@ export function createAuthRoutes(): Router {
   const router = Router();
 
   // LOW-02 fix: initKeys() is called once in server/index.ts — do NOT call it here again
-
-  // ─── Health check (no auth required — load balancer needs it) ────
-  // MED-05 fix: Removed JWT key metadata (kid, rotationDueIn) from health response
-  router.get('/api/health', (_req, res) => {
-    const adapters = ['victron-mqtt', 'modbus-sunspec', 'knx', 'ocpp', 'eebus'];
-    res.json({
-      status: 'ok',
-      uptime: Math.floor((Date.now() - serverStartTime) / 1000),
-      adapters: adapters.map((a) => ({ id: a, status: 'connected' })),
-    });
-  });
 
   // ─── JWT Token Endpoint ──────────────────────────────────────────
   // CRIT-01 fix: Scope is clamped to the maximum allowed for the given API key.
