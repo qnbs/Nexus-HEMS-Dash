@@ -37,9 +37,9 @@ checks=$(gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" -
 while IFS= read -r line; do [[ -z $line ]] || block "check $line"; done < <(jq -r '.[]
   | select((.conclusion // "pending") | IN("success", "neutral", "skipped") | not)
   | "\(.name): \(.conclusion // .status)"' <<<"$checks")
-statuses=$(gh api "repos/$repo/commits/$head/status?per_page=100")
-while IFS= read -r line; do [[ -z $line ]] || block "status $line"; done < <(jq -r '.statuses[]
-  | select(.state != "success") | "\(.context): \(.state) \(.description // "")"' <<<"$statuses")
+statuses=$(gh api --paginate "repos/$repo/commits/$head/status?per_page=100" --jq '.statuses[]')
+while IFS= read -r line; do [[ -z $line ]] || block "status $line"; done < <(jq -r '
+  select(.state != "success") | "\(.context): \(.state) \(.description // "")"' <<<"$statuses")
 
 # shellcheck disable=SC2016 # GraphQL variables, not shell variables
 threads=$(gh api graphql --paginate -F pr="$pr" -f owner="${repo%/*}" -f name="${repo#*/}" -f query='
@@ -54,13 +54,13 @@ reviews=$(gh api --paginate "repos/$repo/pulls/$pr/reviews?per_page=100" --jq '.
 requested=$(jq -r --arg head "$head" '[.[] | select(.state == "CHANGES_REQUESTED" and .commit_id == $head) | .user.login] | unique | join(", ")' <<<"$reviews")
 [[ -z $requested ]] || block "changes requested on this head by $requested"
 
-[[ $(read_pr | jq -r .headRefOid) == "$head" ]] || block "head changed during the check"
-
 echo "Reviews of this head: $(jq -r --arg head "$head" '[.[] | select(.commit_id == $head) | "\(.user.login) (\(.state))"] | unique | join(", ") | if . == "" then "none" else . end' <<<"$reviews")"
 echo "Read by hand: review bodies with outside-diff findings, PR comments, bots without a review of this head."
 jq -r --arg head "$head" '.[] | select(.commit_id == $head and ((.body // "") | test("outside.diff"; "i"))) | "  outside-diff findings: \(.html_url)"' <<<"$reviews"
 dependents=$(gh api --paginate -X GET "repos/$repo/pulls" -f state=open -f base="$(field .headRefName)" -F per_page=100 --jq '.[] | "#\(.number)"' | paste -sd' ' -)
 [[ -z $dependents ]] || block "open PRs are based on this branch: $dependents"
+
+[[ $(read_pr | jq -cS .) == "$(jq -cS . <<<"$state")" ]] || block "the PR changed during the check; run it again"
 
 if ((${#problems[@]})); then
   printf 'NOT READY  %s\n' "${problems[@]}"

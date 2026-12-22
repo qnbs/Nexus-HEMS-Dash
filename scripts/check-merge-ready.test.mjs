@@ -59,6 +59,7 @@ let dir;
 /** Runs the script with a stand-in for `gh` that serves the given answers. */
 function run(changes = {}, head = HEAD) {
   writeFileSync(path.join(dir, 'answers.json'), JSON.stringify({ ...READY, ...changes }));
+  rmSync(path.join(dir, 'read'), { force: true });
   const result = spawnSync('bash', [script, '7', head], {
     encoding: 'utf8',
     env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}` },
@@ -74,10 +75,11 @@ describe('check-merge-ready.sh', () => {
       `#!/usr/bin/env bash
 answer() { jq -c "$1" '${dir}/answers.json'; }
 case "$*" in
-  "pr view"*) answer .pr ;;
+  "pr view"*)
+    if [[ -e '${dir}/read' ]]; then answer '.prLater // .pr'; else touch '${dir}/read'; answer .pr; fi ;;
   *rules/branches*) answer .rules ;;
   *check-runs*) answer '.checks[]' ;;
-  */status*) answer '{statuses}' ;;
+  */status*) answer '.statuses[]' ;;
   *graphql*) answer '.threads[]' ;;
   *reviews*) answer '.reviews[]' ;;
   *"base=topic"*) jq -r '.dependents[]' '${dir}/answers.json' ;;
@@ -112,6 +114,10 @@ esac
     ],
     'missing checks': [{ checks: [] }, /no checks/],
     'a pending status': [{ statuses: [{ context: 'bot', state: 'pending' }] }, /bot: pending/],
+    'a pull request that changes during the check': [
+      { prLater: { ...READY.pr, baseRefName: 'other' } },
+      /changed during the check/,
+    ],
     'an open thread': [{ threads: [{ isResolved: false }] }, /1 unresolved/],
     'requested changes': [
       { reviews: [{ ...READY.reviews[0], state: 'CHANGES_REQUESTED' }] },
