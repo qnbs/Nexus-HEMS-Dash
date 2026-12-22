@@ -26,6 +26,8 @@
     "lighthouse": "lhci autorun",
     "size": "size-limit",
     "smoke:prod": "node scripts/smoke-prod-build.mjs",
+    "build:demo": "vite build --outDir dist-pages",
+    "smoke:demo": "node scripts/smoke-prod-build.mjs --demo",
     "capture:operators": "node scripts/capture-operator-screenshots.mjs",
     "cap:sync": "npx cap sync",
     "cap:build": "pnpm build && npx cap sync"

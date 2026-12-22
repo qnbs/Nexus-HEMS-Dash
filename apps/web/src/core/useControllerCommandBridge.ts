@@ -6,6 +6,7 @@
  */
 
 import { isReadOnlyModeActive } from '../lib/adapter-mode';
+import { isDemoEnergyActive } from '../lib/demo-energy-feed';
 import { useAppStore } from '../store';
 import { dispatchControllerOutputs } from './controller-command-bridge';
 import { controllerPipeline } from './energy-controllers';
@@ -43,7 +44,8 @@ function legacyEnergyFromStore(): import('../types').EnergyData {
 /** Start the controller command loop; returns a cleanup function. */
 export function startControllerCommandBridge(): () => void {
   const intervalId = setInterval(() => {
-    if (isReadOnlyModeActive() || dispatchInFlight) return;
+    // The tariff falls back to the app store, which holds simulated values during the demo.
+    if (isReadOnlyModeActive() || isDemoEnergyActive() || dispatchInFlight) return;
 
     dispatchInFlight = true;
     void (async () => {
