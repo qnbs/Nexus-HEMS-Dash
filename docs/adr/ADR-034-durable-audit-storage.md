@@ -24,6 +24,9 @@ such a volume for `root`, while the server runs as uid 65532.
 - The server checks at startup whether both directories are writable. `GET /api/health` reports
   `storage.writable` and `storage.writeErrors` without paths, and `hems_storage_writable` exposes
   the result per directory. The HTTP status does not depend on it.
+- In live mode an `attempted` entry is written before a command is sent. If that fails, the command
+  is rejected (maintainer decision of 2026-12-22). `STOP_CHARGING` is always sent, because blocking
+  it would be the larger risk; the missing entry is logged and counted.
 - Files at the old location are not moved. The server names old audit files in a warning and still
   reads old mapping files until a file exists in the data directory.
 - The image contains the Compose mount point, owned by uid 65532.
@@ -33,6 +36,5 @@ such a volume for `root`, while the server runs as uid 65532.
 - Audit entries survive a container replacement when the data directory is on a persistent volume.
   With the default Helm values it is an `emptyDir`, so entries last as long as the pod (ADR-031).
 - Existing Compose volumes that belong to `root` stay unwritable until their owner is changed once.
-- Commands still run when the audit cannot be written. The maintainer decided on 2026-12-22 that
-  live commands shall then be rejected, except stopping a charging session. That follows separately.
+- In mock mode commands still run when the audit cannot be written.
 - `scripts/verify-container-audit.sh` proves the behaviour with the production image in CI.

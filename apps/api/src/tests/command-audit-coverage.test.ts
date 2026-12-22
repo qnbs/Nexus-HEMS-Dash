@@ -1,5 +1,6 @@
 /**
- * Every way a command can enter the API must leave exactly one audit entry, whatever the outcome.
+ * Every way a command can enter the API must leave exactly one entry with its result, whatever the
+ * outcome. A command sent in live mode also leaves an entry before it is sent.
  * Live mode is simulated with a fake protocol handler; no real adapter or device is involved.
  */
 
@@ -16,7 +17,10 @@ import type { ProtocolCommandResult } from '../protocols/protocol-command.js';
 const entries = vi.hoisted((): CommandAuditEntry[] => []);
 vi.mock('../data/command-audit.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/command-audit.js')>()),
-  writeCommandAuditEntry: (entry: CommandAuditEntry) => entries.push(entry),
+  writeCommandAuditEntry: (entry: CommandAuditEntry) => {
+    entries.push(entry);
+    return true;
+  },
 }));
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -129,13 +133,19 @@ describe('REST replay audit', () => {
     simulateLiveMode();
     send.mockResolvedValue(result);
     expect(await replay()).toBe(status);
-    expect(entries).toEqual([expect.objectContaining({ ...identified, outcome, mode: 'live' })]);
+    expect(entries).toEqual([
+      expect.objectContaining({ ...identified, outcome: 'attempted', mode: 'live' }),
+      expect.objectContaining({ ...identified, outcome, mode: 'live' }),
+    ]);
   });
 
   it('records the resolved target adapter', async () => {
     simulateLiveMode();
     await replay();
-    expect(entries[0]).toMatchObject({ targetAdapterId: 'fake-battery' });
+    expect(entries.at(-1)).toMatchObject({
+      outcome: 'accepted',
+      targetAdapterId: 'fake-battery',
+    });
   });
 
   it('records that nothing was sent when the ledger fails before the dispatch', async () => {
@@ -175,7 +185,7 @@ describe('REST replay audit', () => {
     ledgerRejects();
     expect(await replay()).toBe(503);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted']);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['attempted', 'accepted']);
   });
 
   it('records a mock command', async () => {
@@ -223,7 +233,7 @@ describe('REST replay audit', () => {
     await replay({ header, body: { envelope } });
     await replay({ header, body: { envelope } });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted', 'duplicate']);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['attempted', 'accepted', 'duplicate']);
   });
 });
 
@@ -334,6 +344,7 @@ describe('WebSocket audit', () => {
     await run();
     expect(send).toHaveBeenCalledTimes(1);
     expect(entries).toEqual([
+      expect.objectContaining({ outcome: 'attempted', idempotencyKey: KEY, commandId: KEY }),
       expect.objectContaining({ outcome: 'unknown', idempotencyKey: KEY, commandId: KEY }),
       expect.objectContaining({ outcome: 'duplicate', idempotencyKey: KEY, commandId: KEY }),
     ]);
@@ -351,7 +362,7 @@ describe('WebSocket audit', () => {
     await expect(run()).resolves.toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
     expect(socket.send).toHaveBeenLastCalledWith(expect.stringContaining('"outcome":"unknown"'));
-    expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted']);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['attempted', 'accepted']);
 
     // Still blocked long after an ordinary entry has expired.
     const later = Date.now() + 23 * 60 * 60_000;
@@ -381,7 +392,7 @@ describe('WebSocket audit', () => {
     await run();
     await run();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted', 'duplicate']);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['attempted', 'accepted', 'duplicate']);
   });
 
   it('records the dispatch even when the ledger rejects the result', async () => {
@@ -389,7 +400,7 @@ describe('WebSocket audit', () => {
     send.mockResolvedValue({ handled: true, success: false, error: 'refused' });
     ledgerRejects();
     await run();
-    expect(entries.map(({ outcome }) => outcome)).toEqual(['rejected_dispatch']);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['attempted', 'rejected_dispatch']);
   });
 });
 

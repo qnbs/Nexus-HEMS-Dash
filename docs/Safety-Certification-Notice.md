@@ -66,7 +66,7 @@ The `ADAPTER_MODE=mock` default is intentional for developer onboarding and CI. 
 2. Review `docs/Adapter-Dev-Guide.md` and `docs/Protocol-Adapter-Guide-Backend.md` end-to-end.
 3. Validate every adapter config against the `Hardware-Compatibility-Matrix.md`.
 4. Confirm all rate limits, SOC guardrails, and §14a power caps are correctly configured.
-5. Run with hardware **read-only** first (disable write commands in adapter config) and monitor `apps/api/data/audit-log.ndjson` for 24–48 hours.
+5. Run with hardware **read-only** first (disable write commands in adapter config) and monitor `command-audit.ndjson` in the data directory (`NEXUS_HEMS_DATA_DIR`) for 24–48 hours.
 6. Engage a qualified electrician and, where required, a certified energy system integrator.
 
 ---
@@ -87,6 +87,10 @@ Zod schema validation (packages/shared-types)
   │
   ▼
 Rate limiting: 30 cmd/min (single token spend at the dispatch boundary)
+  │
+  ▼
+Server command audit: in live mode a command is sent only after its entry
+is written; STOP_CHARGING is always sent (audited-command-dispatch.ts)
   │
   ▼
 IndexedDB audit trail (apps/web/src/core/command-safety.ts)
