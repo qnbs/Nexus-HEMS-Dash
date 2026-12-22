@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_ENERGY_DATA, getDisplayData } from '../lib/demo-data';
+import { DEMO_ENERGY_DATA, getDemoEnergy, getDisplayData } from '../lib/demo-data';
 import type { EnergyData } from '../types';
 
 const ZERO_DATA: EnergyData = {
@@ -54,8 +54,33 @@ describe('Demo Data', () => {
     expect(result).toBe(REAL_DATA);
   });
 
-  it('should have energy balance (PV covers load)', () => {
-    // Demo scenario: PV (7850) covers house (3180) + HP (850) + EV (3700) + battery (2100) - grid export (1420)
-    expect(DEMO_ENERGY_DATA.pvPower).toBeGreaterThan(DEMO_ENERGY_DATA.houseLoad);
+  it('balances every step of the simulated day', () => {
+    for (let step = 0; step < 240; step += 1) {
+      const d = getDemoEnergy(step);
+      expect(d.pvPower + d.batteryPower + d.gridPower).toBe(
+        d.houseLoad + d.heatPumpPower + d.evPower,
+      );
+      expect(d.batterySoC).toBeGreaterThanOrEqual(10);
+      expect(d.batterySoC).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('shows every kind of energy flow during the day', () => {
+    const day = Array.from({ length: 240 }, (_, step) => getDemoEnergy(step));
+    expect(day.some((d) => d.gridPower > 0)).toBe(true);
+    expect(day.some((d) => d.gridPower < 0)).toBe(true);
+    expect(day.some((d) => d.batteryPower > 0)).toBe(true);
+    expect(day.some((d) => d.batteryPower < 0)).toBe(true);
+  });
+
+  it('starts with sun, a charging car, a filling battery and export', () => {
+    expect(DEMO_ENERGY_DATA.evPower).toBeGreaterThan(3_000);
+    expect(DEMO_ENERGY_DATA.batteryPower).toBeLessThan(0);
+    expect(DEMO_ENERGY_DATA.gridPower).toBeLessThan(0);
+  });
+
+  it('continues into the next day without a jump of the battery', () => {
+    expect(getDemoEnergy(240)).toBe(getDemoEnergy(0));
+    expect(Math.abs(getDemoEnergy(239).batterySoC - getDemoEnergy(240).batterySoC)).toBeLessThan(5);
   });
 });
