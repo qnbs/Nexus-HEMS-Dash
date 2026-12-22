@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { controllerPipeline } from '../core/energy-controllers';
+import { startControllerCommandBridge } from '../core/useControllerCommandBridge';
 import { useEnergyStoreBase } from '../core/useEnergyStore';
 import { DEMO_ENERGY_DATA } from '../lib/demo-data';
 import { useDemoEnergyFeed } from '../lib/demo-energy-feed';
@@ -16,7 +18,7 @@ describe('demo energy feed', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('gives every page changing values in simulation mode', () => {
@@ -27,11 +29,19 @@ describe('demo energy feed', () => {
     expect(energy()).not.toEqual(first);
   });
 
-  it('does not touch the model that controllers read', () => {
-    const unified = useEnergyStoreBase.getState().unified;
-    renderHook(() => useDemoEnergyFeed());
+  it('neither changes the adapter model nor lets controllers run', () => {
+    const { unified } = useEnergyStoreBase.getState();
+    const run = vi.spyOn(controllerPipeline, 'run');
+    const stopControllers = startControllerCommandBridge();
+    const { unmount } = renderHook(() => useDemoEnergyFeed());
     act(() => vi.advanceTimersByTime(18_000));
     expect(useEnergyStoreBase.getState().unified).toBe(unified);
+    expect(run).not.toHaveBeenCalled();
+
+    unmount();
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(run).toHaveBeenCalled();
+    stopControllers();
   });
 
   it('removes its values when the backend turns out to be live', () => {
@@ -52,9 +62,12 @@ describe('demo energy feed', () => {
     expect(energy()).toEqual({ ...initial.energyData, pvPower: 4_321, houseLoad: 987 });
   });
 
-  it('stops for values written by another source without a connection', () => {
+  it('gives way at once to values from another source, even in a hidden tab', () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     renderHook(() => useDemoEnergyFeed());
     act(() => useAppStore.getState().setEnergyData({ pvPower: 4_321 }));
+    expect(energy()).toEqual({ ...initial.energyData, pvPower: 4_321 });
+    expect(useAppStore.getState().lastUpdated).toBe(Date.now());
     act(() => vi.advanceTimersByTime(18_000));
     expect(energy()).toEqual({ ...initial.energyData, pvPower: 4_321 });
   });

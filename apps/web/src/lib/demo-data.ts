@@ -6,11 +6,11 @@ import type { EnergyData } from '../types';
 
 const STEPS_PER_DAY = 240;
 const STEP_HOURS = 24 / STEPS_PER_DAY;
-/** The demo starts at 13:00: sun, a charging car and a filling battery. */
+/** The demo starts at 13:00: sun, a charging car, a filling battery and export to the grid. */
 export const DEMO_START_STEP = 13 / STEP_HOURS;
 
 const BATTERY_WH = 12_000;
-const BATTERY_MAX_W = 2_400;
+const BATTERY_MAX_W = 1_600;
 const BATTERY_MIN_WH = 1_800;
 
 const peak = (hour: number, center: number, width: number): number =>
@@ -20,7 +20,7 @@ const between = (hour: number, from: number, to: number): boolean => hour >= fro
 function pvPowerAt(hour: number): number {
   const sun = Math.max(0, Math.sin((Math.PI * (hour - 6)) / 14)) ** 1.6;
   const clouds = 0.12 * (1 + Math.sin(hour * 5.3)) * (0.5 + 0.5 * Math.sin(hour * 1.7));
-  return Math.round(7_900 * sun * (1 - clouds));
+  return Math.round(8_800 * sun * (1 - clouds));
 }
 
 function houseLoadAt(hour: number): number {

@@ -71,7 +71,12 @@ describe('Demo Data', () => {
     expect(day.some((d) => d.gridPower < 0)).toBe(true);
     expect(day.some((d) => d.batteryPower > 0)).toBe(true);
     expect(day.some((d) => d.batteryPower < 0)).toBe(true);
-    expect(DEMO_ENERGY_DATA.evPower).toBeGreaterThan(0);
+  });
+
+  it('starts with sun, a charging car, a filling battery and export', () => {
+    expect(DEMO_ENERGY_DATA.evPower).toBeGreaterThan(3_000);
+    expect(DEMO_ENERGY_DATA.batteryPower).toBeLessThan(0);
+    expect(DEMO_ENERGY_DATA.gridPower).toBeLessThan(0);
   });
 
   it('continues into the next day without a jump of the battery', () => {
