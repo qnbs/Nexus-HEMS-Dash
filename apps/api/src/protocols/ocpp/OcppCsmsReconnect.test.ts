@@ -211,6 +211,20 @@ describe('OCPP CSMS reconnect after a half-open connection', () => {
     expect(await limitTo('SERIAL-B')).toMatchObject({ success: true });
     expect([first.calls.length, second.calls.length]).toEqual([1, 1]);
   });
+
+  it('admits several stations that have not told their identity yet', async () => {
+    await startCsms({ path: '/ocpp' });
+    const silent = await openStation('ocpp');
+    const second = await openStation('ocpp');
+    await settle();
+    expect([silent, second].map((s) => s.ws.readyState)).toEqual([WebSocket.OPEN, WebSocket.OPEN]);
+
+    expect(await request(second, boot('SN-2'))).toMatchObject({ status: 'Accepted' });
+    expect(await request(silent, boot('SN-1'))).toMatchObject({ status: 'Accepted' });
+    expect(await limitTo('SN-2')).toMatchObject({ success: true });
+    expect(second.calls).toEqual(['SetChargingProfile']);
+    expect(silent.calls).toEqual([]);
+  });
 });
 
 describe('OCPP CSMS heartbeat', () => {

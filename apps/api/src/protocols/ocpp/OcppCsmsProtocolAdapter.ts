@@ -337,7 +337,8 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     // Count every upgraded socket (including pending/rejected closes), not only admitted sessions.
     // One extra socket may wait at the limit when it could replace a dead connection of its own ID.
     const excess = wss.clients.size - this.config.maxSessions;
-    if (excess > 1 || (excess === 1 && !this.findIdentityHolder(chargePointId, ws))) {
+    const holder = urlIdentity === undefined ? undefined : this.findIdentityHolder(urlIdentity, ws);
+    if (excess > 1 || (excess === 1 && !holder)) {
       closeWithBoundedTeardown(ws, 1013, 'CSMS session limit reached');
       return;
     }
@@ -349,19 +350,25 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     });
     ws.on('close', () => this.forgetConnection(ws));
 
-    this.claimIdentity(ws, chargePointId, {
-      onClaimed: (replaced) => {
-        this.sessions.set(ws, {
-          chargePointId: this.inheritedIdentity(urlIdentity, replaced) ?? chargePointId,
-          urlIdentity,
-          lastPowerW: 0,
-          lastEnergyKWh: 0,
-          lastSocPercent: undefined,
-          lastVoltageV: DEFAULT_MAINS_VOLTAGE_V,
-          alive: true,
-          transactionId: undefined,
-        });
-      },
+    const admit = (replaced?: ChargePointSession): void => {
+      this.sessions.set(ws, {
+        chargePointId: this.inheritedIdentity(urlIdentity, replaced) ?? chargePointId,
+        urlIdentity,
+        lastPowerW: 0,
+        lastEnergyKWh: 0,
+        lastSocPercent: undefined,
+        lastVoltageV: DEFAULT_MAINS_VOLTAGE_V,
+        alive: true,
+        transactionId: undefined,
+      });
+    };
+    // Without an identity in the URL there is nothing to claim before BootNotification.
+    if (urlIdentity === undefined) {
+      admit();
+      return;
+    }
+    this.claimIdentity(ws, urlIdentity, {
+      onClaimed: admit,
       onDuplicate: () => closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID'),
     });
   }
