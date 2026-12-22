@@ -856,7 +856,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       handled: true,
       success: false,
       adapterId: this.id,
-      error: 'Charge point rejected or timed out on OCPP command',
+      error: 'Charge point rejected the OCPP command',
     };
   }
 

@@ -344,7 +344,7 @@ describe('OcppCsmsProtocolAdapter', () => {
 
     const result = await adapter.sendCommand({ type: 'SET_EV_POWER', value: 5000 });
     expect(result.success).toBe(false);
-    expect(result.error).toContain('rejected or timed out');
+    expect(result.error).toContain('rejected the OCPP command');
     client.close();
   });
 
