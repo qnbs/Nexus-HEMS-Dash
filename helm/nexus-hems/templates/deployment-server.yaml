@@ -85,7 +85,7 @@ spec:
             {{- end }}
           livenessProbe:
             httpGet:
-              path: /api/health
+              path: /api/health/live
               port: http
             initialDelaySeconds: 10
             periodSeconds: 15

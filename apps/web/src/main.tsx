@@ -6,6 +6,7 @@ import { i18nReady } from './i18n';
 import { startDownsamplingService } from './lib/downsampling-service';
 import { QueryProvider } from './lib/query-client.tsx';
 import { initSentry } from './lib/sentry';
+import { reloadOnServiceWorkerUpdate } from './lib/service-worker-reload';
 import './index.css';
 // Bundle sonner's stylesheet from 'self' so the toaster is styled/positioned
 // under the strict CSP (AUD-02). sonner injects its CSS via a runtime <style>
@@ -20,12 +21,7 @@ initSentry();
 // Handle service worker controller change (auto-reload on SW update)
 // Disabled during E2E testing to prevent mid-test reloads caused by SW installation.
 if ('serviceWorker' in navigator && !import.meta.env.VITE_E2E_TESTING) {
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    window.location.reload();
-  });
+  reloadOnServiceWorkerUpdate(navigator.serviceWorker, () => window.location.reload());
 }
 
 function mountApp(): void {
