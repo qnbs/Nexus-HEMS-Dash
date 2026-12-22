@@ -1,36 +1,107 @@
 /**
- * Realistic demo/mock energy data for showcase mode.
- * Used when no live connection is established (connected === false).
- * Values represent a typical sunny afternoon scenario for a 15 kWp system.
+ * Simulated plant for demo mode: one day of a 10 kWp home with battery, heat pump and wallbox.
+ * Every step is balanced: PV + battery + grid = house + heat pump + EV.
  */
 import type { EnergyData } from '../types';
 
-export const DEMO_ENERGY_DATA: EnergyData = {
-  pvPower: 7850, // 7.85 kW — sunny afternoon, not peak
-  gridPower: -1420, // negative = exporting 1.42 kW to grid
-  batteryPower: -2100, // negative = charging at 2.1 kW
-  houseLoad: 3180, // 3.18 kW house consumption
-  batterySoC: 72, // 72% state of charge
-  heatPumpPower: 850, // 0.85 kW heat pump running
-  evPower: 3700, // 3.7 kW EV charging (single phase)
-  gridVoltage: 232.4,
-  batteryVoltage: 52.1,
-  pvYieldToday: 32.6, // 32.6 kWh produced today
-  priceCurrent: 0.128, // 12.8 ct/kWh — low tariff window
-};
+const STEPS_PER_DAY = 240;
+const STEP_HOURS = 24 / STEPS_PER_DAY;
+/** The demo starts at 13:00: sun, a charging car and a filling battery. */
+export const DEMO_START_STEP = 13 / STEP_HOURS;
+
+const BATTERY_WH = 12_000;
+const BATTERY_MAX_W = 2_400;
+const BATTERY_MIN_WH = 1_800;
+
+const peak = (hour: number, center: number, width: number): number =>
+  Math.exp(-(((hour - center) / width) ** 2));
+const between = (hour: number, from: number, to: number): boolean => hour >= from && hour < to;
+
+function pvPowerAt(hour: number): number {
+  const sun = Math.max(0, Math.sin((Math.PI * (hour - 6)) / 14)) ** 1.6;
+  const clouds = 0.12 * (1 + Math.sin(hour * 5.3)) * (0.5 + 0.5 * Math.sin(hour * 1.7));
+  return Math.round(7_900 * sun * (1 - clouds));
+}
+
+function houseLoadAt(hour: number): number {
+  const activity =
+    500 * peak(hour, 7.5, 1.2) + 800 * peak(hour, 12.6, 0.9) + 1_500 * peak(hour, 19.2, 1.8);
+  return Math.round(560 + activity + 50 * Math.sin(hour * 11));
+}
+
+function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
+  let storedWh = startWh;
+  let yieldWh = 0;
+  const steps = Array.from({ length: STEPS_PER_DAY }, (_, step): EnergyData => {
+    const hour = step * STEP_HOURS;
+    const pvPower = pvPowerAt(hour);
+    const houseLoad = houseLoadAt(hour);
+    const heatPumpPower =
+      between(hour, 5, 7.5) || between(hour, 11.5, 14.5) || between(hour, 17.5, 21)
+        ? Math.round(1_150 + 60 * Math.sin(hour * 6))
+        : 0;
+    const evPower = between(hour, 10, 14.5) ? Math.round(3_650 + 40 * Math.sin(hour * 9)) : 0;
+
+    const surplus = pvPower - houseLoad - heatPumpPower - evPower;
+    // Like most home batteries: charge from surplus, discharge only for the house.
+    const batteryPower =
+      surplus > 0
+        ? -Math.floor(Math.min(surplus, BATTERY_MAX_W, (BATTERY_WH - storedWh) / STEP_HOURS))
+        : Math.floor(
+            Math.min(
+              Math.max(0, houseLoad - pvPower),
+              BATTERY_MAX_W,
+              Math.max(0, storedWh - BATTERY_MIN_WH) / STEP_HOURS,
+            ),
+          );
+    storedWh -= batteryPower * STEP_HOURS;
+    yieldWh += pvPower * STEP_HOURS;
+    const batterySoC = Math.round((storedWh / BATTERY_WH) * 1_000) / 10;
+
+    return {
+      pvPower,
+      houseLoad,
+      heatPumpPower,
+      evPower,
+      batteryPower: batteryPower || 0,
+      gridPower: -surplus - batteryPower,
+      batterySoC,
+      gridVoltage: Math.round((230 + pvPower / 3_500 + 0.6 * Math.sin(hour * 7)) * 10) / 10,
+      batteryVoltage: Math.round((48 + batterySoC * 0.06) * 10) / 10,
+      pvYieldToday: Math.round(yieldWh / 100) / 10,
+      priceCurrent:
+        Math.round(
+          (0.29 +
+            0.04 * peak(hour, 8, 1.5) +
+            0.09 * peak(hour, 19, 2) -
+            0.14 * peak(hour, 13, 2.5)) *
+            1_000,
+        ) / 1_000,
+    };
+  });
+  return { steps, endWh: storedWh };
+}
+
+// The second day starts with the charge left over from the first, so the days join without a jump.
+const DEMO_DAY = simulateDay(simulateDay(BATTERY_WH / 2).endWh).steps;
+
+/** Simulated values for a step; steps continue into the next day. */
+export function getDemoEnergy(step: number): EnergyData {
+  return DEMO_DAY[Math.trunc(step) % STEPS_PER_DAY] ?? DEMO_ENERGY_DATA;
+}
+
+export const DEMO_ENERGY_DATA: EnergyData = DEMO_DAY[DEMO_START_STEP] as EnergyData;
+
+/** Whether an energy flow has been written to the store. */
+export function hasEnergyFlow(data: EnergyData): boolean {
+  return (
+    data.pvPower !== 0 || data.gridPower !== 0 || data.batteryPower !== 0 || data.houseLoad !== 0
+  );
+}
 
 /**
  * Returns demo data or the real store data depending on connection status.
  */
 export function getDisplayData(storeData: EnergyData, connected: boolean): EnergyData {
-  if (connected) return storeData;
-
-  // Check if store has any real data (non-default)
-  const hasRealData =
-    storeData.pvPower !== 0 ||
-    storeData.gridPower !== 0 ||
-    storeData.batteryPower !== 0 ||
-    storeData.houseLoad !== 0;
-
-  return hasRealData ? storeData : DEMO_ENERGY_DATA;
+  return connected || hasEnergyFlow(storeData) ? storeData : DEMO_ENERGY_DATA;
 }

@@ -6,7 +6,7 @@
  * energy data as if an OCPP adapter pushed TransactionEvent updates.
  *
  * Flow:
- *   1. Navigate to /energy-flow → demo data shows EV inflow = 3700 W
+ *   1. Navigate to /energy-flow → simulated demo data shows a charging car
  *   2. Inject "charging started" (11 kW) → total EV inflow = 11000 W
  *   3. Inject "charging update" (22 kW) → total EV inflow = 22000 W
  *   4. Inject "charging ended" (0 W) → EV inflow rows disappear
@@ -44,21 +44,14 @@ async function setStoreEnergy(
   );
 }
 
-async function expectEvInflowPower(page: import('@playwright/test').Page, expectedWatts: number) {
-  await expect
-    .poll(async () => {
-      const rows = page.locator('table.sr-only tr[data-sankey-target="ev"]');
-      const count = await rows.count();
-      if (expectedWatts === 0) return count;
+async function readEvInflowPower(page: import('@playwright/test').Page) {
+  const cells = page.locator('table.sr-only tr[data-sankey-target="ev"] td:nth-child(3)');
+  const watts = await cells.allTextContents();
+  return watts.reduce((sum, text) => sum + Number.parseInt(text.trim() || '0', 10), 0);
+}
 
-      let total = 0;
-      for (let i = 0; i < count; i++) {
-        const text = await rows.nth(i).locator('td').nth(2).textContent();
-        total += Number.parseInt(text?.trim() ?? '0', 10);
-      }
-      return total;
-    })
-    .toBe(expectedWatts);
+async function expectEvInflowPower(page: import('@playwright/test').Page, expectedWatts: number) {
+  await expect.poll(() => readEvInflowPower(page)).toBe(expectedWatts);
 }
 
 test.describe('OCPP Charging Session → Sankey Update', () => {
@@ -76,8 +69,8 @@ test.describe('OCPP Charging Session → Sankey Update', () => {
     const sankeyTable = page.locator('table.sr-only');
     await expect(sankeyTable).toBeAttached({ timeout: 10_000 });
 
-    // ── 1. Demo data — EV inflow = 3700 W ─────────────────────────
-    await expectEvInflowPower(page, 3700);
+    // ── 1. Demo data — a charging car, with values that keep changing ─
+    await expect.poll(() => readEvInflowPower(page)).toBeGreaterThan(3000);
 
     // ── 2. OCPP TransactionEvent Started — 11 kW ────────────────────
     await setStoreEnergy(page, {
