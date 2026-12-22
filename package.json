@@ -136,7 +136,7 @@
     "check:helm-trusted": "node scripts/verify-helm-trusted-registries.mjs",
     "check:helm-wal": "node scripts/verify-helm-wal-contract.mjs",
     "check:conflict-markers": "node scripts/check-merge-conflict-markers.mjs",
-    "test:conflict-markers": "node --test scripts/merge-conflict-marker-scan.test.mjs scripts/proxy-addr-supply-chain.test.mjs scripts/pr-feedback-summary.test.mjs scripts/immutable-pinning.test.mjs",
+    "test:conflict-markers": "node --test scripts/merge-conflict-marker-scan.test.mjs scripts/proxy-addr-supply-chain.test.mjs scripts/pr-feedback-summary.test.mjs scripts/immutable-pinning.test.mjs scripts/post-claude-review.test.mjs scripts/claude-review-workflow.test.mjs",
     "test:e2e": "turbo --filter=@nexus-hems/web test:e2e",
     "test:e2e:ui": "turbo --filter=@nexus-hems/web test:e2e:ui",
     "test:a11y": "turbo --filter=@nexus-hems/web test:a11y",

@@ -393,6 +393,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | `scorecard.yml` | weekly | OpenSSF Scorecard. |
 | [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
 | `coderabbit-rereview.yml` | PR push | Requests CodeRabbit re-review automatically. |
+| `claude-review.yml` | manual (`pr`) from `main` | Advisory read-only Claude review of one PR head ([runbook](docs/runbooks/claude-review.md)). |
 
 ### PR review automation (CodeRabbit)
 
