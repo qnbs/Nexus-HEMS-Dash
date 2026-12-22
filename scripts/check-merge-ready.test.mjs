@@ -121,7 +121,16 @@ esac
     'an open thread': [{ threads: [{ isResolved: false }] }, /1 unresolved/],
     'requested changes': [
       { reviews: [{ ...READY.reviews[0], state: 'CHANGES_REQUESTED' }] },
-      /changes requested on this head by bot/,
+      /changes requested by bot/,
+    ],
+    'a change request on an older commit': [
+      {
+        reviews: [
+          { ...READY.reviews[0], state: 'CHANGES_REQUESTED', commit_id: 'c'.repeat(40) },
+          { ...READY.reviews[0], state: 'COMMENTED' },
+        ],
+      },
+      /changes requested by bot/,
     ],
     'a dependent pull request': [{ dependents: ['#8'] }, /based on this branch: #8/],
   };
@@ -136,6 +145,13 @@ esac
   it('uses the latest run of a repeated check', () => {
     const { code, output } = run({
       checks: [{ ...ok('✅ CI Passed'), conclusion: 'failure' }, ok('✅ CI Passed', 2)],
+    });
+    assert.equal(code, 0, output);
+  });
+
+  it('accepts a change request that the same reviewer has since approved', () => {
+    const { code, output } = run({
+      reviews: [{ ...READY.reviews[0], state: 'CHANGES_REQUESTED' }, READY.reviews[0]],
     });
     assert.equal(code, 0, output);
   });

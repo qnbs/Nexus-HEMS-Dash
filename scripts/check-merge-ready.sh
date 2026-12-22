@@ -51,8 +51,11 @@ threads=$(gh api graphql --paginate -F pr="$pr" -f owner="${repo%/*}" -f name="$
 [[ $threads == 0 ]] || block "$threads unresolved review threads"
 
 reviews=$(gh api --paginate "repos/$repo/pulls/$pr/reviews?per_page=100" --jq '.[]' | jq -s .)
-requested=$(jq -r --arg head "$head" '[.[] | select(.state == "CHANGES_REQUESTED" and .commit_id == $head) | .user.login] | unique | join(", ")' <<<"$reviews")
-[[ -z $requested ]] || block "changes requested on this head by $requested"
+# A change request stays open until the same reviewer approves or it is dismissed, on any commit.
+requested=$(jq -r '[.[] | select(.state | IN("APPROVED", "CHANGES_REQUESTED"))]
+  | group_by(.user.login) | map(last | select(.state == "CHANGES_REQUESTED") | .user.login)
+  | join(", ")' <<<"$reviews")
+[[ -z $requested ]] || block "changes requested by $requested"
 
 echo "Reviews of this head: $(jq -r --arg head "$head" '[.[] | select(.commit_id == $head) | "\(.user.login) (\(.state))"] | unique | join(", ") | if . == "" then "none" else . end' <<<"$reviews")"
 echo "Read by hand: review bodies with outside-diff findings, PR comments, bots without a review of this head."
