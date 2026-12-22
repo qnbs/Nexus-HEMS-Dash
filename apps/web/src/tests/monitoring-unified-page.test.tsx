@@ -65,8 +65,21 @@ vi.mock('../store', () => ({
     }),
 }));
 
+const defaultAdapters = useEnergyStoreBase.getState().adapters;
+
+/** Enables only the given adapters, with the given connection state. */
+function setAdapters(online: Record<string, boolean>): void {
+  const adapters = { ...defaultAdapters };
+  for (const [id, entry] of Object.entries(defaultAdapters)) {
+    const status = online[id] ? 'connected' : 'disconnected';
+    adapters[id] = { ...entry, enabled: id in online, status };
+  }
+  useEnergyStoreBase.setState({ adapters });
+}
+
 describe('Monitoring unified page', () => {
   beforeEach(() => {
+    setAdapters({ 'victron-mqtt': true, knx: true });
     storeState.connected = true;
     storeState.adapterMode = 'live';
     storeState.debugMode = false;
@@ -100,18 +113,30 @@ describe('Monitoring unified page', () => {
     expect(screen.getAllByText('mode.simulationBadge').length).toBeGreaterThan(0);
     expect(screen.queryByText('monitoringUnified.systemDegraded')).not.toBeInTheDocument();
     expect(screen.queryByText('common.disconnected')).not.toBeInTheDocument();
-    expect(screen.queryByText('0/5')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument();
     expect(screen.queryByText('monitoringUnified.protocolKnx')).not.toBeInTheDocument();
   });
 
-  it('shows one consistent state when only the backend connection is up', () => {
+  it('reports a lost adapter although another one is connected', () => {
+    setAdapters({ 'victron-mqtt': true, knx: false });
+    render(<MonitoringUnified />);
+
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getByText('monitoringUnified.systemDegraded')).toBeInTheDocument();
+    expect(screen.getByText('monitoringUnified.protocolKnx')).toBeInTheDocument();
+    expect(screen.queryByText('monitoringUnified.protocolOcpp')).not.toBeInTheDocument();
+  });
+
+  it('claims no adapters when only the backend connection is up', () => {
+    setAdapters({});
     vi.stubEnv('VITE_BACKEND_WS', 'true');
     useEnergyStoreBase.setState({ serverWsConnected: true });
     storeState.connected = false;
     render(<MonitoringUnified />);
 
     expect(screen.getByRole('status')).toHaveTextContent('common.connected');
-    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(screen.getByText('monitoringUnified.systemHealthy')).toBeInTheDocument();
+    expect(screen.getByText('0/0')).toBeInTheDocument();
     useEnergyStoreBase.setState({ serverWsConnected: false });
     vi.unstubAllEnvs();
   });
@@ -120,7 +145,7 @@ describe('Monitoring unified page', () => {
     render(<MonitoringUnified />);
 
     expect(screen.getByText('monitoringUnified.adaptersOnline')).toBeInTheDocument();
-    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(screen.getByText('2/2')).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(screen.queryByTestId('monitoring-detail-panel')).not.toBeInTheDocument();
   });

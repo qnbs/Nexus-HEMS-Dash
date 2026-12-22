@@ -1,7 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useEnergyStoreBase } from '../../../core/useEnergyStore';
 import { getMetricFromSnapshot, useMetrics } from '../../../core/useMetrics';
-import { resolveConnectionPresentation } from '../../../lib/adapter-mode';
 import { useAppStoreShallow } from '../../../store';
 import type { EnergyData } from '../../../types';
 import { buildContribAdapters, buildCoreAdapters } from '../data/adapters';
@@ -9,6 +7,7 @@ import { buildAlertRules } from '../data/alertRules';
 import { buildEventLog } from '../data/eventLog';
 import { buildMetricCards } from '../data/metricCards';
 import { calculateStatuses, generateSystemLoadHistory } from '../utils';
+import { useConnectionHealth } from './useConnectionHealth';
 
 // Derive the slice directly from the store's `EnergyData` type so a rename or
 // removal of any field surfaces here as a type error rather than silent drift.
@@ -71,13 +70,11 @@ export function useMonitoringData() {
   // makes useSyncExternalStore's getSnapshot return a new value on every render
   // → React #185 "Maximum update depth exceeded" the moment this panel mounts.
   // This was the real cause of the Power User Mode crash.
-  const { energyData, connected, adapterMode } = useAppStoreShallow((s) => ({
+  const { energyData, connected } = useAppStoreShallow((s) => ({
     energyData: s.energyData,
     connected: s.connected,
-    adapterMode: s.adapterMode,
   }));
-  const serverWsConnected = useEnergyStoreBase((s) => s.serverWsConnected);
-  const presentation = resolveConnectionPresentation(connected, adapterMode, serverWsConnected);
+  const { isDegraded } = useConnectionHealth();
   const { families, health, lastUpdated, error } = useMetrics(5000);
 
   const get = (name: string, labels?: Record<string, string>) =>
@@ -111,7 +108,7 @@ export function useMonitoringData() {
   const alertRules = buildAlertRules(t, {
     gridPower: metrics.gridPower,
     batterySoC: metrics.batterySoC,
-    connected: presentation !== 'disconnected',
+    connected: !isDegraded,
     price: metrics.price,
     voltage: metrics.voltage,
     pvPower: metrics.pvPower,

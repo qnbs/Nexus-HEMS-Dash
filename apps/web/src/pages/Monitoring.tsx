@@ -14,16 +14,16 @@ import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { PageHeader } from '../components/layout/PageHeader';
+import {
+  type ConnectionHealth,
+  useConnectionHealth,
+} from '../components/monitoring/hooks/useConnectionHealth';
 import { Disclosure } from '../components/ui/Disclosure';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageCrossLinks } from '../components/ui/PageCrossLinks';
 import { TabSkeleton } from '../components/ui/Skeleton';
 import { useEnergyStore } from '../core/useEnergyStore';
-import {
-  type ConnectionPresentation,
-  isBackendWsEnabled,
-  resolveConnectionPresentation,
-} from '../lib/adapter-mode';
+import { type ConnectionPresentation, isBackendWsEnabled } from '../lib/adapter-mode';
 import { useAppStoreShallow } from '../store';
 
 // ─── Lazy-load the full monitoring panel ─────────────────────────────
@@ -65,19 +65,24 @@ const STATUS_ICON = {
   disconnected: ShieldAlert,
 } satisfies Record<ConnectionPresentation, typeof ShieldCheck>;
 
+const PROTOCOL_LABELS: Record<string, string> = {
+  'victron-mqtt': 'monitoringUnified.protocolMqtt',
+  knx: 'monitoringUnified.protocolKnx',
+  'ocpp-21': 'monitoringUnified.protocolOcpp',
+  eebus: 'monitoringUnified.protocolEebus',
+};
+
 // ─── Unified Monitoring & Health Page ────────────────────────────────
 
 function MonitoringUnifiedComponent() {
   const { t } = useTranslation();
-  const { connected, adapterMode, debugMode, updateSettings } = useAppStoreShallow((s) => ({
-    connected: s.connected,
-    adapterMode: s.adapterMode,
+  const { debugMode, updateSettings } = useAppStoreShallow((s) => ({
     debugMode: s.settings.debugMode ?? false,
     updateSettings: s.updateSettings,
   }));
   // Opt-in backend WebSocket link state (only meaningful when VITE_BACKEND_WS is on).
   const serverWsConnected = useEnergyStore((s) => s.serverWsConnected);
-  const presentation = resolveConnectionPresentation(connected, adapterMode, serverWsConnected);
+  const health = useConnectionHealth();
   // Power User Mode is a single source of truth backed by settings.debugMode, so the
   // toggle persists and stays in sync with the Advanced settings tab (no local desync).
   const powerUserMode = debugMode;
@@ -89,18 +94,14 @@ function MonitoringUnifiedComponent() {
         title={t('monitoringUnified.title')}
         subtitle={t('monitoringUnified.subtitle')}
         icon={<Eye size={22} aria-hidden="true" />}
-        actions={<HeaderConnectionStatus presentation={presentation} />}
+        actions={<HeaderConnectionStatus presentation={health.presentation} />}
       />
 
-      <SystemStatusBanner
-        connected={connected}
-        presentation={presentation}
-        serverWsConnected={serverWsConnected}
-      />
+      <SystemStatusBanner health={health} serverWsConnected={serverWsConnected} />
 
       <PowerUserToggle powerUserMode={powerUserMode} onChange={setPowerUserMode} />
 
-      {!powerUserMode && <SummaryCards presentation={presentation} />}
+      {!powerUserMode && <SummaryCards health={health} />}
 
       {/* ─── Full Monitoring Panel (power user mode) ───────────────── */}
       <AnimatePresence>
@@ -174,8 +175,9 @@ function HeaderConnectionStatus({ presentation }: { presentation: ConnectionPres
   );
 }
 
-function SystemStatusHeadline({ presentation }: { presentation: ConnectionPresentation }) {
+function SystemStatusHeadline({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
+  const presentation = health.isDegraded ? 'disconnected' : health.presentation;
   const tone = STATUS_TONE[presentation];
   const Icon = STATUS_ICON[presentation];
   return (
@@ -196,12 +198,10 @@ function SystemStatusHeadline({ presentation }: { presentation: ConnectionPresen
 }
 
 function SystemStatusBanner({
-  connected,
-  presentation,
+  health,
   serverWsConnected,
 }: {
-  connected: boolean;
-  presentation: ConnectionPresentation;
+  health: ConnectionHealth;
   serverWsConnected: boolean;
 }) {
   const { t } = useTranslation();
@@ -213,18 +213,13 @@ function SystemStatusBanner({
       transition={{ duration: 0.4 }}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <SystemStatusHeadline presentation={presentation} />
+        <SystemStatusHeadline health={health} />
 
         <div className="flex flex-wrap gap-2">
-          {/* The simulation has no protocol connections that could be up or down. */}
-          {presentation !== 'simulation' && (
-            <>
-              <StatusPill label={t('monitoringUnified.protocolMqtt')} ok={connected} />
-              <StatusPill label={t('monitoringUnified.protocolKnx')} ok />
-              <StatusPill label={t('monitoringUnified.protocolOcpp')} ok />
-              <StatusPill label={t('monitoringUnified.protocolEebus')} ok />
-            </>
-          )}
+          {health.adapters.map(({ id, name, online }) => {
+            const labelKey = PROTOCOL_LABELS[id];
+            return <StatusPill key={id} label={labelKey ? t(labelKey) : name} ok={online} />;
+          })}
           {isBackendWsEnabled() && (
             <StatusPill label={t('monitoringUnified.backendWs')} ok={serverWsConnected} />
           )}
@@ -304,14 +299,13 @@ function PowerUserToggle({
   );
 }
 
-function SummaryCards({ presentation }: { presentation: ConnectionPresentation }) {
+function SummaryCards({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
-  const adapters = {
-    connected: { value: '5/5', status: 'ok' },
-    simulation: { value: t('mode.simulationBadge'), status: 'info' },
-    disconnected: { value: '0/5', status: 'crit' },
-  } as const;
-  const AdapterIcon = presentation === 'simulation' ? FlaskConical : Wifi;
+  const isSimulation = health.presentation === 'simulation';
+  const total = health.adapters.length;
+  const online = health.adapters.filter((adapter) => adapter.online).length;
+  const adapterStatus = total === 0 ? 'info' : online === total ? 'ok' : 'crit';
+  const AdapterIcon = isSimulation ? FlaskConical : Wifi;
   return (
     <motion.div
       className="grid grid-cols-2 gap-3 sm:grid-cols-4"
@@ -321,10 +315,15 @@ function SummaryCards({ presentation }: { presentation: ConnectionPresentation }
     >
       <SummaryCard
         icon={
-          <AdapterIcon size={18} className={STATUS_TONE[presentation].icon} aria-hidden="true" />
+          <AdapterIcon
+            size={18}
+            className={STATUS_TONE[health.presentation].icon}
+            aria-hidden="true"
+          />
         }
         label={t('monitoringUnified.adaptersOnline')}
-        {...adapters[presentation]}
+        value={isSimulation ? t('mode.simulationBadge') : `${online}/${total}`}
+        status={adapterStatus}
       />
       <SummaryCard
         icon={<Activity size={18} className="text-blue-400" />}
