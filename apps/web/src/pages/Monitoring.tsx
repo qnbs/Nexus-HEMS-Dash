@@ -29,8 +29,23 @@ import { useAppStoreShallow } from '../store';
 // ─── Lazy-load the full monitoring panel ─────────────────────────────
 const MonitoringPage = lazy(() => import('./MonitoringPage'));
 
+/** `degraded`: connected, but an adapter or the backend link is missing. */
+type PageStatus = ConnectionPresentation | 'degraded';
+
+function getPageStatus({ presentation, isDegraded }: ConnectionHealth): PageStatus {
+  return presentation === 'connected' && isDegraded ? 'degraded' : presentation;
+}
+
+const DANGER_TONE = {
+  badge: 'bg-(--state-danger-bg)/15 text-(--state-danger-fg)',
+  box: 'bg-(--state-danger-bg)/15',
+  icon: 'text-(--state-danger-fg)',
+  dot: 'bg-(--state-danger-fg)',
+  headline: 'monitoringUnified.systemDegraded',
+};
+
 const STATUS_TONE: Record<
-  ConnectionPresentation,
+  PageStatus,
   { badge: string; box: string; icon: string; dot: string; label: string; headline: string }
 > = {
   connected: {
@@ -49,21 +64,16 @@ const STATUS_TONE: Record<
     label: 'mode.simulationBadge',
     headline: 'monitoringUnified.systemSimulation',
   },
-  disconnected: {
-    badge: 'bg-(--state-danger-bg)/15 text-(--state-danger-fg)',
-    box: 'bg-(--state-danger-bg)/15',
-    icon: 'text-(--state-danger-fg)',
-    dot: 'bg-(--state-danger-fg)',
-    label: 'common.disconnected',
-    headline: 'monitoringUnified.systemDegraded',
-  },
+  degraded: { ...DANGER_TONE, label: 'header.degradedAdapters' },
+  disconnected: { ...DANGER_TONE, label: 'common.disconnected' },
 };
 
 const STATUS_ICON = {
   connected: ShieldCheck,
   simulation: FlaskConical,
+  degraded: ShieldAlert,
   disconnected: ShieldAlert,
-} satisfies Record<ConnectionPresentation, typeof ShieldCheck>;
+} satisfies Record<PageStatus, typeof ShieldCheck>;
 
 const PROTOCOL_LABELS: Record<string, string> = {
   'victron-mqtt': 'monitoringUnified.protocolMqtt',
@@ -94,7 +104,7 @@ function MonitoringUnifiedComponent() {
         title={t('monitoringUnified.title')}
         subtitle={t('monitoringUnified.subtitle')}
         icon={<Eye size={22} aria-hidden="true" />}
-        actions={<HeaderConnectionStatus presentation={health.presentation} />}
+        actions={<HeaderConnectionStatus health={health} />}
       />
 
       <SystemStatusBanner health={health} serverWsConnected={serverWsConnected} />
@@ -160,9 +170,9 @@ function MonitoringUnifiedComponent() {
 
 // ─── Sub-components ──────────────────────────────────────────────────
 
-function HeaderConnectionStatus({ presentation }: { presentation: ConnectionPresentation }) {
+function HeaderConnectionStatus({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
-  const tone = STATUS_TONE[presentation];
+  const tone = STATUS_TONE[getPageStatus(health)];
   return (
     <div className="flex items-center gap-3" role="status" aria-live="polite" aria-atomic="true">
       <span
@@ -177,9 +187,9 @@ function HeaderConnectionStatus({ presentation }: { presentation: ConnectionPres
 
 function SystemStatusHeadline({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
-  const presentation = health.isDegraded ? 'disconnected' : health.presentation;
-  const tone = STATUS_TONE[presentation];
-  const Icon = STATUS_ICON[presentation];
+  const status = getPageStatus(health);
+  const tone = STATUS_TONE[status];
+  const Icon = STATUS_ICON[status];
   return (
     <div className="flex items-center gap-3">
       <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone.box}`}>
@@ -188,9 +198,7 @@ function SystemStatusHeadline({ health }: { health: ConnectionHealth }) {
       <div>
         <h2 className="font-medium text-(--color-text) text-lg">{t(tone.headline)}</h2>
         <p className="text-(--color-muted) text-xs">
-          {t(
-            presentation === 'simulation' ? 'mode.simulationTitle' : 'monitoringUnified.statusHint',
-          )}
+          {t(status === 'simulation' ? 'mode.simulationTitle' : 'monitoringUnified.statusHint')}
         </p>
       </div>
     </div>
@@ -304,7 +312,8 @@ function SummaryCards({ health }: { health: ConnectionHealth }) {
   const isSimulation = health.presentation === 'simulation';
   const total = health.adapters.length;
   const online = health.adapters.filter((adapter) => adapter.online).length;
-  const adapterStatus = total === 0 ? 'info' : online === total ? 'ok' : 'crit';
+  const hasLostAdapters = health.presentation === 'disconnected' || online < total;
+  const adapterStatus = hasLostAdapters ? 'crit' : total === 0 ? 'info' : 'ok';
   const AdapterIcon = isSimulation ? FlaskConical : Wifi;
   return (
     <motion.div
@@ -317,7 +326,7 @@ function SummaryCards({ health }: { health: ConnectionHealth }) {
         icon={
           <AdapterIcon
             size={18}
-            className={STATUS_TONE[health.presentation].icon}
+            className={STATUS_TONE[getPageStatus(health)].icon}
             aria-hidden="true"
           />
         }

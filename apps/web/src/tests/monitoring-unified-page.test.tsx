@@ -122,9 +122,20 @@ describe('Monitoring unified page', () => {
     render(<MonitoringUnified />);
 
     expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('header.degradedAdapters');
+    expect(screen.queryByText('common.connected')).not.toBeInTheDocument();
     expect(screen.getByText('monitoringUnified.systemDegraded')).toBeInTheDocument();
     expect(screen.getByText('monitoringUnified.protocolKnx')).toBeInTheDocument();
     expect(screen.queryByText('monitoringUnified.protocolOcpp')).not.toBeInTheDocument();
+  });
+
+  it('marks the adapter card as critical when nothing is connected', () => {
+    setAdapters({});
+    storeState.connected = false;
+    render(<MonitoringUnified />);
+
+    const card = screen.getByText('0/0').closest('.glass-panel');
+    expect(card?.querySelector('.energy-pulse')).toBeInTheDocument();
   });
 
   it('claims no adapters when only the backend connection is up', () => {
