@@ -10,6 +10,7 @@ import {
   MAX_REVIEW_BYTES,
   parseStructuredReview,
   readBounded,
+  receiptLine,
   sanitize,
 } from './post-claude-review.mjs';
 
@@ -155,7 +156,14 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-function fakeGitHub({ headSha = HEAD, state = 'open', postStatuses = [200], reviewId = 77 } = {}) {
+function fakeGitHub({
+  headSha = HEAD,
+  state = 'open',
+  postStatuses = [200],
+  reviewId = 77,
+  reviews = [],
+  reviewsStatus = 200,
+} = {}) {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
     const method = init.method ?? 'GET';
@@ -166,6 +174,10 @@ function fakeGitHub({ headSha = HEAD, state = 'open', postStatuses = [200], revi
     });
     const json = (status, data) => ({ ok: status < 400, status, json: async () => data });
     if (method === 'POST') return json(postStatuses.shift() ?? 200, { id: reviewId });
+    if (String(url).includes('/reviews')) {
+      const page = Number(new URL(url).searchParams.get('page'));
+      return json(reviewsStatus, reviews.slice((page - 1) * 100, page * 100));
+    }
     if (String(url).includes('/files'))
       return json(200, [{ filename: 'apps/web/a.ts', patch: PATCH }]);
     return json(200, { head: { sha: headSha }, state });
@@ -201,6 +213,44 @@ test('nothing is posted, and no receipt returned, once the pull request has move
     assert.equal(await main(env, REVIEW_TEXT, quiet), null);
     assert.equal(calls.filter(({ method }) => method === 'POST').length, 0);
   }
+});
+
+const postedReview = ({ run = RUN, login = 'github-actions[bot]', commit = HEAD } = {}) => ({
+  id: 55,
+  user: { login },
+  commit_id: commit,
+  body: `Text\n\n${receiptLine(commit, 1, run)}`,
+});
+
+test('a re-run of the posting job returns the review this run already posted', async () => {
+  const other = Array.from({ length: 100 }, () => postedReview({ run: { id: 1, attempt: 1 } }));
+  const calls = fakeGitHub({ reviews: [...other, postedReview()] });
+  assert.deepEqual(await main({ ...env, RUN_ATTEMPT: '2' }, REVIEW_TEXT, quiet), {
+    pull: 900,
+    head_sha: HEAD,
+    review_id: 55,
+    run_id: 4242,
+    run_attempt: 2,
+  });
+  assert.equal(calls.filter(({ method }) => method === 'POST').length, 0);
+});
+
+test('reviews of another run, author or head do not count as already posted', async () => {
+  const reviews = [
+    postedReview({ run: { id: 42, attempt: 1 } }),
+    postedReview({ login: 'someone' }),
+    postedReview({ commit: 'd'.repeat(40) }),
+    { id: 9, user: null, commit_id: HEAD, body: null },
+  ];
+  const calls = fakeGitHub({ reviews });
+  assert.equal((await main(env, REVIEW_TEXT, quiet)).review_id, 77);
+  assert.equal(calls.filter(({ method }) => method === 'POST').length, 1);
+});
+
+test('nothing is posted when the existing reviews cannot be read', async () => {
+  const calls = fakeGitHub({ reviewsStatus: 500 });
+  await assert.rejects(main(env, REVIEW_TEXT, quiet), /HTTP 500/);
+  assert.equal(calls.filter(({ method }) => method === 'POST').length, 0);
 });
 
 test('a refused inline line falls back to one review with every finding in the body', async () => {

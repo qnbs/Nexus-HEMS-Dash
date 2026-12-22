@@ -50,3 +50,4 @@ only after the workflow file is on `main`.
 | `Review` step fails at once | Secret missing or expired: repeat the setup |
 | `Extract the structured review` fails | Claude hit its turn or quota limit: check the run, retry later |
 | Run is green but no review exists | The head moved or the pull request was closed: dispatch again |
+| A re-run posts no second review | Intended: one run posts at most one review per head. Dispatch a new run for another one |

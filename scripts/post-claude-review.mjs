@@ -238,18 +238,34 @@ async function github(path, { token, method = 'GET', body } = {}) {
   });
 }
 
-async function changedFiles(repo, pull, token) {
-  const files = [];
+/** Every item of a paginated list, up to 1,000. */
+async function listAll(path, token, what) {
+  const items = [];
   for (let page = 1; page <= 10; page += 1) {
-    const response = await github(`/repos/${repo}/pulls/${pull}/files?per_page=100&page=${page}`, {
-      token,
-    });
-    if (!response.ok) throw new Error(`listing files failed: HTTP ${response.status}`);
+    const response = await github(`${path}?per_page=100&page=${page}`, { token });
+    if (!response.ok) throw new Error(`listing ${what} failed: HTTP ${response.status}`);
     const batch = await response.json();
-    files.push(...batch);
+    items.push(...batch);
     if (batch.length < 100) break;
   }
-  return files;
+  return items;
+}
+
+/**
+ * The id of the review this workflow run already posted for this head, if any. Re-running a
+ * failed posting job must not post a second one. Only reviews by the workflow's own account
+ * count, and `sanitize` keeps model text from forging the receipt.
+ */
+async function alreadyPosted({ repo, pull, headSha, token, run }) {
+  const reviews = await listAll(`/repos/${repo}/pulls/${pull}/reviews`, token, 'reviews');
+  const receipt = new RegExp(`<!-- claude-review-receipt:v1 \\{[^\\n]*"run_id":${run.id},[^\\n]*$`);
+  const own = reviews.find(
+    (review) =>
+      review.user?.login === 'github-actions[bot]' &&
+      review.commit_id === headSha &&
+      receipt.test(review.body ?? ''),
+  );
+  return own?.id;
 }
 
 const REQUIRED_INPUTS =
@@ -307,7 +323,7 @@ async function stillOpenAt(inputs) {
 const toStderr = { log: (line) => console.error(line) };
 
 /**
- * Posts the review. Returns the receipt naming the review GitHub created, or null when the
+ * Posts the review, once per workflow run. Returns the receipt naming it, or null when the
  * pull request has moved on and nothing was posted.
  */
 export async function main(env, reviewText, log = toStderr) {
@@ -316,11 +332,17 @@ export async function main(env, reviewText, log = toStderr) {
     log.log(`[WARN] the pull request is no longer open at ${inputs.headSha}; no review was posted`);
     return null;
   }
-  const files = await changedFiles(inputs.repo, inputs.pull, inputs.token);
-  const reviewId = await submitReview(inputs, files, log);
-  log.log(
-    `[OK] posted Claude review ${reviewId} for ${inputs.headSha} with ${inputs.review.findings.length} finding(s)`,
-  );
+  let reviewId = await alreadyPosted(inputs);
+  if (reviewId) {
+    log.log(`[OK] this run already posted Claude review ${reviewId}; not posting it again`);
+  } else {
+    const filesPath = `/repos/${inputs.repo}/pulls/${inputs.pull}/files`;
+    const files = await listAll(filesPath, inputs.token, 'files');
+    reviewId = await submitReview(inputs, files, log);
+    log.log(
+      `[OK] posted Claude review ${reviewId} for ${inputs.headSha} with ${inputs.review.findings.length} finding(s)`,
+    );
+  }
   return {
     pull: inputs.pull,
     head_sha: inputs.headSha,
