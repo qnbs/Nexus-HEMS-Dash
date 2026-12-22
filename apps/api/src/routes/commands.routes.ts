@@ -42,18 +42,19 @@ const ReplayBodySchema = z.object({
 
 type ReplayBody = z.infer<typeof ReplayBodySchema>;
 
+const AuditFieldsSchema = z.record(z.string(), z.unknown());
 const AuditIdSchema = z.string().trim().min(1).max(128);
 
 /** What an audit entry may say about a request that has not been validated yet. */
 function describeReplayRequest(body: unknown) {
-  const fields = z.record(z.string(), z.unknown()).catch({});
-  const raw = fields.parse(body);
-  const envelope = fields.parse(raw.envelope);
+  const fields = (value: unknown) => AuditFieldsSchema.safeParse(value).data ?? {};
+  const raw = fields(body);
+  const envelope = fields(raw.envelope);
   const type = ReplayBodySchema.shape.type.safeParse(raw.type);
   const id = (value: unknown) => AuditIdSchema.safeParse(value).data;
   return {
     commandType: type.success ? OFFLINE_ACTION_WS_TYPE[type.data] : 'unknown',
-    value: extractOfflineCommandWatts(fields.parse(raw.payload)) ?? null,
+    value: extractOfflineCommandWatts(fields(raw.payload)) ?? null,
     commandId: id(envelope.commandId),
     idempotencyKey: id(envelope.idempotencyKey),
     targetAdapterId: id(raw.targetAdapterId),

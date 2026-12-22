@@ -19,7 +19,8 @@ const IDEM_ALIAS_PREFIX = 'nexus:physical-cmd:idem:';
 const LEDGER_TTL_SEC = 300;
 /**
  * Unknown outcomes must not expire before operator review. This includes pending claims: if the
- * store fails after the dispatch, the claim is all that prevents a second actuation.
+ * store fails after the dispatch, the claim is all that prevents a second actuation. A blocked
+ * command can always be issued again as a new command with its own key.
  */
 const UNKNOWN_TTL_SEC = 24 * 60 * 60;
 
