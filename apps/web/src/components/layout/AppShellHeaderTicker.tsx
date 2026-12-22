@@ -23,6 +23,9 @@ export interface AppShellHeaderTickerProps {
 
 /**
  * Mobile/tablet live KPI ticker below the main header row.
+ *
+ * It changes too often to announce every value. `LiveMetric` and the energy flow diagram announce
+ * changes with a delay and a threshold.
  */
 export function AppShellHeaderTicker({
   priceCurrent,
@@ -38,7 +41,7 @@ export function AppShellHeaderTicker({
       className="scrollbar-hide mt-1.5 flex items-center gap-1 overflow-x-auto lg:hidden"
       role="status"
       aria-label={t('header.liveStatus')}
-      aria-live="polite"
+      aria-live="off"
     >
       <AppShellHeaderPvPill pvPower={pvPower} />
       <AppShellHeaderBatteryPill batterySoC={batterySoC} />

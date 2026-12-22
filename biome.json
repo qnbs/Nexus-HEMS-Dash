@@ -18,6 +18,7 @@
       "**/*.yaml",
       "!**/node_modules",
       "!**/dist",
+      "!**/dist-pages",
       "!**/coverage",
       "!**/.lighthouseci",
       "!**/src-tauri",
