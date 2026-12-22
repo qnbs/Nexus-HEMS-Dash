@@ -52,5 +52,6 @@ its consequences.
 | [030](ADR-030-offline-sync-redis-persistence.md) | Offline Sync State — Optional Redis Backend | ✅ Accepted | 2026-09-02 | `REDIS_URL`; Helm `server.redisUrl` |
 | [031](ADR-031-kubernetes-wal-deployment-contract.md) | Kubernetes WAL Deployment Contract | ✅ Accepted | 2026-11-09 | `verify-helm-wal-contract.mjs`; #452 |
 | [032](ADR-032-dependabot-ownership.md) | Dependabot ownership and pnpm version selection | ✅ Accepted | 2026-12-20 | ADR-027, #393, #430 |
+| [033](ADR-033-ocpp-csms-connection-liveness.md) | OCPP CSMS connection liveness and identity takeover | Proposed | 2026-12-22 | #389, #493 |
 
 _Legend: ✅ Accepted/in effect · 🔄 In progress · ⏳ Proposed or Deferred (open). See the root [`docs/README.md`](../README.md) for the project-wide status legend._

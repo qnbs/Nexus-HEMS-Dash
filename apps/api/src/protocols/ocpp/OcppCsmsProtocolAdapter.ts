@@ -12,12 +12,14 @@
  *   OCPP_CSMS_HOST=0.0.0.0       — bind address (default 0.0.0.0)
  *   OCPP_CSMS_PATH=/ocpp         — WebSocket HTTP upgrade path
  *   OCPP_CSMS_MAX_SESSIONS=32    — concurrent charge-point connections cap
+ *   OCPP_CSMS_PING_INTERVAL_SEC=30 — WebSocket ping interval (5–300)
  *
  * Security: SP0 (plain WS) only in this pass; SP3 mTLS tracked as HIGH-12.
  */
 
 import EventEmitter from 'node:events';
 import { appendFileSync, mkdirSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, STATUS_CODES } from 'node:http';
 import type { WSCommandType } from '@nexus-hems/shared-types';
 import {
   type AdapterHealth,
@@ -27,7 +29,7 @@ import {
   type ProtocolType,
   type UnifiedEnergyDatapoint,
 } from '@nexus-hems/shared-types';
-import { WebSocket, WebSocketServer } from 'ws';
+import { type RawData, WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import {
   idTokenInfoStatus,
@@ -37,6 +39,12 @@ import {
   OCPP_MAX_WS_MESSAGE_BYTES,
   resolveOcppStationAdmission,
 } from '../../config/ocpp-csms-admission.js';
+import {
+  normalizeOcppCsmsTimerMs,
+  OCPP_CSMS_DEFAULT_PING_INTERVAL_MS,
+  OCPP_CSMS_DEFAULT_PROBE_TIMEOUT_MS,
+  resolveOcppCsmsPingIntervalMs,
+} from '../../config/ocpp-csms-liveness.js';
 import {
   isOcppCsmsSp0Enabled,
   normalizeOcppCsmsMaxSessions,
@@ -58,6 +66,7 @@ import {
   SET_EV_CURRENT_ERROR,
   SET_EV_POWER_ERROR,
 } from '../protocol-command.js';
+import { OcppLivenessProbe } from './ocpp-liveness-probe.js';
 
 /** SOC guardrail — blocks V2G discharge below this threshold (ISO 15118-20 §9.8). */
 const V2G_MIN_SOC_PERCENT = 15;
@@ -79,24 +88,22 @@ const OUTBOUND_TIMEOUT_MS = 10_000;
 const ADMISSION_CLOSE_TERMINATE_MS = 5_000;
 /** Upper bound for graceful CSMS shutdown before `terminate()` on stragglers. */
 const DISCONNECT_CLOSE_TIMEOUT_MS = 5_000;
-/** After forced `terminate()`, wait for `wss.close()` callback (or this drain cap). */
+/** After forced `terminate()`, the listener must report closed within this time. */
 const DISCONNECT_SERVER_DRAIN_MS = 1_000;
 const MAX_DLQ_LINES = 10_000;
+/** Calls held back per connection while its identity is being checked. */
+const MAX_QUEUED_CALLS = 32;
 
-async function waitForClientsClosed(wss: WebSocketServer, budgetMs: number): Promise<void> {
-  const deadline = Date.now() + budgetMs;
-  while (Date.now() < deadline) {
-    for (const ws of [...wss.clients]) {
-      if (ws.readyState !== WebSocket.CLOSED) {
-        ws.terminate();
-      }
-    }
-    if ([...wss.clients].every((ws) => ws.readyState === WebSocket.CLOSED)) {
-      return;
-    }
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 25);
-    });
+/** Resolves to false when `promise` has not settled within `budgetMs`. */
+async function settlesWithin(promise: Promise<void>, budgetMs: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), budgetMs);
+  });
+  try {
+    return await Promise.race([promise.then(() => true), expired]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -111,9 +118,12 @@ function closeWithBoundedTeardown(ws: WebSocket, code: number, reason: string): 
 }
 let dlqLineCount = 0;
 
+/** `unknown`: the call may have reached the station, but no answer arrived. */
+type OutboundOutcome = 'accepted' | 'rejected' | 'unknown';
+
 interface OutboundPending {
   ws: WebSocket;
-  resolve: (success: boolean) => void;
+  resolve: (outcome: OutboundOutcome) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -177,11 +187,14 @@ const ChargingStationSchema = z.object({
 
 interface ChargePointSession {
   chargePointId: string;
+  /** Identity from the connection URL; undefined when the station used the bare endpoint path. */
+  urlIdentity: string | undefined;
   lastPowerW: number;
   lastEnergyKWh: number;
   lastSocPercent: number | undefined;
   lastVoltageV: number;
-  lastSeenMs: number;
+  /** Set by any inbound frame, cleared by each heartbeat round. */
+  alive: boolean;
   transactionId: string | undefined;
 }
 
@@ -191,6 +204,8 @@ export interface OcppCsmsProtocolAdapterConfig {
   port: number;
   path?: string;
   maxSessions?: number;
+  pingIntervalMs?: number;
+  livenessProbeTimeoutMs?: number;
 }
 
 interface DLQEntry {
@@ -218,11 +233,17 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     Pick<OcppCsmsProtocolAdapterConfig, 'host' | 'path' | 'maxSessions'>
   > &
     OcppCsmsProtocolAdapterConfig;
+  private readonly pingIntervalMs: number;
+  private readonly liveness: OcppLivenessProbe;
   private wss: WebSocketServer | null = null;
+  private server: Server | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   private listening = false;
   private lastSuccessMs: number | undefined;
   private consecutiveErrors = 0;
   private readonly sessions = new Map<WebSocket, ChargePointSession>();
+  /** Calls received while the connection's identity claim is still being decided. */
+  private readonly heldCalls = new Map<WebSocket, OcppInboundMessage[]>();
   private readonly emitter = new EventEmitter();
   private readonly outboundPending = new Map<string, OutboundPending>();
   private outboundMessageId = 0;
@@ -239,6 +260,13 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
           : normalizeOcppCsmsMaxSessions(config.maxSessions, OCPP_CSMS_DEFAULT_MAX_SESSIONS),
     };
     this.id = config.id;
+    this.pingIntervalMs = normalizeOcppCsmsTimerMs(
+      config.pingIntervalMs,
+      OCPP_CSMS_DEFAULT_PING_INTERVAL_MS,
+    );
+    this.liveness = new OcppLivenessProbe(
+      normalizeOcppCsmsTimerMs(config.livenessProbeTimeoutMs, OCPP_CSMS_DEFAULT_PROBE_TIMEOUT_MS),
+    );
   }
 
   /** Exposed for tests — actual bound port when `port: 0` was requested. */
@@ -252,174 +280,257 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     if (this.listening) return;
 
     await new Promise<void>((resolve, reject) => {
-      const wss = new WebSocketServer({ host: this.config.host, port: this.config.port }, () => {
-        this.listening = true;
-        this.consecutiveErrors = 0;
-        resolve();
+      // Own HTTP server, so disconnect() can also close peers that never upgraded.
+      const server = createServer((_req, res) => {
+        res.writeHead(426, { 'Content-Type': 'text/plain' });
+        res.end(STATUS_CODES[426]);
       });
+      const wss = new WebSocketServer({ server });
 
       wss.on('error', (err) => {
         if (!this.listening) reject(err);
       });
+      wss.on('connection', (ws, req) => this.handleConnection(wss, ws, req));
 
-      wss.on('connection', (ws, req) => {
-        ws.on('error', () => {
-          // Admission may close before handlers attach; avoid unhandled 'error'.
-        });
+      server.listen(this.config.port, this.config.host, () => {
+        this.wss = wss;
+        this.server = server;
+        this.listening = true;
+        this.consecutiveErrors = 0;
+        this.heartbeatTimer = setInterval(() => {
+          // Poll I/O first, so answers that arrived during an event-loop stall still count.
+          setImmediate(() => this.runHeartbeatRound());
+        }, this.pingIntervalMs);
+        resolve();
+      });
+    });
+  }
 
-        const pathOnly = (req.url ?? '/').split('?')[0] ?? '/';
-        const pathParts = pathOnly.split('/').filter(Boolean);
-        const chargePointId = pathParts.at(-1) ?? 'unknown-cp';
-        if (resolveOcppStationAdmission(chargePointId) === 'rejected') {
-          closeWithBoundedTeardown(ws, 1008, 'Charge point not allowlisted');
-          return;
-        }
-        // Count every upgraded socket (including pending/rejected closes), not only admitted sessions.
-        if (wss.clients.size > this.config.maxSessions) {
-          closeWithBoundedTeardown(ws, 1013, 'CSMS session limit reached');
-          return;
-        }
-        if (this.hasOpenSessionWithChargePointId(chargePointId, ws)) {
-          closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID');
-          return;
-        }
+  private handleConnection(wss: WebSocketServer, ws: WebSocket, req: IncomingMessage): void {
+    ws.on('error', () => {
+      ws.close();
+    });
+
+    const pathOnly = (req.url ?? '/').split('?')[0] ?? '/';
+    const pathParts = pathOnly.split('/').filter(Boolean);
+    const endpointParts = this.config.path.split('/').filter(Boolean);
+    const lastPart = pathParts.at(-1);
+    const urlIdentity = pathParts.join('/') === endpointParts.join('/') ? undefined : lastPart;
+    const chargePointId = lastPart ?? 'unknown-cp';
+
+    if (resolveOcppStationAdmission(chargePointId) === 'rejected') {
+      closeWithBoundedTeardown(ws, 1008, 'Charge point not allowlisted');
+      return;
+    }
+    // Count every upgraded socket (including pending/rejected closes), not only admitted sessions.
+    // One extra socket may wait at the limit when it could replace a dead connection of its own ID.
+    const excess = wss.clients.size - this.config.maxSessions;
+    if (excess > 1 || (excess === 1 && !this.findIdentityHolder(chargePointId, ws))) {
+      closeWithBoundedTeardown(ws, 1013, 'CSMS session limit reached');
+      return;
+    }
+
+    ws.on('message', (data) => this.receiveFrame(ws, data));
+    ws.on('pong', () => {
+      const session = this.sessions.get(ws);
+      if (session) session.alive = true;
+    });
+    ws.on('close', () => this.forgetConnection(ws));
+
+    this.claimIdentity(ws, chargePointId, {
+      onClaimed: (replaced) => {
         this.sessions.set(ws, {
-          chargePointId,
+          chargePointId: this.inheritedIdentity(urlIdentity, replaced) ?? chargePointId,
+          urlIdentity,
           lastPowerW: 0,
           lastEnergyKWh: 0,
           lastSocPercent: undefined,
           lastVoltageV: DEFAULT_MAINS_VOLTAGE_V,
-          lastSeenMs: Date.now(),
+          alive: true,
           transactionId: undefined,
         });
-
-        ws.on('message', (data) => {
-          try {
-            const raw =
-              typeof data === 'string' ? data : Buffer.from(data as Buffer).toString('utf8');
-            const byteLength =
-              typeof data === 'string' ? Buffer.byteLength(data, 'utf8') : (data as Buffer).length;
-            if (byteLength > OCPP_MAX_WS_MESSAGE_BYTES) {
-              closeWithBoundedTeardown(ws, 1009, 'OCPP message too large');
-              this.sessions.delete(ws);
-              this.failOutboundPendingForSocket(ws);
-              return;
-            }
-            const json: unknown = JSON.parse(raw);
-            const parsed = OcppInboundMessageSchema.safeParse(json);
-            if (!parsed.success) {
-              recordAdapterError(this.id, this.protocol, 'parse');
-              writeToDLQ({
-                ts: Date.now(),
-                source: 'ocpp-csms-ws',
-                rawPayload: raw.slice(0, 512),
-                error: 'Invalid OCPP message shape',
-                protocol: this.protocol,
-              });
-              recordAdapterDlq(this.id, this.protocol);
-              return;
-            }
-            this.handleMessage(ws, parsed.data as OcppInboundMessage);
-          } catch (err) {
-            recordAdapterError(this.id, this.protocol, 'parse');
-            writeToDLQ({
-              ts: Date.now(),
-              source: 'ocpp-csms-ws',
-              rawPayload: String(data).slice(0, 512),
-              error: err instanceof Error ? err.message : String(err),
-              protocol: this.protocol,
-            });
-            recordAdapterDlq(this.id, this.protocol);
-          }
-        });
-
-        ws.on('close', () => {
-          this.sessions.delete(ws);
-          this.failOutboundPendingForSocket(ws);
-        });
-
-        ws.on('error', () => {
-          ws.close();
-        });
-      });
-
-      this.wss = wss;
+      },
+      onDuplicate: () => closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID'),
     });
   }
 
-  async disconnect(): Promise<void> {
-    if (!this.wss && !this.listening) {
+  /**
+   * OCPP-J 5.4: a reconnecting station should not repeat BootNotification, so the serial number
+   * learned on the dead connection with the same URL identity stays valid.
+   */
+  private inheritedIdentity(
+    urlIdentity: string | undefined,
+    replaced: ChargePointSession | undefined,
+  ): string | undefined {
+    if (urlIdentity === undefined || replaced?.urlIdentity !== urlIdentity) return undefined;
+    return resolveOcppStationAdmission(replaced.chargePointId) === 'accepted'
+      ? replaced.chargePointId
+      : undefined;
+  }
+
+  private receiveFrame(ws: WebSocket, data: RawData): void {
+    const session = this.sessions.get(ws);
+    if (session) session.alive = true;
+    try {
+      const raw = typeof data === 'string' ? data : Buffer.from(data as Buffer).toString('utf8');
+      const byteLength =
+        typeof data === 'string' ? Buffer.byteLength(data, 'utf8') : (data as Buffer).length;
+      if (byteLength > OCPP_MAX_WS_MESSAGE_BYTES) {
+        this.forgetConnection(ws);
+        closeWithBoundedTeardown(ws, 1009, 'OCPP message too large');
+        return;
+      }
+      const json: unknown = JSON.parse(raw);
+      const parsed = OcppInboundMessageSchema.safeParse(json);
+      if (!parsed.success) {
+        this.recordBadFrame(raw, 'Invalid OCPP message shape');
+        return;
+      }
+      this.acceptMessage(ws, parsed.data as OcppInboundMessage);
+    } catch (err) {
+      this.recordBadFrame(String(data), err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private recordBadFrame(raw: string, error: string): void {
+    recordAdapterError(this.id, this.protocol, 'parse');
+    writeToDLQ({
+      ts: Date.now(),
+      source: 'ocpp-csms-ws',
+      rawPayload: raw.slice(0, 512),
+      error,
+      protocol: this.protocol,
+    });
+    recordAdapterDlq(this.id, this.protocol);
+  }
+
+  /** Handles a message now, or holds a call back until the pending identity claim is decided. */
+  private acceptMessage(ws: WebSocket, msg: OcppInboundMessage): void {
+    const held = this.heldCalls.get(ws);
+    if (!held || msg[0] !== OCPP_CALL) {
+      this.handleMessage(ws, msg);
       return;
     }
+    if (held.length >= MAX_QUEUED_CALLS) {
+      this.forgetConnection(ws);
+      closeWithBoundedTeardown(ws, 1008, 'Too many calls before admission');
+      return;
+    }
+    held.push(msg);
+  }
+
+  /**
+   * Gives `identity` to `ws` once no other live connection holds it. A holder that answers a ping
+   * keeps it; a silent holder is dropped. `onClaimed` runs in the same synchronous step as the
+   * final check, so two concurrent claims can never both succeed.
+   */
+  private claimIdentity(
+    ws: WebSocket,
+    identity: string,
+    handlers: {
+      onClaimed: (replaced: ChargePointSession | undefined) => void;
+      onDuplicate: () => void;
+    },
+  ): void {
+    const held: OcppInboundMessage[] = [];
+    this.heldCalls.set(ws, held);
+
+    const decide = async (): Promise<void> => {
+      let replaced: ChargePointSession | undefined;
+      while (ws.readyState === WebSocket.OPEN) {
+        const holder = this.findIdentityHolder(identity, ws);
+        if (!holder) {
+          handlers.onClaimed(replaced);
+          return;
+        }
+        const holderSession = this.sessions.get(holder);
+        const result = await this.liveness.check(holder);
+        if (result === 'aborted') return;
+        if (result === 'alive') {
+          handlers.onDuplicate();
+          return;
+        }
+        replaced = holderSession;
+        this.dropConnection(holder);
+      }
+    };
+
+    decide()
+      .then(() => {
+        if (this.heldCalls.get(ws) !== held) return;
+        this.heldCalls.delete(ws);
+        // A held BootNotification starts a new claim, which then holds back the calls after it.
+        for (const msg of held) this.acceptMessage(ws, msg);
+      })
+      .catch(() => {
+        recordAdapterError(this.id, this.protocol, 'admission');
+        this.dropConnection(ws);
+      });
+  }
+
+  private runHeartbeatRound(): void {
+    for (const [ws, session] of [...this.sessions]) {
+      if (!session.alive) {
+        this.dropConnection(ws);
+        continue;
+      }
+      session.alive = false;
+      ws.ping();
+    }
+  }
+
+  private forgetConnection(ws: WebSocket): void {
+    this.sessions.delete(ws);
+    this.heldCalls.delete(ws);
+    this.abandonOutboundPending(ws);
+  }
+
+  /** Ends a connection without a closing handshake, which a dead peer would never answer. */
+  private dropConnection(ws: WebSocket): void {
+    this.forgetConnection(ws);
+    ws.terminate();
+  }
+
+  /**
+   * Resolves once every socket and the listener are closed. Peers that do not finish the closing
+   * handshake are terminated; if the listener still does not close, this rejects.
+   */
+  async disconnect(): Promise<void> {
+    const wss = this.wss;
+    const server = this.server;
+    if (!wss || !server) return;
 
     this.emitter.emit('destroy');
     this.emitter.removeAllListeners();
 
-    for (const pending of this.outboundPending.values()) {
-      clearTimeout(pending.timer);
-      pending.resolve(false);
+    clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = undefined;
+    this.liveness.abortAll();
+
+    const closed = new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    wss.close();
+    for (const ws of [...wss.clients]) {
+      this.forgetConnection(ws);
+      ws.close(1000, 'csms shutdown');
     }
-    this.outboundPending.clear();
+    // Upgraded sockets are not affected: this ends idle and half-finished HTTP connections.
+    server.closeAllConnections();
 
-    const wss = this.wss;
-    if (wss) {
-      for (const ws of [...wss.clients]) {
-        ws.close(1000, 'csms shutdown');
-      }
-      this.sessions.clear();
-
-      await new Promise<void>((resolve) => {
-        let settled = false;
-        let graceTimer: ReturnType<typeof setTimeout> | undefined;
-        let drainTimer: ReturnType<typeof setTimeout> | undefined;
-
-        const finish = (): void => {
-          if (settled) return;
-          settled = true;
-          if (graceTimer) clearTimeout(graceTimer);
-          if (drainTimer) clearTimeout(drainTimer);
-          resolve();
-        };
-
-        const forceTerminateClients = (): void => {
-          for (const client of [...wss.clients]) {
-            if (client.readyState !== WebSocket.CLOSED) {
-              client.terminate();
-            }
-          }
-        };
-
-        const scheduleFinishAfterTerminate = (): void => {
-          if ([...wss.clients].every((client) => client.readyState === WebSocket.CLOSED)) {
-            finish();
-            return;
-          }
-          drainTimer = setTimeout(finish, DISCONNECT_SERVER_DRAIN_MS);
-        };
-
-        graceTimer = setTimeout(() => {
-          forceTerminateClients();
-          scheduleFinishAfterTerminate();
-        }, DISCONNECT_CLOSE_TIMEOUT_MS);
-
-        wss.close(() => {
-          forceTerminateClients();
-          scheduleFinishAfterTerminate();
-        });
-      });
-
-      await waitForClientsClosed(wss, DISCONNECT_CLOSE_TIMEOUT_MS + DISCONNECT_SERVER_DRAIN_MS);
-
-      for (const ws of [...wss.clients]) {
-        if (ws.readyState !== WebSocket.CLOSED) {
-          ws.terminate();
-        }
-      }
-      this.wss = null;
-    } else {
-      this.sessions.clear();
+    let released = await settlesWithin(closed, DISCONNECT_CLOSE_TIMEOUT_MS);
+    if (!released) {
+      for (const ws of [...wss.clients]) ws.terminate();
+      released = await settlesWithin(closed, DISCONNECT_SERVER_DRAIN_MS);
     }
+
+    this.wss = null;
+    this.server = null;
     this.listening = false;
+    if (!released) {
+      recordAdapterError(this.id, this.protocol, 'shutdown');
+      throw new Error('OCPP CSMS listener did not close within the shutdown limit');
+    }
   }
 
   async healthCheck(): Promise<AdapterHealth> {
@@ -486,7 +597,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       if (!pending || pending.ws !== ws) return;
       const payload = CallResultPayloadSchema.safeParse(msg[2] ?? {});
       const accepted = payload.success && payload.data.status === 'Accepted';
-      this.resolveOutboundPending(ws, messageId, accepted);
+      this.resolveOutboundPending(ws, messageId, accepted ? 'accepted' : 'rejected');
       return;
     }
     if (msg[0] === OCPP_CALLERROR) {
@@ -494,7 +605,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       if (typeof messageId === 'string') {
         const pending = this.outboundPending.get(messageId);
         if (pending && pending.ws === ws) {
-          this.resolveOutboundPending(ws, messageId, false);
+          this.resolveOutboundPending(ws, messageId, 'rejected');
         }
       }
       return;
@@ -504,8 +615,6 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     const [, messageId, action, payload] = msg;
     const session = this.sessions.get(ws);
     if (!session) return;
-
-    session.lastSeenMs = Date.now();
 
     switch (action) {
       case 'BootNotification': {
@@ -520,27 +629,26 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             interval: HEARTBEAT_INTERVAL_S,
             status: 'Rejected',
           });
-          this.sessions.delete(ws);
-          this.failOutboundPendingForSocket(ws);
+          this.forgetConnection(ws);
           closeWithBoundedTeardown(ws, 1008, 'Charge point not allowlisted');
           break;
         }
-        if (this.hasOpenSessionWithChargePointId(candidateId, ws)) {
+        const reply = (status: 'Accepted' | 'Rejected'): void =>
           this.sendCallResult(ws, messageId, {
             currentTime: new Date().toISOString(),
             interval: HEARTBEAT_INTERVAL_S,
-            status: 'Rejected',
+            status,
           });
-          this.sessions.delete(ws);
-          this.failOutboundPendingForSocket(ws);
-          closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID');
-          break;
-        }
-        session.chargePointId = candidateId;
-        this.sendCallResult(ws, messageId, {
-          currentTime: new Date().toISOString(),
-          interval: HEARTBEAT_INTERVAL_S,
-          status: 'Accepted',
+        this.claimIdentity(ws, candidateId, {
+          onClaimed: () => {
+            session.chargePointId = candidateId;
+            reply('Accepted');
+          },
+          onDuplicate: () => {
+            reply('Rejected');
+            this.forgetConnection(ws);
+            closeWithBoundedTeardown(ws, 1008, 'Duplicate charge point ID');
+          },
         });
         break;
       }
@@ -630,7 +738,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     }
 
     const { ws, session } = active;
-    let acknowledged = false;
+    let outcome: OutboundOutcome;
 
     switch (command.type) {
       case 'SET_EV_POWER': {
@@ -643,7 +751,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             error: SET_EV_POWER_ERROR,
           };
         }
-        acknowledged = await this.sendSetChargingProfileW(ws, power.data);
+        outcome = await this.sendSetChargingProfileW(ws, power.data);
         break;
       }
       case 'SET_EV_CURRENT': {
@@ -656,11 +764,11 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             error: SET_EV_CURRENT_ERROR,
           };
         }
-        acknowledged = await this.sendSetChargingProfileA(ws, current.data);
+        outcome = await this.sendSetChargingProfileA(ws, current.data);
         break;
       }
       case 'START_CHARGING':
-        acknowledged = await this.sendRequestStartTransaction(ws);
+        outcome = await this.sendRequestStartTransaction(ws);
         break;
       case 'STOP_CHARGING':
         if (!session.transactionId) {
@@ -671,7 +779,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             error: 'No active transaction to stop',
           };
         }
-        acknowledged = await this.sendRequestStopTransaction(ws, session.transactionId);
+        outcome = await this.sendRequestStopTransaction(ws, session.transactionId);
         break;
       case 'SET_V2X_DISCHARGE': {
         const discharge = EvDischargeValueSchema.safeParse(command.value);
@@ -701,7 +809,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
             error: 'No active transaction for V2G discharge',
           };
         }
-        acknowledged = await this.sendV2XDischarge(ws, session, discharge.data);
+        outcome = await this.sendV2XDischarge(ws, session, discharge.data);
         break;
       }
       case 'SET_GRID_LIMIT': {
@@ -709,21 +817,30 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
         if (!limitW.success) {
           return { handled: false, success: false };
         }
-        acknowledged = await this.sendGridCurtailment(ws, limitW.data);
+        outcome = await this.sendGridCurtailment(ws, limitW.data);
         break;
       }
       default:
         return { handled: false, success: false };
     }
 
-    return acknowledged
-      ? { handled: true, success: true, adapterId: this.id }
-      : {
-          handled: true,
-          success: false,
-          adapterId: this.id,
-          error: 'Charge point rejected or timed out on OCPP command',
-        };
+    if (outcome === 'accepted') return { handled: true, success: true, adapterId: this.id };
+    if (outcome === 'unknown') {
+      return {
+        handled: true,
+        success: false,
+        adapterId: this.id,
+        error:
+          'Charge point did not confirm the OCPP command: outcome unknown, do not retry blindly',
+        dispatchOutcome: 'unknown',
+      };
+    }
+    return {
+      handled: true,
+      success: false,
+      adapterId: this.id,
+      error: 'Charge point rejected or timed out on OCPP command',
+    };
   }
 
   private pickActiveSession(
@@ -752,24 +869,21 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     return { kind: 'single', ws: open[0]!.ws, session: open[0]!.session };
   }
 
-  private resolveOutboundPending(ws: WebSocket, messageId: string, success: boolean): void {
+  private resolveOutboundPending(ws: WebSocket, messageId: string, outcome: OutboundOutcome): void {
     const pending = this.outboundPending.get(messageId);
     if (!pending || pending.ws !== ws) return;
-    const session = this.sessions.get(ws);
-    if (session) {
-      session.lastSeenMs = Date.now();
-    }
     clearTimeout(pending.timer);
     this.outboundPending.delete(messageId);
-    pending.resolve(success);
+    pending.resolve(outcome);
   }
 
-  private failOutboundPendingForSocket(ws: WebSocket): void {
+  /** The station may have executed these calls, so they are neither successful nor failed. */
+  private abandonOutboundPending(ws: WebSocket): void {
     for (const [messageId, pending] of [...this.outboundPending.entries()]) {
       if (pending.ws !== ws) continue;
       clearTimeout(pending.timer);
       this.outboundPending.delete(messageId);
-      pending.resolve(false);
+      pending.resolve('unknown');
     }
   }
 
@@ -777,42 +891,38 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     ws: WebSocket,
     action: string,
     payload: Record<string, unknown>,
-  ): Promise<boolean> {
-    if (ws.readyState !== WebSocket.OPEN) return Promise.resolve(false);
+  ): Promise<OutboundOutcome> {
+    if (ws.readyState !== WebSocket.OPEN) return Promise.resolve('rejected');
     const messageId = `csms-${++this.outboundMessageId}`;
 
-    return new Promise<boolean>((resolve) => {
+    return new Promise<OutboundOutcome>((resolve) => {
       const timer = setTimeout(() => {
         this.outboundPending.delete(messageId);
-        resolve(false);
+        resolve('unknown');
       }, OUTBOUND_TIMEOUT_MS);
 
       this.outboundPending.set(messageId, {
         ws,
-        resolve: (success) => {
-          clearTimeout(timer);
-          this.outboundPending.delete(messageId);
-          resolve(success);
-        },
+        resolve,
         timer,
       });
 
       try {
         ws.send(JSON.stringify([OCPP_CALL, messageId, action, payload]));
       } catch {
-        this.resolveOutboundPending(ws, messageId, false);
+        this.resolveOutboundPending(ws, messageId, 'rejected');
       }
     });
   }
 
-  private sendSetChargingProfileA(ws: WebSocket, maxCurrentA: number): Promise<boolean> {
+  private sendSetChargingProfileA(ws: WebSocket, maxCurrentA: number): Promise<OutboundOutcome> {
     return this.sendSetChargingProfile(ws, 1, 1, 0, 'TxDefaultProfile', {
       chargingRateUnit: 'A',
       chargingSchedulePeriod: [{ startPeriod: 0, limit: maxCurrentA }],
     });
   }
 
-  private sendSetChargingProfileW(ws: WebSocket, powerW: number): Promise<boolean> {
+  private sendSetChargingProfileW(ws: WebSocket, powerW: number): Promise<OutboundOutcome> {
     return this.sendSetChargingProfile(ws, 1, 1, 0, 'TxDefaultProfile', {
       chargingRateUnit: 'W',
       chargingSchedulePeriod: [{ startPeriod: 0, limit: powerW }],
@@ -824,7 +934,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     ws: WebSocket,
     session: ChargePointSession,
     dischargePowerW: number,
-  ): Promise<boolean> {
+  ): Promise<OutboundOutcome> {
     const negativeA = -Math.round(dischargePowerW / session.lastVoltageV);
     return this.sendSetChargingProfile(
       ws,
@@ -841,7 +951,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
   }
 
   /** §14a EnWG grid limit via ChargingStationMaxProfile in watts (OCPP 2.1 B12). */
-  private sendGridCurtailment(ws: WebSocket, maxPowerW: number): Promise<boolean> {
+  private sendGridCurtailment(ws: WebSocket, maxPowerW: number): Promise<OutboundOutcome> {
     return this.sendSetChargingProfile(ws, 0, 100, 10, 'ChargingStationMaxProfile', {
       chargingRateUnit: 'W',
       chargingSchedulePeriod: [{ startPeriod: 0, limit: maxPowerW }],
@@ -856,7 +966,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     purpose: string,
     schedule: Record<string, unknown>,
     profileExtra?: Record<string, unknown>,
-  ): Promise<boolean> {
+  ): Promise<OutboundOutcome> {
     return this.sendOutboundCall(ws, 'SetChargingProfile', {
       evseId,
       chargingProfile: {
@@ -870,17 +980,12 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     });
   }
 
-  private hasOpenSessionWithChargePointId(chargePointId: string, excludeWs: WebSocket): boolean {
-    for (const [otherWs, otherSession] of this.sessions) {
-      if (
-        otherWs !== excludeWs &&
-        otherWs.readyState === WebSocket.OPEN &&
-        otherSession.chargePointId === chargePointId
-      ) {
-        return true;
-      }
+  private findIdentityHolder(identity: string, excludeWs: WebSocket): WebSocket | undefined {
+    for (const [ws, session] of this.sessions) {
+      if (ws === excludeWs || ws.readyState !== WebSocket.OPEN) continue;
+      if (session.chargePointId === identity || session.urlIdentity === identity) return ws;
     }
-    return false;
+    return undefined;
   }
 
   private nextRemoteStartId(): number {
@@ -889,7 +994,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     return this.remoteStartIdCounter;
   }
 
-  private sendRequestStartTransaction(ws: WebSocket): Promise<boolean> {
+  private sendRequestStartTransaction(ws: WebSocket): Promise<OutboundOutcome> {
     return this.sendOutboundCall(ws, 'RequestStartTransaction', {
       evseId: 1,
       remoteStartId: this.nextRemoteStartId(),
@@ -900,7 +1005,10 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     });
   }
 
-  private sendRequestStopTransaction(ws: WebSocket, transactionId: string): Promise<boolean> {
+  private sendRequestStopTransaction(
+    ws: WebSocket,
+    transactionId: string,
+  ): Promise<OutboundOutcome> {
     return this.sendOutboundCall(ws, 'RequestStopTransaction', { transactionId });
   }
 
@@ -1002,6 +1110,7 @@ export function createOcppCsmsAdapterFromEnv(
     port,
     path: env.OCPP_CSMS_PATH?.trim() || '/ocpp',
     maxSessions: resolveOcppCsmsMaxSessions(env),
+    pingIntervalMs: resolveOcppCsmsPingIntervalMs(env),
   });
 }
 

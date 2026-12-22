@@ -733,9 +733,11 @@ describe('OcppCsmsProtocolAdapter', () => {
 
     it('disconnect completes within bounded timeout with active sessions', async () => {
       const client = await connectChargePoint(cappedPort, 'CP-DISC');
+      const clientClosed = new Promise<void>((resolve) => client.once('close', () => resolve()));
       const started = Date.now();
       await capped.disconnect();
       expect(Date.now() - started).toBeLessThan(8_000);
+      await clientClosed;
       expect(client.readyState).toBe(WebSocket.CLOSED);
     });
 
