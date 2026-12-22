@@ -34,12 +34,15 @@ jq -e -f "$root/.github/scripts/main-rules.jq" <<<"$rules" >/dev/null || block "
 checks=$(gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.check_runs[]' |
   jq -s 'group_by([.app.id, .name]) | map(max_by(.id))')
 [[ $(jq length <<<"$checks") -gt 0 ]] || block "no checks on this head"
-while IFS= read -r line; do [[ -z $line ]] || block "check $line"; done < <(jq -r '.[]
+# Assigned first, because `set -e` does not notice a failure inside a process substitution.
+open_checks=$(jq -r '.[]
   | select((.conclusion // "pending") | IN("success", "neutral", "skipped") | not)
   | "\(.name): \(.conclusion // .status)"' <<<"$checks")
+while IFS= read -r line; do [[ -z $line ]] || block "check $line"; done <<<"$open_checks"
 statuses=$(gh api --paginate "repos/$repo/commits/$head/status?per_page=100" --jq '.statuses[]')
-while IFS= read -r line; do [[ -z $line ]] || block "status $line"; done < <(jq -r '
+open_statuses=$(jq -r '
   select(.state != "success") | "\(.context): \(.state) \(.description // "")"' <<<"$statuses")
+while IFS= read -r line; do [[ -z $line ]] || block "status $line"; done <<<"$open_statuses"
 
 # shellcheck disable=SC2016 # GraphQL variables, not shell variables
 threads=$(gh api graphql --paginate -F pr="$pr" -f owner="${repo%/*}" -f name="${repo#*/}" -f query='

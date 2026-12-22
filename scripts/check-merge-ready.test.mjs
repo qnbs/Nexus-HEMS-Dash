@@ -99,6 +99,14 @@ esac
     assert.doesNotMatch(readFileSync(script, 'utf8'), /gh pr merge[^\n]*--(auto|admin)/);
   });
 
+  it('never reports READY when an answer cannot be read', () => {
+    for (const changes of [{ statuses: ['broken'] }, { checks: ['broken'] }]) {
+      const { code, output } = run(changes);
+      assert.notEqual(code, 0, output);
+      assert.doesNotMatch(output, /^READY/m);
+    }
+  });
+
   const blockers = {
     'a moved head': [{ pr: { ...READY.pr, headRefOid: 'b'.repeat(40) } }, /head moved/],
     'an outdated branch': [{ pr: { ...READY.pr, mergeStateStatus: 'BEHIND' } }, /BEHIND/],
