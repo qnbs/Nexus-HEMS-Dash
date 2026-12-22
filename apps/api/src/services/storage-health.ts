@@ -12,8 +12,9 @@ import {
 } from '../runtime-paths.js';
 
 const PROBE_INTERVAL_MS = 30_000;
+const FAILED_PROBE_INTERVAL_MS = 5_000;
 
-let lastProbe: { at: number; writable: boolean } | undefined;
+let lastProbe: { at: number; writable: boolean; writeErrors: number } | undefined;
 
 function canWrite(directory: string): boolean {
   const probe = join(directory, `.write-probe-${randomUUID()}`);
@@ -39,18 +40,23 @@ function probeStorage(): boolean {
     );
   }
   const writable = results.data && results.runtime;
-  lastProbe = { at: Date.now(), writable };
+  lastProbe = { at: Date.now(), writable, writeErrors: getWriteErrorCount() };
   return writable;
+}
+
+/** The last result is reused, so public health requests cannot cause a write each. */
+function getRecentProbe(writeErrors: number): boolean | undefined {
+  if (!lastProbe) return undefined;
+  const age = Date.now() - lastProbe.at;
+  if (!lastProbe.writable) return age < FAILED_PROBE_INTERVAL_MS ? false : undefined;
+  // A failed write since then means that the result is out of date.
+  return age < PROBE_INTERVAL_MS && writeErrors === lastProbe.writeErrors ? true : undefined;
 }
 
 /** Safe for the public health endpoint: contains no paths. */
 export function getStorageHealth(): { writable: boolean; writeErrors: number } {
-  // A healthy result is reused, so public health requests cannot cause a write each.
-  const reusable = lastProbe?.writable && Date.now() - lastProbe.at < PROBE_INTERVAL_MS;
-  return {
-    writable: reusable ? true : probeStorage(),
-    writeErrors: getWriteErrorCount(),
-  };
+  const writeErrors = getWriteErrorCount();
+  return { writable: getRecentProbe(writeErrors) ?? probeStorage(), writeErrors };
 }
 
 /** Audit files from before `NEXUS_HEMS_DATA_DIR` applied to them. They are kept but no longer read. */

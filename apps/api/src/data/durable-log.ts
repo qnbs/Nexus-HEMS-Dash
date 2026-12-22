@@ -32,7 +32,7 @@ export function appendDurableLine(store: DurableStore, path: string, value: unkn
       { store },
     );
     // Log the start of a failure only; the counter shows how many lines were lost.
-    if (!failing.has(store)) console.error(`[Storage] Writing ${store} failed:`, err);
+    if (!failing.has(store)) console.error('[Storage] Writing failed:', store, err);
     failing.add(store);
     return false;
   }
