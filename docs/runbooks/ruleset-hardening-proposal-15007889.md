@@ -10,7 +10,7 @@ One admin was listed on December 20, 2026. GitHub requires zero approving review
 
 ## Before merging
 
-1. Complete [the review loop](pr-review-correction-loop.md#7-step-4--exit-criteria-ready-to-merge). Record the approved head and base, confirm the base is current, and inspect any existing auto-merge request. A head change invalidates the review. Stop a pending request if the head changes or new findings arrive.
+1. Complete [the review loop](pr-review-correction-loop.md#7-step-4--exit-criteria-ready-to-merge). Record the approved head and base, confirm the base is current, and inspect any existing auto-merge request. A head change invalidates the review. Disable a pending request.
 2. Check the effective policy and the actual check publishers. Use a full SHA from the reviewed evidence.
 
 ```bash
@@ -28,7 +28,7 @@ gh api --paginate "repos/$repo/commits/$head/check-runs?per_page=100" --jq '.che
 ```
 
 3. Stop on conflicts, a stale base, missing checks, pending reviews or an unexplained block. Check classic protection, all effective rules, indexed CodeQL analyses for the current PR merge ref, and review requirements. Never retry a blocked merge via a more privileged API. A 403 leaves evidence unavailable.
-4. After authorization and all gates, use **one** command. With auto-merge enabled, use `gh pr merge "$pr" --repo "$repo" --squash --auto --match-head-commit "$head"`. The CLI may merge immediately when eligible. For an explicitly authorized immediate squash use `gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$head"`. Never use an admin override. A pending request is incomplete. Check the timeline and final head.
+4. After authorization and all gates, merge by hand. Do not use GitHub auto-merge: it fires later, on evidence nobody has read again. Run `./scripts/check-merge-ready.sh "$pr" "$head"`. It repeats the checks above, rejects anything it cannot read, and names what a person still has to read. When it reports `READY`, run `gh pr merge "$pr" --repo "$repo" --squash --match-head-commit "$head"` directly afterwards. Never use an admin override.
 
 ## Verify the result
 
