@@ -179,6 +179,8 @@ export class OCPP21Adapter extends BaseAdapter {
 
   private ws: WebSocket | null = null;
   private msgCounter = 0;
+  /** Random start, so ids do not repeat after a reload while a station still remembers them. */
+  private remoteStartIdCounter = crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
   private pendingCalls: Map<string, PendingCall> = new Map();
   private stationId: string;
   /** Security profile — drives TLS, Basic Auth, and mTLS validation in _connect() */
@@ -633,10 +635,16 @@ export class OCPP21Adapter extends BaseAdapter {
     });
   }
 
+  private nextRemoteStartId(): number {
+    this.remoteStartIdCounter =
+      this.remoteStartIdCounter >= 0x7fff_ffff ? 1 : this.remoteStartIdCounter + 1;
+    return this.remoteStartIdCounter;
+  }
+
   private sendRemoteStart(): boolean {
     this.call('RequestStartTransaction', {
       evseId: 1,
-      remoteStartId: Date.now(),
+      remoteStartId: this.nextRemoteStartId(),
       idToken: {
         idToken: this.iso15118Enabled ? 'auto-plug-and-charge' : 'nexus-hems',
         type: this.iso15118Enabled ? 'eMAID' : 'Central',

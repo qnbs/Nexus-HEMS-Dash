@@ -144,6 +144,7 @@ posts `@coderabbitai review` automatically when the head SHA has no CodeRabbit r
 | **CodeRabbit** | `./scripts/request-coderabbit-review.sh <num>` | Local helper (falls back to workflow dispatch) |
 | **CodeRabbit** | `@coderabbitai full review` | Request full re-review of entire diff |
 | **CodeRabbit** | `@coderabbitai help` | List available commands |
+| **Claude review** | `gh workflow run claude-review.yml --ref main -f pr=<num>` ([runbook](claude-review.md)) | Once per ready head: safety-relevant changes, or when another reviewer is rate limited |
 | **DeepSource AI** | `@deepsourcebot review` | DeepSource report card says AI review not run |
 | **CodeAnt** | Re-sync: push empty commit or close/reopen PR | If `CodeAnt AI` check missing after 15 min |
 | **Codecov** | Re-run `ci.yml` workflow | If upload failed; check `CODECOV_TOKEN` secret |
