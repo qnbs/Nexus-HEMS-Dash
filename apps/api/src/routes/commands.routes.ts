@@ -17,10 +17,11 @@ import {
 import { mockData } from '../data/mock-data.js';
 import { validateOfflineReplayEnvelope } from '../lib/offline-replay-policy.js';
 import { requireJWT, requireScope } from '../middleware/auth.js';
+import { auditCommandRequest, auditStage, getRequestAudit } from '../middleware/command-audit.js';
 import { idempotencyMiddleware } from '../middleware/idempotency.js';
 import { requireNotReadOnly } from '../middleware/require-not-read-only.js';
-import { dispatchProtocolCommand } from '../protocols/ProtocolCommandRouter.js';
 import { resolveProtocolDispatchOutcome } from '../protocols/protocol-command.js';
+import { dispatchAuditedCommand } from '../services/audited-command-dispatch.js';
 import {
   beginPhysicalCommandReplay,
   completePhysicalCommandReplay,
@@ -40,6 +41,26 @@ const ReplayBodySchema = z.object({
 });
 
 type ReplayBody = z.infer<typeof ReplayBodySchema>;
+
+const AuditFieldsSchema = z.record(z.string(), z.unknown());
+const AuditIdSchema = z.string().trim().min(1).max(128);
+
+/** What an audit entry may say about a request that has not been validated yet. */
+function describeReplayRequest(body: unknown) {
+  const fields = (value: unknown) => AuditFieldsSchema.safeParse(value).data ?? {};
+  const raw = fields(body);
+  const envelope = fields(raw.envelope);
+  const type = ReplayBodySchema.shape.type.safeParse(raw.type);
+  const id = (value: unknown) => AuditIdSchema.safeParse(value).data;
+  return {
+    commandType: type.success ? OFFLINE_ACTION_WS_TYPE[type.data] : 'unknown',
+    value: extractOfflineCommandWatts(fields(raw.payload)) ?? null,
+    commandId: id(envelope.commandId),
+    idempotencyKey: id(envelope.idempotencyKey),
+    targetAdapterId: id(raw.targetAdapterId),
+    chargePointId: id(raw.chargePointId),
+  };
+}
 
 function validateReplayRequest(req: Request, res: Response, next: NextFunction): void {
   const parsed = ReplayBodySchema.safeParse(req.body);
@@ -93,12 +114,17 @@ async function dispatchLiveCommandReplay(
 ): Promise<void> {
   const { type, wsType, watts, commandId, idempotencyKey, targetAdapterId, chargePointId } = params;
   try {
-    const result = await dispatchProtocolCommand({
-      type: wsType,
-      value: watts,
-      ...(targetAdapterId ? { targetAdapterId } : {}),
-      ...(chargePointId ? { chargePointId } : {}),
-    });
+    const audit = getRequestAudit(res);
+    audit.handOver();
+    const result = await dispatchAuditedCommand(
+      {
+        type: wsType,
+        value: watts,
+        ...(targetAdapterId ? { targetAdapterId } : {}),
+        ...(chargePointId ? { chargePointId } : {}),
+      },
+      audit.origin,
+    );
     const dispatchOutcome = resolveProtocolDispatchOutcome(result);
     if (dispatchOutcome === 'unknown') {
       const unknownBody = {
@@ -196,14 +222,17 @@ export function createCommandsRoutes(): Router {
   router.post(
     '/api/commands/replay',
     requireJWT,
-    requireScope('readwrite'),
-    requireNotReadOnly,
-    validateReplayRequest,
-    idempotencyMiddleware,
+    auditCommandRequest(describeReplayRequest),
+    auditStage('rejected_scope', requireScope('readwrite')),
+    auditStage('rejected_readonly', requireNotReadOnly),
+    auditStage('rejected_validation', validateReplayRequest),
+    auditStage('rejected_dispatch', idempotencyMiddleware),
     async (req, res) => {
       const parsed = (req as Request & { replayBody: ReplayBody }).replayBody;
+      const audit = getRequestAudit(res);
 
       if (isReadOnlyMode()) {
+        audit.setStage('rejected_readonly');
         res
           .status(403)
           .json({ error: 'System is in read-only mode — control commands are disabled' });
@@ -215,6 +244,7 @@ export function createCommandsRoutes(): Router {
       const watts = extractOfflineCommandWatts(payload);
 
       if (watts === undefined) {
+        audit.setStage('rejected_validation');
         res.status(400).json({ error: `Cannot derive power value from payload for ${type}` });
         return;
       }
@@ -222,7 +252,11 @@ export function createCommandsRoutes(): Router {
       const physicalBegin = await beginPhysicalCommandReplay({
         commandId: envelope.commandId,
         idempotencyKey: envelope.idempotencyKey,
+      }).catch((error: unknown) => {
+        audit.record('rejected_dispatch', 'Not sent: command ledger failed');
+        throw error;
       });
+      audit.setStage(physicalBegin.kind === 'proceed' ? 'rejected_dispatch' : 'duplicate');
       if (physicalBegin.kind === 'replay') {
         res.status(physicalBegin.statusCode).json(physicalBegin.body);
         return;
@@ -251,6 +285,7 @@ export function createCommandsRoutes(): Router {
       }
 
       applyMockCommandMutation({ type: wsType, value: watts });
+      audit.record('accepted');
       mockData.gridPower =
         mockData.houseLoad +
         mockData.batteryPower +
