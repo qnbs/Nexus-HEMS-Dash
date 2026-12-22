@@ -18,8 +18,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   type AdapterHealth,
   energyDatapointSchema,
@@ -34,6 +32,7 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
+import { resolveDataFile } from '../../runtime-paths.js';
 import { loadHAEntityMappings } from '../homeassistant/HomeAssistantProtocolAdapter.js';
 import {
   type HAEntityMapping,
@@ -418,9 +417,7 @@ export function createHomeAssistantMqttAdapterFromEnv(
   const brokerUrl = env.HA_MQTT_BROKER_URL?.trim();
   if (!brokerUrl) return null;
 
-  const mapPath =
-    env.HA_ENTITY_MAP_PATH?.trim() ||
-    join(dirname(fileURLToPath(import.meta.url)), '../../data/ha-entity-map.json');
+  const mapPath = env.HA_ENTITY_MAP_PATH?.trim() || resolveDataFile('ha-entity-map.json', env);
 
   const mappings = entityMappings ?? loadHAEntityMappings(mapPath);
   const mainsVoltage = parseOptionalMainsVoltageEnv(env.HA_WALLBOX_MAINS_VOLTAGE);

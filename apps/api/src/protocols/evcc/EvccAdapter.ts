@@ -8,7 +8,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import {
   type AdapterHealth,
   type EnergyRole,
@@ -25,12 +24,10 @@ import {
   recordAdapterPollLatency,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
 const DEFAULT_POLL_INTERVAL_MS = 3000;
 const MAX_RECONNECT_DELAY_MS = 60_000;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 // ---------------------------------------------------------------------------
 // evcc API types (subset of /api/state)
@@ -215,7 +212,7 @@ export class EvccAdapter implements IProtocolAdapter {
           }
         } catch (err) {
           recordAdapterError(this.id, this.protocol, 'parse');
-          writeToDLQ({
+          writeToProtocolDLQ({
             ts: Date.now(),
             source: 'evcc-ws',
             rawPayload: String(data),
@@ -266,7 +263,7 @@ export class EvccAdapter implements IProtocolAdapter {
     } catch (err) {
       this.consecutiveErrors++;
       recordAdapterError(this.id, this.protocol, 'poll');
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: `${this.config.baseUrl}/api/state`,
         rawPayload: '',
@@ -298,7 +295,7 @@ export class EvccAdapter implements IProtocolAdapter {
       if (parsed.success) {
         this.emitter.emit('data', parsed.data);
       } else {
-        writeToDLQ({
+        writeToProtocolDLQ({
           ts: Date.now(),
           source: mapping.role,
           rawPayload: JSON.stringify(candidate),
@@ -378,24 +375,3 @@ function buildMetricMappings(): MetricMapping[] {
 // ---------------------------------------------------------------------------
 // Dead-Letter Queue
 // ---------------------------------------------------------------------------
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol?: ProtocolType;
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) {
-    dlqLineCount = 0;
-  }
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    // Never let DLQ errors bubble up
-  }
-}

@@ -29,7 +29,7 @@ COPY packages/shared-types/ ./packages/shared-types/
 # Create a production-only deployment bundle.
 # pnpm deploy: installs prod deps only, resolves workspace:* by copying
 # packages/shared-types into node_modules/@nexus-hems/shared-types.
-RUN pnpm deploy --legacy --filter @nexus-hems/api --prod /tmp/api-deploy
+RUN pnpm deploy --legacy --filter @nexus-hems/api --prod /tmp/api-deploy && mkdir /tmp/api-data
 
 # ── Production stage (distroless) ────────────────────────────
 # gcr.io/distroless/nodejs24-debian13:nonroot — no shell, no package manager,
@@ -62,6 +62,9 @@ WORKDIR /app
 # pnpm deploy has already resolved workspace:* packages (shared-types included).
 # Use uid 65532 (distroless nonroot uid).
 COPY --chown=65532:65532 --from=build /tmp/api-deploy ./
+
+# Mount point of the Compose data volume. A new volume inherits the owner of this directory.
+COPY --chown=65532:65532 --from=build /tmp/api-data ./apps/api/data
 
 ENV NODE_ENV=production
 ENV ADAPTER_MODE=mock

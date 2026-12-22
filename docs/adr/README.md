@@ -53,5 +53,6 @@ its consequences.
 | [031](ADR-031-kubernetes-wal-deployment-contract.md) | Kubernetes WAL Deployment Contract | ✅ Accepted | 2026-11-09 | `verify-helm-wal-contract.mjs`; #452 |
 | [032](ADR-032-dependabot-ownership.md) | Dependabot ownership and pnpm version selection | ✅ Accepted | 2026-12-20 | ADR-027, #393, #430 |
 | [033](ADR-033-ocpp-csms-connection-liveness.md) | OCPP CSMS connection liveness and identity takeover | Proposed | 2026-12-22 | #389, #493 |
+| [034](ADR-034-durable-audit-storage.md) | One Data Directory for Audit Trails and Dead Letters | ⏳ Proposed | 2026-12-22 | #402; ADR-031; `verify-container-audit.sh` |
 
 _Legend: ✅ Accepted/in effect · 🔄 In progress · ⏳ Proposed or Deferred (open). See the root [`docs/README.md`](../README.md) for the project-wide status legend._

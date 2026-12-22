@@ -16,9 +16,7 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import {
   type AdapterHealth,
   energyDatapointSchema,
@@ -34,13 +32,14 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { resolveDataFile } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
   ProtocolCommandResult,
 } from '../protocol-command.js';
 import { HeatPumpModeValueSchema } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 import {
   classifyZ2mDevice,
   hasZ2mEnergyExpose,
@@ -48,17 +47,6 @@ import {
   type Z2mBridgeDevice,
   type Z2mDeviceMapping,
 } from './z2m-role-resolver.js';
-
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: ProtocolType;
-}
 
 export interface Zigbee2MQTTProtocolAdapterConfig {
   id: string;
@@ -166,7 +154,7 @@ export class Zigbee2MQTTProtocolAdapter implements IProtocolAdapter, IProtocolCo
         } catch (err) {
           recordAdapterError(this.id, this.protocol, 'parse_error');
           this.consecutiveErrors++;
-          writeToDLQ({
+          writeToProtocolDLQ({
             ts: Date.now(),
             source: topic,
             rawPayload: payload.toString('utf8').slice(0, 4096),
@@ -419,7 +407,7 @@ export class Zigbee2MQTTProtocolAdapter implements IProtocolAdapter, IProtocolCo
     });
 
     if (!datapoint.success) {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: input.friendlyName,
         rawPayload: String(input.value),
@@ -550,9 +538,7 @@ export function createZigbee2MQTTAdapterFromEnv(
   const brokerUrl = env.Z2M_BROKER_URL?.trim();
   if (!brokerUrl) return null;
 
-  const mapPath =
-    env.Z2M_DEVICE_MAP_PATH?.trim() ||
-    join(dirname(fileURLToPath(import.meta.url)), '../../data/z2m-device-map.json');
+  const mapPath = env.Z2M_DEVICE_MAP_PATH?.trim() || resolveDataFile('z2m-device-map.json', env);
 
   const mappings = deviceMappings ?? loadZ2mDeviceMappings(mapPath);
   if (mappings.length === 0) {
@@ -582,17 +568,4 @@ export function createZigbee2MQTTAdapterFromEnv(
   if (env.Z2M_EV_DEVICE?.trim()) adapterConfig.evDevice = env.Z2M_EV_DEVICE.trim();
 
   return new Zigbee2MQTTProtocolAdapter(adapterConfig);
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) return;
-  setImmediate(() => {
-    try {
-      mkdirSync(API_RUNTIME_DIR, { recursive: true });
-      appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-      dlqLineCount++;
-    } catch {
-      /* best-effort */
-    }
-  });
 }

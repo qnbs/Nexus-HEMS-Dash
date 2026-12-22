@@ -9,7 +9,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import {
   type AdapterHealth,
   type EnergyRole,
@@ -25,11 +24,9 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
 const MAX_RECONNECT_DELAY_MS = 60_000;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -228,7 +225,7 @@ export class KnxAdapter implements IProtocolAdapter {
     } catch (err) {
       this.consecutiveErrors++;
       recordAdapterError(this.id, this.protocol, 'parse');
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: this.config.wsUrl,
         rawPayload: String(data),
@@ -245,7 +242,7 @@ export class KnxAdapter implements IProtocolAdapter {
 
     const numeric = toNumericValue(telegram.value);
     if (numeric === null) {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: telegram.ga,
         rawPayload: JSON.stringify(telegram),
@@ -273,7 +270,7 @@ export class KnxAdapter implements IProtocolAdapter {
       this.lastSuccessMs = Date.now();
       this.consecutiveErrors = 0;
     } else {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: telegram.ga,
         rawPayload: JSON.stringify(candidate),
@@ -298,24 +295,3 @@ function toNumericValue(value: boolean | number | string): number | null {
 // ---------------------------------------------------------------------------
 // Dead-Letter Queue
 // ---------------------------------------------------------------------------
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol?: ProtocolType;
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) {
-    dlqLineCount = 0;
-  }
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    // Never let DLQ errors bubble up
-  }
-}

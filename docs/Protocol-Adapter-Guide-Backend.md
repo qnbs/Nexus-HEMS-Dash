@@ -226,23 +226,18 @@ private async reconnectWithBackoff(): Promise<void> {
 For MQTT adapters handling potentially malformed payloads:
 
 ```typescript
-import { appendFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
-const DLQ_PATH = join(import.meta.dirname, '../../data/dead-letter.ndjson');
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
-
-function writeToDLQ(entry: { ts: number; topic: string; rawPayload: string; error: string }): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) {
-    // Rotate — truncate and restart
-    // In production: move to dead-letter.ndjson.old-<timestamp>
-    dlqLineCount = 0;
-  }
-  appendFileSync(DLQ_PATH, JSON.stringify(entry) + '\n', 'utf8');
-  dlqLineCount++;
-}
+writeToProtocolDLQ({
+  ts: Date.now(),
+  source: topic,
+  rawPayload,
+  error: 'Invalid JSON',
+  protocol: this.protocol,
+});
 ```
+
+Use this shared writer instead of your own file access. It limits the number of lines and makes failed writes visible in the metrics and in `GET /api/health`.
 
 ---
 

@@ -37,6 +37,7 @@ import { createShellyWebhookRoutes } from './routes/shelly-webhook.routes.js';
 import { createSyncRoutes } from './routes/sync.routes.js';
 import { EnergyRouterService } from './services/EnergyRouterService.js';
 import { liveEnergyAggregator } from './services/LiveEnergyAggregator.js';
+import { initializeStorage } from './services/storage-health.js';
 import { TimeseriesService } from './services/TimeseriesService.js';
 import { setupWebSocket } from './ws/energy.ws.js';
 
@@ -53,6 +54,7 @@ export async function startServer(): Promise<void> {
   logAdapterModeStartup();
   logReadOnlyModeStartup();
   warnIfProductionBypass();
+  initializeStorage();
 
   // ─── Security Middleware ──────────────────────────────────────────
   configureCors(app);
