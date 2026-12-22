@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
-import { isScalar, LineCounter, parseAllDocuments, visit } from 'yaml';
+import { isAlias, isScalar, LineCounter, parseAllDocuments, visit } from 'yaml';
 
 const REPO_ROOT = process.cwd();
 const FULL_SHA_RE = /@[0-9a-f]{40}$/;
@@ -12,7 +12,8 @@ const FROM_LINE_RE = /^\s*FROM\s+(?:--[^\s]+\s+)*([^\s]+)(?:\s+AS\s+([^\s]+))?/i
 /**
  * Return unpinned third-party GitHub Action references found in workflow/action YAML text.
  * Uses a real YAML parser so flow mappings (`- { uses: ... }`) and quoted keys (`"uses": ...`)
- * are validated identically to plain block mappings.
+ * are validated identically to plain block mappings. Aliases are resolved first, and a `uses`
+ * value that does not resolve to a string is reported instead of skipped (fail closed).
  */
 export function findUnpinnedActions(yamlText, filePath) {
   const violations = [];
@@ -34,14 +35,20 @@ export function findUnpinnedActions(yamlText, filePath) {
 
     visit(doc, {
       Pair(_key, node) {
-        if (!isScalar(node.key) || node.key.value !== 'uses') return;
-        if (!isScalar(node.value) || typeof node.value.value !== 'string') return;
+        const key = isAlias(node.key) ? node.key.resolve(doc) : node.key;
+        if (!isScalar(key) || key.value !== 'uses') return;
 
-        const ref = node.value.value.trim();
-        if (ref.startsWith('./') || ref.startsWith('../')) return;
-
-        const offset = node.value.range?.[0] ?? 0;
+        const offset = node.value?.range?.[0] ?? node.key.range?.[0] ?? 0;
         const line = lineCounter.linePos(offset).line;
+
+        const value = isAlias(node.value) ? node.value.resolve(doc) : node.value;
+        if (!isScalar(value) || typeof value.value !== 'string') {
+          violations.push({ filePath, line, ref: '<unresolved>', reason: 'uses is not a string' });
+          return;
+        }
+
+        const ref = value.value.trim();
+        if (ref.startsWith('./') || ref.startsWith('../')) return;
 
         if (ref.startsWith('docker://')) {
           if (!SHA256_DIGEST_RE.test(ref)) {
@@ -134,6 +141,42 @@ describe('immutable pinning regression guard (#423)', () => {
       violations.map((v) => v.ref),
       ['actions/checkout@v4', 'actions/setup-node@v4', 'docker://busybox:1.36'],
     );
+  });
+
+  it('resolves YAML aliases before checking action references', () => {
+    const sample = [
+      'env:',
+      '  CHECKOUT: &checkout actions/checkout@v4',
+      '  PINNED: &pinned actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830',
+      '  KEY: &key uses',
+      'steps:',
+      '  - uses: *checkout',
+      '  - uses: *pinned',
+      '  - *key : actions/setup-node@v4',
+    ].join('\n');
+
+    assert.deepEqual(
+      findUnpinnedActions(sample, 'alias-fixture.yml').map(({ ref, line }) => ({ ref, line })),
+      [
+        { ref: 'actions/checkout@v4', line: 6 },
+        { ref: 'actions/setup-node@v4', line: 8 },
+      ],
+    );
+  });
+
+  it('reports uses values that cannot be resolved to a string', () => {
+    const samples = {
+      mapping: 'steps:\n  - uses: { name: actions/checkout@v4 }',
+      sequence: 'steps:\n  - uses: [actions/checkout@v4]',
+      empty: 'steps:\n  - uses:',
+      number: 'steps:\n  - uses: 42',
+      aliasToMapping: 'x: &a { name: actions/checkout@v4 }\nsteps:\n  - uses: *a',
+      unknownAlias: 'steps:\n  - uses: *missing',
+    };
+
+    for (const [name, sample] of Object.entries(samples)) {
+      assert.equal(findUnpinnedActions(sample, `${name}.yml`).length, 1, name);
+    }
   });
 
   it('detects unpinned Dockerfile FROM images while allowing stage references', () => {
