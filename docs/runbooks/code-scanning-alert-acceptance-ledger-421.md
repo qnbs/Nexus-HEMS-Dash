@@ -1,31 +1,41 @@
 # Code scanning alert acceptance ledger (#421)
 
-Template for **Wave B–G** disposition. Do not mark an alert **Fixed** until a **fresh accepted scan** on `main` confirms closure (or owner documents a narrow exception).
+Live-reconciled disposition table for **Wave B–G**. Do **not** mark an alert **Fixed** or **Closed** until a **fresh accepted scan** on `main` confirms closure (or the owner records an explicit approved exception in GitHub Security). Documented mitigations below are **compensating controls**, not confirmed alert closures.
 
-| alert_id | tool | rule | severity | main_sha | location | report_summary | exploitability | root_cause | fix_or_exception | PR | tests | analysis_id_time | github_state | reviewer | owner |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 208 | Scorecard | Token-Permissions | High | TBD | sbom-scan.yml | TBD | TBD | TBD | #422 / #434 | — | — | TBD | open | pending | maintainer |
-| 180 | Trivy | KSV034 / trusted registry | Medium | TBD | deployment-frontend.yaml | Static template scan | Low | Unrendered Helm template | #424 render-time + CI tests | TBD | verify-helm-trusted-registries.mjs | TBD | open | exception | maintainer |
-| 181 | Trivy | KSV034 / trusted registry | Medium | TBD | deployment-server.yaml | Static template scan | Low | Unrendered Helm template | #424 render-time + CI tests | TBD | verify-helm-trusted-registries.mjs | TBD | open | exception | maintainer |
-| … | … | … | … | … | … | … | … | … | … | … | … | … | open | pending | maintainer |
+**Last reconciled:** 2026-12-21 against authenticated `GET /repos/qnbs/Nexus-HEMS-Dash/code-scanning/alerts?state=open&per_page=100` (main HEAD `cec6ff7a`).
 
-## Batch status (owner-supplied 22 IDs)
+## Open Code-Scanning Alerts (13 total — none confirmed closed)
 
-| Status | Count |
-| --- | --- |
-| Mapped to issues | 22/22 (owner-supplied batch) |
-| Evidence-backed fix merged | 0/22 |
-| Dashboard **Code scanning** (2026-11-04 UI) | **37** open — full inventory pending |
-| Dashboard **Dependabot** (same UI) | **60** — separate from code-scanning ledger |
+| alert_id | tool | rule | severity | commit_sha | analysis_key | updated_at | location | root_cause / evidence | compensating_control_or_next_step | exception_status | tracking | reviewer | owner | github_state |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [289](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/289) | Semgrep OSS | `generic.nginx.security.possible-h2c-smuggling.possible-nginx-h2c-smuggling` | warning | `cec6ff7a` | `.github/workflows/security-full.yml:semgrep` | `2026-12-20T17:24:02Z` | `apps/web/nginx.conf:109` | `/ws` already enforces `if ($http_upgrade !~* "^websocket$") { return 400; }` and hardcodes `proxy_set_header Upgrade "websocket";` | Compensating control active in source; alert remains **open** until scanner clears or owner approves dismissal | pending maintainer | #421 | pending | maintainer | open |
+| [276](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/276) | CodeQL | `js/http-to-file-access` | medium | `cec6ff7a` | `.github/workflows/codeql.yml:analyze` | `2026-12-19T16:11:22Z` | `apps/api/src/data/command-audit.ts:56` | `AUDIT_PATH` is a hardcoded constant (`join(__dirname, '../../data', 'command-audit.ndjson')`); only serialized audit entries are appended | No user-controlled path; retain append-only NDJSON audit log; alert remains **open** | pending maintainer | #421 / #442 | pending | maintainer | open |
+| [247](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/247) | CodeQL | `js/http-to-file-access` | medium | `cec6ff7a` | `.github/workflows/codeql.yml:analyze` | `2026-12-19T16:11:22Z` | `apps/api/src/protocols/evcc/EvccAdapter.ts:396` | `DEAD_LETTER_QUEUE_PATH` is a hardcoded constant inside `API_RUNTIME_DIR`; only serialized DLQ entries are appended | No user-controlled path; retain bounded DLQ logging; alert remains **open** | pending maintainer | #421 | pending | maintainer | open |
+| [245](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/245) | CodeQL | `js/client-side-request-forgery` | medium | `cec6ff7a` | `.github/workflows/codeql.yml:analyze` | `2026-12-19T16:11:22Z` | `apps/web/src/core/adapter-worker.ts:354` | `fetchSunSpecModel()` enforces `isAllowedUrl(modelUrl)`, `redirect: 'error'`, and literal `SUNSPEC_MODELS` (`inverter`, `battery`, `meter`) allowlist | Hardened URL check + literal allowlist active; alert remains **open** | pending maintainer | #421 | pending | maintainer | open |
+| [264](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/264) | Trivy | `KSV-0021` | low | `cec6ff7a` | `.github/workflows/trivy-code-scanning.yml:trivy-helm-config` | `2026-11-04T20:46:39Z` | `templates/deployment-frontend.yaml:42` | `securityContext.runAsGroup` is `101` (nginx-unprivileged UID/GID); raising blindly breaks `/var/cache/nginx` ownership | Known `nginx-unprivileged` constraint; requires verified cache ownership before changing | pending maintainer | #424 | pending | maintainer | open |
+| [263](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/263) | Trivy | `KSV-0020` | low | `cec6ff7a` | `.github/workflows/trivy-code-scanning.yml:trivy-helm-config` | `2026-11-04T20:46:39Z` | `templates/deployment-frontend.yaml:42` | `securityContext.runAsUser` is `101` (nginx-unprivileged UID/GID); raising blindly breaks `/var/cache/nginx` ownership | Known `nginx-unprivileged` constraint; requires verified cache ownership before changing | pending maintainer | #424 | pending | maintainer | open |
+| [181](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/181) | Trivy | `KSV-0125` | medium | `a6ca1a77` | `.github/workflows/security-scan.yml:trivy` | `2026-04-14T01:40:31Z` | `helm/nexus-hems/templates/deployment-server.yaml:46` | Stale static template scan from historical workflow `security-scan.yml` | Render-time contract verified by `scripts/verify-helm-trusted-registries.mjs`; alert remains **open** until re-scan or owner disposition | pending maintainer | #424 | pending | maintainer | open |
+| [180](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/180) | Trivy | `KSV-0125` | medium | `a6ca1a77` | `.github/workflows/security-scan.yml:trivy` | `2026-04-14T01:40:31Z` | `helm/nexus-hems/templates/deployment-frontend.yaml:42` | Stale static template scan from historical workflow `security-scan.yml` | Render-time contract verified by `scripts/verify-helm-trusted-registries.mjs`; alert remains **open** until re-scan or owner disposition | pending maintainer | #424 | pending | maintainer | open |
+| [265](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/265) | Scorecard | `SASTID` | medium | `cec6ff7a` | `.github/workflows/scorecard.yml:scorecard` | `2026-12-20T11:12:20Z` | repository | Score 8/10 (`17/29` recent commits checked by SAST) | Improves as commits flow through CodeQL/Semgrep gates | none (active signal) | #421 | pending | maintainer | open |
+| [20](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/20) | Scorecard | `VulnerabilitiesID` | high | `cec6ff7a` | `.github/workflows/scorecard.yml:scorecard` | `2026-11-04T20:46:58Z` | repository | Score 0/10 (30 OSV advisories, primarily dev/build transitive; prod `pnpm audit --prod` clean) | Tracked under dependency remediation queue; not mitigated until OSV count drops | none (active finding) | #430 / #393 | pending | maintainer | open |
+| [17](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/17) | Scorecard | `CodeReviewID` | high | `cec6ff7a` | `.github/workflows/scorecard.yml:scorecard` | `2026-11-07T21:13:44Z` | repository | Score 9/10 (`20/21` approved changesets) | Governance / ruleset tightening | none (active policy signal) | #390 / #425 | pending | maintainer | open |
+| [16](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/16) | Scorecard | `CIIBestPracticesID` | low | `cec6ff7a` | `.github/workflows/scorecard.yml:scorecard` | `2026-03-16T13:17:53Z` | repository | Score 2/10 (badge status `InProgress`) | External OpenSSF Best Practices badge maintenance | none (active policy signal) | #425 | pending | maintainer | open |
+| [7](https://github.com/qnbs/Nexus-HEMS-Dash/security/code-scanning/7) | Scorecard | `BranchProtectionID` | high | `cec6ff7a` | `.github/workflows/scorecard.yml:scorecard` | `2026-04-13T07:16:09Z` | repository | Score 4/10 (admin enforcement, stale review dismissal, approvers, codeowners, last-push approval disabled on `main`) | Maintainer GitHub ruleset decision | none (active policy signal) | #390 / #425 | pending | maintainer | open |
 
-## Workflow health evidence (2026-11-05)
+## Summary Inventory (2026-12-21)
 
-| Check | Result |
-| --- | --- |
-| `Security Full` + ingest workflows on `main` @ `3bdca6f` | Runs `42047974425`, `42047974534`, `42047974501`, `42047974888` **success** — see [code-scanning-tool-health-421.md](code-scanning-tool-health-421.md) §10 |
-| Optional post-push ingest check | `scripts/verify-code-scanning-workflow-health.mjs` (manual; not part of Security Full gate) |
-| Agent `code-scanning/alerts` API | 403 (integration) |
-| Maintainer Security tab / Tool status | Still required for alert inventory + configuration banner |
-| Push CI / SBOM / Scorecard on `main` | Green on recent SHAs; **Tool status** may still show historical configuration errors until UI export |
+| Tool / Surface | Open Count | Confirmed Closed | Notes |
+| --- | --- | --- | --- |
+| Semgrep OSS | **1** | **0** | `#289` warning (compensating control active in `apps/web/nginx.conf`) |
+| CodeQL | **3** | **0** | `#276`, `#247`, `#245` medium (compensating controls active in source) |
+| Trivy | **4** | **0** | `#180`, `#181` medium (`KSV-0125`, stale `a6ca1a77` analysis); `#263`, `#264` low (`KSV-0020/0021`) |
+| OpenSSF Scorecard | **5** | **0** | `#7`, `#16`, `#17`, `#20`, `#265` |
+| **Total Code Scanning** | **13** | **0** | Down from 37 reported on 2026-11-04 |
+| Dependabot alerts (separate surface) | **29** | — | 23 high, 6 moderate (reported by git push hook; dev/tooling transitive) |
 
-Update rows as PRs land; never auto-dismiss from green CI alone.
+## Verification & Governance Rules
+
+- Authenticated `gh api` access to `code-scanning/alerts` is active (supersedes the 2026-11-05 note of `403`).
+- `exception_status: pending maintainer` indicates **no** owner-approved dismissal exists yet; compensating controls do **not** close an alert.
+- Optional post-push ingest check: `scripts/verify-code-scanning-workflow-health.mjs` (manual; not part of Security Full gate).
+- Re-check alert states after each accepted `main` scan; never auto-dismiss from green CI alone.
