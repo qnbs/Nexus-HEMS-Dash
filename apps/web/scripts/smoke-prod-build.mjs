@@ -69,6 +69,46 @@ async function assertMovingEnergyFlow(page) {
   await waitForFlow((flow) => flow !== '' && flow !== first, 'The energy flow does not change');
 }
 
+/**
+ * Static checks of the CSP in the built HTML shell.
+ */
+async function assertProductionCsp() {
+  // P2 / ADR-024: the production HTML shell must not ship dev-only localhost
+  // WebSocket origins in its CSP connect-src (they are inert but unnecessary
+  // attack surface for the hosted bundle). Fail fast before the browser run.
+  const indexHtml = await readFile(path.join(webRoot, outDir, 'index.html'), 'utf8');
+  const connectSrc = indexHtml.match(/connect-src[^;]*/)?.[0] ?? '';
+  if (/localhost|127\.0\.0\.1/.test(connectSrc)) {
+    throw new Error(
+      `Production index.html CSP connect-src contains localhost origins:\n${connectSrc}`,
+    );
+  }
+
+  const styleSrc = indexHtml.match(/style-src[^;]*/)?.[0] ?? '';
+  if (/unsafe-inline/.test(styleSrc)) {
+    throw new Error(
+      `Production index.html CSP style-src must not contain unsafe-inline (AUD-02):\n${styleSrc}`,
+    );
+  }
+  if (!/'nonce-/.test(styleSrc)) {
+    throw new Error(
+      `Production index.html CSP style-src must include a build nonce (AUD-02):\n${styleSrc}`,
+    );
+  }
+
+  // AUD-02 phase 2: Tauri desktop CSP must be nonce-aligned after sync-tauri-csp.
+  const { buildTauriProductionCsp, extractCspNonceFromIndexHtml, isTauriProductionCsp } =
+    await import('../tauri-csp.ts');
+  const nonce = extractCspNonceFromIndexHtml(indexHtml);
+  if (!nonce) {
+    throw new Error('Production index.html missing CSP nonce for Tauri CSP sync (AUD-02)');
+  }
+  const tauriCsp = buildTauriProductionCsp(nonce);
+  if (!isTauriProductionCsp(tauriCsp)) {
+    throw new Error(`Tauri production CSP validation failed (AUD-02):\n${tauriCsp}`);
+  }
+}
+
 async function main() {
   let server;
   let browser;
@@ -78,40 +118,7 @@ async function main() {
   let serverOutput = '';
 
   try {
-    // P2 / ADR-024: the production HTML shell must not ship dev-only localhost
-    // WebSocket origins in its CSP connect-src (they are inert but unnecessary
-    // attack surface for the hosted bundle). Fail fast before the browser run.
-    const indexHtml = await readFile(path.join(webRoot, outDir, 'index.html'), 'utf8');
-    const connectSrc = indexHtml.match(/connect-src[^;]*/)?.[0] ?? '';
-    if (/localhost|127\.0\.0\.1/.test(connectSrc)) {
-      throw new Error(
-        `Production index.html CSP connect-src contains localhost origins:\n${connectSrc}`,
-      );
-    }
-
-    const styleSrc = indexHtml.match(/style-src[^;]*/)?.[0] ?? '';
-    if (/unsafe-inline/.test(styleSrc)) {
-      throw new Error(
-        `Production index.html CSP style-src must not contain unsafe-inline (AUD-02):\n${styleSrc}`,
-      );
-    }
-    if (!/'nonce-/.test(styleSrc)) {
-      throw new Error(
-        `Production index.html CSP style-src must include a build nonce (AUD-02):\n${styleSrc}`,
-      );
-    }
-
-    // AUD-02 phase 2: Tauri desktop CSP must be nonce-aligned after sync-tauri-csp.
-    const { buildTauriProductionCsp, extractCspNonceFromIndexHtml, isTauriProductionCsp } =
-      await import('../tauri-csp.ts');
-    const nonce = extractCspNonceFromIndexHtml(indexHtml);
-    if (!nonce) {
-      throw new Error('Production index.html missing CSP nonce for Tauri CSP sync (AUD-02)');
-    }
-    const tauriCsp = buildTauriProductionCsp(nonce);
-    if (!isTauriProductionCsp(tauriCsp)) {
-      throw new Error(`Tauri production CSP validation failed (AUD-02):\n${tauriCsp}`);
-    }
+    await assertProductionCsp();
 
     // vite preview respects the production base path baked into the build.
     // Bind explicitly to the IPv4 host we poll — vite's default `localhost`
