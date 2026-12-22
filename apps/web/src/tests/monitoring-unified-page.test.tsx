@@ -42,6 +42,7 @@ vi.mock('../pages/MonitoringPage', () => ({
 
 const storeState = vi.hoisted(() => ({
   connected: true,
+  adapterMode: 'live',
   debugMode: false,
   updateSettings: vi.fn<(data: { debugMode?: boolean }) => void>(),
 }));
@@ -50,12 +51,14 @@ vi.mock('../store', () => ({
   useAppStoreShallow: (
     selector: (state: {
       connected: boolean;
+      adapterMode: string;
       settings: { debugMode: boolean };
       updateSettings: (data: { debugMode?: boolean }) => void;
     }) => unknown,
   ) =>
     selector({
       connected: storeState.connected,
+      adapterMode: storeState.adapterMode,
       settings: { debugMode: storeState.debugMode },
       updateSettings: storeState.updateSettings,
     }),
@@ -64,6 +67,7 @@ vi.mock('../store', () => ({
 describe('Monitoring unified page', () => {
   beforeEach(() => {
     storeState.connected = true;
+    storeState.adapterMode = 'live';
     storeState.debugMode = false;
     storeState.updateSettings.mockClear();
     panelControl.shouldThrow = false;
@@ -84,6 +88,19 @@ describe('Monitoring unified page', () => {
 
     expect(screen.getByText('common.disconnected')).toBeInTheDocument();
     expect(screen.getByText('monitoringUnified.systemDegraded')).toBeInTheDocument();
+  });
+
+  it('reports the simulation instead of a fault in demo mode', () => {
+    storeState.connected = false;
+    storeState.adapterMode = 'mock';
+    render(<MonitoringUnified />);
+
+    expect(screen.getByText('monitoringUnified.systemSimulation')).toBeInTheDocument();
+    expect(screen.getAllByText('mode.simulationBadge').length).toBeGreaterThan(0);
+    expect(screen.queryByText('monitoringUnified.systemDegraded')).not.toBeInTheDocument();
+    expect(screen.queryByText('common.disconnected')).not.toBeInTheDocument();
+    expect(screen.queryByText('0/5')).not.toBeInTheDocument();
+    expect(screen.queryByText('monitoringUnified.protocolKnx')).not.toBeInTheDocument();
   });
 
   it('shows summary cards while power user mode is off', () => {
