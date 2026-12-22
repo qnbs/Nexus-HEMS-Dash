@@ -34,6 +34,7 @@ function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
   let yieldWh = 0;
   const steps = Array.from({ length: STEPS_PER_DAY }, (_, step): EnergyData => {
     const hour = step * STEP_HOURS;
+    const tariffHour = Math.floor(hour);
     const pvPower = pvPowerAt(hour);
     const houseLoad = houseLoadAt(hour);
     const heatPumpPower =
@@ -72,9 +73,9 @@ function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
       priceCurrent:
         Math.round(
           (0.29 +
-            0.04 * peak(hour, 8, 1.5) +
-            0.09 * peak(hour, 19, 2) -
-            0.14 * peak(hour, 13, 2.5)) *
+            0.04 * peak(tariffHour, 8, 1.5) +
+            0.09 * peak(tariffHour, 19, 2) -
+            0.14 * peak(tariffHour, 13, 2.5)) *
             1_000,
         ) / 1_000,
     };

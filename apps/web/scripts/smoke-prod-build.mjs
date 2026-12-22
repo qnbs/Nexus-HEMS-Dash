@@ -51,6 +51,24 @@ async function waitForServer(target, timeoutMs = 60_000) {
   throw new Error(`Preview server did not become ready within ${timeoutMs}ms`);
 }
 
+/**
+ * The public demo must show the simulated energy flow, and its values must change.
+ */
+async function assertMovingEnergyFlow(page) {
+  const readFlow = () =>
+    page.locator('table.sr-only tr[data-sankey-source]').allTextContents().then(String);
+  const waitForFlow = async (isExpected, failure) => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const flow = await readFlow();
+      if (isExpected(flow)) return flow;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(failure);
+  };
+  const first = await waitForFlow((flow) => flow !== '', 'The demo shows no energy flow');
+  await waitForFlow((flow) => flow !== '' && flow !== first, 'The energy flow does not change');
+}
+
 async function main() {
   let server;
   let browser;
@@ -158,16 +176,7 @@ async function main() {
       throw new Error('React did not mount: #root is empty after networkidle');
     }
 
-    if (isDemo) {
-      const flowTable = 'table.sr-only tr[data-sankey-source]';
-      const readFlow = () => page.locator(flowTable).allTextContents();
-      await page.waitForSelector(flowTable, { state: 'attached', timeout: 15_000 });
-      const before = (await readFlow()).join();
-      await page.waitForTimeout(7_000);
-      if ((await readFlow()).join() === before) {
-        throw new Error('The simulated energy flow of the demo does not change');
-      }
-    }
+    if (isDemo) await assertMovingEnergyFlow(page);
 
     if (fatalErrors.length > 0) {
       throw new Error(`Uncaught runtime errors detected:\n${fatalErrors.join('\n')}`);

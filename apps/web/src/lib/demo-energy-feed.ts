@@ -6,17 +6,18 @@ import type { EnergyData } from '../types';
 import { resolveConnectionPresentation } from './adapter-mode';
 import { DEMO_START_STEP, getDemoEnergy, hasEnergyFlow } from './demo-data';
 
-/** A simulated day passes in twelve minutes. */
-const STEP_INTERVAL_MS = 3_000;
+/** A simulated day takes 24 minutes. Steps are longer than the 5 s announcement delay of the diagram. */
+const STEP_INTERVAL_MS = 6_000;
 
 /**
  * Plays the simulated day into the app store, where every page reads its values.
  * It never overwrites values from another source and leaves none of its own behind.
  * Controllers read the unified adapter model instead, so simulated values trigger no commands.
  *
+ * @param moving - `false` shows the first step as a still picture.
  * @returns a function that stops the demo and restores the previous values.
  */
-export function startDemoEnergyFeed(): () => void {
+export function startDemoEnergyFeed(moving = true): () => void {
   const before = useAppStore.getState();
   if (hasEnergyFlow(before.energyData)) return () => undefined;
 
@@ -25,11 +26,11 @@ export function startDemoEnergyFeed(): () => void {
   useAppStore.setState({ energyData: written, lastUpdated: Date.now() });
 
   const timer = setInterval(() => {
-    if (document.hidden) return;
     if (useAppStore.getState().energyData !== written) {
       stop();
       return;
     }
+    if (!moving || document.hidden) return;
     step += 1;
     written = getDemoEnergy(step);
     useAppStore.setState({ energyData: written, lastUpdated: Date.now() });
@@ -60,8 +61,10 @@ export function useDemoEnergyFeed(): void {
   const reducedMotion = useReducedMotion() || reducedMotionSetting;
   const serverWsConnected = useEnergyStoreBase((s) => s.serverWsConnected);
   const active =
-    resolveConnectionPresentation(connected, adapterMode, serverWsConnected) === 'simulation' &&
-    !reducedMotion;
+    resolveConnectionPresentation(connected, adapterMode, serverWsConnected) === 'simulation';
 
-  useEffect(() => (active ? startDemoEnergyFeed() : undefined), [active]);
+  useEffect(
+    () => (active ? startDemoEnergyFeed(!reducedMotion) : undefined),
+    [active, reducedMotion],
+  );
 }
