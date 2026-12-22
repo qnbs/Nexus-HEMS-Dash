@@ -257,6 +257,22 @@ describe('idempotency key audit', () => {
   });
 });
 
+describe('idempotency store failure', () => {
+  it('is recorded as not dispatched, not as an invalid request', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(modules.cache, 'claimHttpIdempotency').mockRejectedValue(new Error('store down'));
+    const token = await modules.jwt.signToken({ sub: 'operator-1', scope: 'readwrite' }, '1h');
+    const app = express().use(express.json()).use(modules.modbus.createModbusRoutes());
+    const response = await supertest(app)
+      .post('/api/modbus/write')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Idempotency-Key', 'k')
+      .send({ register: 'WChaMax', value: 1 });
+    expect(response.status).toBe(500);
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['rejected_dispatch']);
+  });
+});
+
 describe('Modbus write audit', () => {
   async function write(body: object, scope: 'read' | 'readwrite' = 'readwrite'): Promise<number> {
     const token = await modules.jwt.signToken({ sub: 'operator-3', scope }, '1h');
@@ -321,6 +337,18 @@ describe('WebSocket audit', () => {
       expect.objectContaining({ outcome: 'unknown', idempotencyKey: KEY, commandId: KEY }),
       expect.objectContaining({ outcome: 'duplicate', idempotencyKey: KEY, commandId: KEY }),
     ]);
+  });
+
+  it('answers with an unknown outcome when the ledger fails after the dispatch', async () => {
+    simulateLiveMode();
+    vi.spyOn(modules.ledger, 'completePhysicalCommandReplay').mockRejectedValue(new Error('disk'));
+    await expect(run()).resolves.toBeUndefined();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(socket.send).toHaveBeenLastCalledWith(expect.stringContaining('"outcome":"unknown"'));
+    expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted']);
+
+    await run();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing, records and answers when the ledger fails', async () => {

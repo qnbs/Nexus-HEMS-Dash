@@ -76,9 +76,9 @@ export function auditCommandRequest(
   };
 }
 
-/** Marks the request as a repeat. Does nothing on routes without a command audit. */
-export function markAuditedRepeat(res: Response): void {
-  audits.get(res)?.setStage('duplicate');
+/** For middleware that also serves routes without a command audit, where this does nothing. */
+export function setAuditStage(res: Response, outcome: CommandOutcome): void {
+  audits.get(res)?.setStage(outcome);
 }
 
 /** Runs `handler` and audits the request with `outcome` if the handler answers it. */

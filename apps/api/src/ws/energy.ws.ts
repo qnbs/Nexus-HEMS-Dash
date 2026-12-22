@@ -420,8 +420,25 @@ function buildLiveProtocolCommand(cmd: WSCommand): ProtocolCommandRequest {
   };
 }
 
-/** @internal Exported for unit tests (energy-ws.test.ts). */
-export async function handleWsCommand(
+/**
+ * Runs one command and never rejects: the socket handler does not wait for it, so an unhandled
+ * rejection would end the server. An error may come after the dispatch, so the outcome is unknown.
+ * @internal Exported for unit tests (energy-ws.test.ts).
+ */
+export async function handleWsCommand(...args: Parameters<typeof runWsCommand>): Promise<void> {
+  try {
+    await runWsCommand(...args);
+  } catch (error) {
+    logger.error('WebSocket command failed unexpectedly', { error: String(error) });
+    safeSend(args[0], {
+      type: 'ERROR',
+      error: 'Hardware command outcome unknown — do not retry without operator review',
+      outcome: 'unknown',
+    });
+  }
+}
+
+async function runWsCommand(
   ws: WebSocket,
   parsed: unknown,
   wsSubscriptions: WeakMap<WebSocket, Set<string>>,

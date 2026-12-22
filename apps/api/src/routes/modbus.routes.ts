@@ -122,7 +122,7 @@ export function createModbusRoutes(): Router {
     requireJWT,
     auditCommandRequest(describeWrite),
     auditStage('rejected_scope', requireScope('readwrite')),
-    auditStage('rejected_validation', idempotencyMiddleware),
+    auditStage('rejected_dispatch', idempotencyMiddleware),
     auditStage('rejected_readonly', requireNotReadOnly),
     (req: Request, res: Response) => {
       const audit = getRequestAudit(res);
