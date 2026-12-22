@@ -1,10 +1,10 @@
 /**
- * CommandAuditLog — Persists every hardware command the WebSocket gateway
- * receives, accepted or rejected, for forensics and compliance.
+ * CommandAuditLog — Persists every hardware command the API receives over WebSocket
+ * or REST, accepted or rejected, for forensics and compliance.
  *
  * Distinct from `audit-log.ts` (which records automated EnergyRouter decisions):
- * this captures *operator/client* commands and their outcome (validation,
- * scope, rate-limit) before they reach the mock data or live adapters.
+ * this captures *operator/client* commands and their outcome. Dispatched commands are
+ * recorded by `services/audited-command-dispatch.ts`, the only caller of the router.
  *
  * Storage: append-only NDJSON file (`apps/api/data/command-audit.ndjson`).
  * No native binary dependencies — pure Node.js fs module.
@@ -25,6 +25,10 @@ const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export type CommandOutcome =
   | 'accepted'
+  /** Dispatched, but whether the hardware acted on it is not known. */
+  | 'unknown'
+  /** Repeat of a command already handled or in progress; nothing was dispatched. */
+  | 'duplicate'
   | 'rejected_validation'
   | 'rejected_dispatch'
   | 'rejected_scope'
@@ -33,14 +37,19 @@ export type CommandOutcome =
 
 export interface CommandAuditEntry {
   ts: number;
+  /** Unique per entry. Like all optional fields, absent in lines written by older versions. */
+  eventId?: string | undefined;
+  commandId?: string | undefined;
+  idempotencyKey?: string | undefined;
   clientId: string;
   scope: JWTScope;
   commandType: string;
   value: number | string | boolean | null;
   outcome: CommandOutcome;
   reason?: string | undefined;
-  /** Optional target adapter id specified by the caller (CID-002 correlation). */
+  /** Adapter that handled the command, else the one the caller asked for (CID-002). */
   targetAdapterId?: string | undefined;
+  chargePointId?: string | undefined;
   /** Effective ADAPTER_MODE at execution time ('mock' | 'live'). */
   mode: string;
 }

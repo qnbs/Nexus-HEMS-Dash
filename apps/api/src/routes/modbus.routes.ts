@@ -24,11 +24,11 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
 import { isReadOnlyMode } from '../config/read-only-mode.js';
-import { writeCommandAuditEntry } from '../data/command-audit.js';
 import { mockData } from '../data/mock-data.js';
 import { type JWTScope, requireJWT, requireScope } from '../middleware/auth.js';
 import { idempotencyMiddleware } from '../middleware/idempotency.js';
 import { requireNotReadOnly } from '../middleware/require-not-read-only.js';
+import { recordCommandAudit } from '../services/audited-command-dispatch.js';
 
 type ModelName = 'common' | 'inverter' | 'battery' | 'meter';
 
@@ -104,15 +104,13 @@ function audit(
   reason?: string,
 ): void {
   const payload = res.locals.jwtPayload as { sub?: string; scope?: string } | undefined;
-  writeCommandAuditEntry({
-    ts: Date.now(),
+  recordCommandAudit({
     clientId: payload?.sub ?? 'unknown',
     scope: (payload?.scope as JWTScope) ?? 'read',
     commandType,
     value,
     outcome,
     reason,
-    mode: getEffectiveAdapterMode(),
   });
 }
 
