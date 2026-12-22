@@ -2,12 +2,75 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
-import { isAlias, isScalar, LineCounter, parseAllDocuments, visit } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq, LineCounter, parseAllDocuments } from 'yaml';
 
 const REPO_ROOT = process.cwd();
 const FULL_SHA_RE = /@[0-9a-f]{40}$/;
 const SHA256_DIGEST_RE = /@sha256:[0-9a-f]{64}$/;
 const FROM_LINE_RE = /^\s*FROM\s+(?:--[^\s]+\s+)*([^\s]+)(?:\s+AS\s+([^\s]+))?/i;
+
+const deref = (node, doc) => (isAlias(node) ? node.resolve(doc) : node);
+
+/** The pair stored under `name`, with aliased keys resolved. */
+function findPair(map, name, doc) {
+  return map.items.find((pair) => {
+    const key = deref(pair.key, doc);
+    return isScalar(key) && key.value === name;
+  });
+}
+
+/**
+ * Collect the `uses` values GitHub reads as action references: `jobs.<id>.uses`,
+ * `jobs.<id>.steps[*].uses` and `runs.steps[*].uses` (a bare top-level `steps` list is accepted
+ * for fragments). A `uses` key anywhere else, such as in `env` or `inputs`, is only a name.
+ * A container that is not a readable map or list is returned itself, so it gets reported.
+ */
+function findActionReferences(doc) {
+  const found = [];
+
+  const readUses = (map) => {
+    const pair = findPair(map, 'uses', doc);
+    if (pair) found.push({ node: pair.value, owner: pair.key });
+  };
+  const readSteps = (map) => {
+    const pair = findPair(map, 'steps', doc);
+    if (!pair) return;
+    const steps = deref(pair.value, doc);
+    if (!isSeq(steps)) {
+      found.push({ node: pair.value, owner: pair.key });
+      return;
+    }
+    for (const item of steps.items) {
+      const step = deref(item, doc);
+      if (isMap(step)) readUses(step);
+      else found.push({ node: item, owner: pair.key });
+    }
+  };
+  const readMap = (map, name, read) => {
+    const pair = findPair(map, name, doc);
+    if (!pair) return;
+    const value = deref(pair.value, doc);
+    if (isMap(value)) read(value);
+    else found.push({ node: pair.value, owner: pair.key });
+  };
+
+  const root = deref(doc.contents, doc);
+  if (!isMap(root)) return found;
+  readSteps(root);
+  readMap(root, 'runs', readSteps);
+  readMap(root, 'jobs', (jobs) => {
+    for (const pair of jobs.items) {
+      const job = deref(pair.value, doc);
+      if (!isMap(job)) {
+        found.push({ node: pair.value, owner: pair.key });
+        continue;
+      }
+      readUses(job);
+      readSteps(job);
+    }
+  });
+  return found;
+}
 
 /**
  * Return unpinned third-party GitHub Action references found in workflow/action YAML text.
@@ -33,38 +96,50 @@ export function findUnpinnedActions(yamlText, filePath) {
       continue;
     }
 
-    visit(doc, {
-      Pair(_key, node) {
-        const key = isAlias(node.key) ? node.key.resolve(doc) : node.key;
-        if (!isScalar(key) || key.value !== 'uses') return;
+    for (const { node, owner } of findActionReferences(doc)) {
+      const offset = node?.range?.[0] ?? owner.range?.[0] ?? 0;
+      const line = lineCounter.linePos(offset).line;
+      const value = deref(node, doc);
+      if (!isScalar(value) || typeof value.value !== 'string') {
+        violations.push({ filePath, line, ref: '<unresolved>', reason: 'uses is not a string' });
+        continue;
+      }
 
-        const offset = node.value?.range?.[0] ?? node.key.range?.[0] ?? 0;
-        const line = lineCounter.linePos(offset).line;
+      const ref = value.value.trim();
+      if (ref.startsWith('./') || ref.startsWith('../')) continue;
 
-        const value = isAlias(node.value) ? node.value.resolve(doc) : node.value;
-        if (!isScalar(value) || typeof value.value !== 'string') {
-          violations.push({ filePath, line, ref: '<unresolved>', reason: 'uses is not a string' });
-          return;
+      if (ref.startsWith('docker://')) {
+        if (!SHA256_DIGEST_RE.test(ref)) {
+          violations.push({ filePath, line, ref, reason: 'missing @sha256 digest' });
         }
+        continue;
+      }
 
-        const ref = value.value.trim();
-        if (ref.startsWith('./') || ref.startsWith('../')) return;
-
-        if (ref.startsWith('docker://')) {
-          if (!SHA256_DIGEST_RE.test(ref)) {
-            violations.push({ filePath, line, ref, reason: 'missing @sha256 digest' });
-          }
-          return;
-        }
-
-        if (!FULL_SHA_RE.test(ref)) {
-          violations.push({ filePath, line, ref, reason: 'missing 40-char commit SHA' });
-        }
-      },
-    });
+      if (!FULL_SHA_RE.test(ref)) {
+        violations.push({ filePath, line, ref, reason: 'missing 40-char commit SHA' });
+      }
+    }
   }
 
   return violations;
+}
+
+/** Join continued lines into whole instructions, keeping the line each one starts on. */
+function readDockerInstructions(dockerfileText) {
+  const instructions = [];
+  let pending = null;
+  for (const [index, line] of dockerfileText.split(/\r?\n/).entries()) {
+    // Docker drops comment and blank lines, also in the middle of an instruction.
+    if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
+    pending ??= { line: index + 1, text: '' };
+    const continued = /\\\s*$/.test(line);
+    pending.text += continued ? line.replace(/\\\s*$/, ' ') : line;
+    if (continued) continue;
+    instructions.push(pending);
+    pending = null;
+  }
+  if (pending) instructions.push(pending);
+  return instructions;
 }
 
 /**
@@ -73,19 +148,18 @@ export function findUnpinnedActions(yamlText, filePath) {
 export function findUnpinnedDockerFromImages(dockerfileText, filePath) {
   const violations = [];
   const stages = new Set();
-  const lines = dockerfileText.split(/\r?\n/);
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line.trimStart().startsWith('#')) continue;
-    const match = FROM_LINE_RE.exec(line);
+  for (const { line, text } of readDockerInstructions(dockerfileText)) {
+    const match = FROM_LINE_RE.exec(text);
     if (!match) continue;
 
     const image = match[1];
     const stageAlias = match[2];
 
-    if (!stages.has(image.toLowerCase()) && !SHA256_DIGEST_RE.test(image)) {
-      violations.push({ filePath, line: i + 1, image, reason: 'missing @sha256 digest' });
+    // `scratch` is Docker's reserved empty base, not an image that could carry a digest.
+    const isExternal = image !== 'scratch' && !stages.has(image.toLowerCase());
+    if (isExternal && !SHA256_DIGEST_RE.test(image)) {
+      violations.push({ filePath, line, image, reason: 'missing @sha256 digest' });
     }
 
     if (stageAlias) {
@@ -179,6 +253,54 @@ describe('immutable pinning regression guard (#423)', () => {
     }
   });
 
+  it('checks only the places where GitHub reads an action reference', () => {
+    const workflow = [
+      'env: { uses: cache }',
+      'jobs:',
+      '  call:',
+      '    uses: octo/repo/.github/workflows/ci.yml@main',
+      '  build:',
+      '    env: { uses: cache }',
+      '    steps: &steps',
+      '      - uses: actions/checkout@v4',
+      '        with: { uses: cache }',
+      '  again:',
+      '    steps: *steps',
+    ].join('\n');
+    assert.deepEqual(
+      findUnpinnedActions(workflow, 'workflow.yml').map(({ ref, line }) => ({ ref, line })),
+      [
+        { ref: 'octo/repo/.github/workflows/ci.yml@main', line: 4 },
+        { ref: 'actions/checkout@v4', line: 8 },
+        { ref: 'actions/checkout@v4', line: 8 },
+      ],
+    );
+
+    const action = [
+      'inputs:',
+      '  uses: { description: any name is allowed here }',
+      'runs:',
+      '  using: composite',
+      '  steps:',
+      '    - uses: actions/cache@v4',
+    ].join('\n');
+    assert.deepEqual(
+      findUnpinnedActions(action, 'action.yml').map(({ ref }) => ref),
+      ['actions/cache@v4'],
+    );
+  });
+
+  it('reports jobs and steps it cannot read instead of skipping them', () => {
+    const samples = ['jobs: *missing', 'jobs:\n  a: *missing', 'jobs:\n  a:\n    steps: *missing'];
+    for (const sample of samples) {
+      assert.deepEqual(
+        findUnpinnedActions(sample, 'fixture.yml').map(({ ref }) => ref),
+        ['<unresolved>'],
+        sample,
+      );
+    }
+  });
+
   it('detects unpinned Dockerfile FROM images while allowing stage references', () => {
     const sample = [
       'FROM node:24.22.2-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS build',
@@ -189,6 +311,28 @@ describe('immutable pinning regression guard (#423)', () => {
     const violations = findUnpinnedDockerFromImages(sample, 'Dockerfile.fixture');
     assert.equal(violations.length, 1);
     assert.equal(violations[0].image, 'nginxinc/nginx-unprivileged:1.31.4-alpine-slim');
+  });
+
+  it('reads continued FROM instructions and accepts scratch', () => {
+    const digest = `sha256:${'a'.repeat(64)}`;
+    const sample = [
+      `FROM node:24@${digest} \\`,
+      '  # a comment inside the instruction',
+      '  AS build',
+      'FROM build AS test',
+      'FROM scratch AS empty',
+      'FROM empty',
+      'FROM \\',
+      '  alpine:3.20',
+    ].join('\n');
+
+    assert.deepEqual(
+      findUnpinnedDockerFromImages(sample, 'Dockerfile.fixture').map(({ image, line }) => ({
+        image,
+        line,
+      })),
+      [{ image: 'alpine:3.20', line: 7 }],
+    );
   });
 
   it('all repository workflows and composite actions pin third-party uses by full SHA', () => {
