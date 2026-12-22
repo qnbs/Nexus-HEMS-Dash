@@ -7,6 +7,7 @@ import { buildAlertRules } from '../data/alertRules';
 import { buildEventLog } from '../data/eventLog';
 import { buildMetricCards } from '../data/metricCards';
 import { calculateStatuses, generateSystemLoadHistory } from '../utils';
+import { useConnectionHealth } from './useConnectionHealth';
 
 // Derive the slice directly from the store's `EnergyData` type so a rename or
 // removal of any field surfaces here as a type error rather than silent drift.
@@ -73,6 +74,7 @@ export function useMonitoringData() {
     energyData: s.energyData,
     connected: s.connected,
   }));
+  const { isDegraded } = useConnectionHealth();
   const { families, health, lastUpdated, error } = useMetrics(5000);
 
   const get = (name: string, labels?: Record<string, string>) =>
@@ -106,7 +108,7 @@ export function useMonitoringData() {
   const alertRules = buildAlertRules(t, {
     gridPower: metrics.gridPower,
     batterySoC: metrics.batterySoC,
-    connected,
+    connected: !isDegraded,
     price: metrics.price,
     voltage: metrics.voltage,
     pvPower: metrics.pvPower,
