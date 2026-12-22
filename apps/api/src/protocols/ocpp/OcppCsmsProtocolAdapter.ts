@@ -237,6 +237,9 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
   private readonly liveness: OcppLivenessProbe;
   private wss: WebSocketServer | null = null;
   private server: Server | null = null;
+  private connecting: Promise<void> | undefined;
+  /** Settles when the listener reports closed; kept so a repeated disconnect() waits for it too. */
+  private serverClosed: Promise<void> | undefined;
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   private listening = false;
   private lastSuccessMs: number | undefined;
@@ -278,7 +281,14 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
 
   async connect(): Promise<void> {
     if (this.listening) return;
+    if (this.server) throw new Error('OCPP CSMS listener is still shutting down');
+    this.connecting ??= this.listen().finally(() => {
+      this.connecting = undefined;
+    });
+    await this.connecting;
+  }
 
+  private async listen(): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       // Own HTTP server, so disconnect() can also close peers that never upgraded.
       const server = createServer((_req, res) => {
@@ -496,9 +506,12 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
    * handshake are terminated; if the listener still does not close, this rejects.
    */
   async disconnect(): Promise<void> {
+    // A listener that is still opening would otherwise come up after this returns.
+    await this.connecting?.catch(() => undefined);
     const wss = this.wss;
     const server = this.server;
     if (!wss || !server) return;
+    this.listening = false;
 
     this.emitter.emit('destroy');
     this.emitter.removeAllListeners();
@@ -507,9 +520,11 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
     this.heartbeatTimer = undefined;
     this.liveness.abortAll();
 
-    const closed = new Promise<void>((resolve) => {
+    // Waits for every TCP connection, including those upgraded to WebSocket.
+    this.serverClosed ??= new Promise<void>((resolve) => {
       server.close(() => resolve());
     });
+    const closed = this.serverClosed;
     wss.close();
     for (const ws of [...wss.clients]) {
       this.forgetConnection(ws);
@@ -524,13 +539,13 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       released = await settlesWithin(closed, DISCONNECT_SERVER_DRAIN_MS);
     }
 
-    this.wss = null;
-    this.server = null;
-    this.listening = false;
     if (!released) {
       recordAdapterError(this.id, this.protocol, 'shutdown');
       throw new Error('OCPP CSMS listener did not close within the shutdown limit');
     }
+    this.wss = null;
+    this.server = null;
+    this.serverClosed = undefined;
   }
 
   async healthCheck(): Promise<AdapterHealth> {

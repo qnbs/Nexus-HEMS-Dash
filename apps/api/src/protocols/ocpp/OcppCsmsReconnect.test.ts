@@ -5,9 +5,10 @@
  * open for the server, but the station answers neither pings nor calls.
  */
 
-import { connect as connectTcp } from 'node:net';
+import type { Server } from 'node:http';
+import { connect as connectTcp, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import WebSocket from 'ws';
+import WebSocket, { type WebSocketServer } from 'ws';
 import {
   OcppCsmsProtocolAdapter,
   type OcppCsmsProtocolAdapterConfig,
@@ -249,6 +250,60 @@ describe('OCPP CSMS command outcome', () => {
 });
 
 describe('OCPP CSMS shutdown (#389)', () => {
+  /** The gateway's own listener; only the shutdown tests need to look behind the public API. */
+  const internals = () => adapter as unknown as { server: Server; wss: WebSocketServer };
+
+  it('stays closed when it is disconnected while still connecting', async () => {
+    adapter = new OcppCsmsProtocolAdapter({ id: 'early-stop', host: '127.0.0.1', port: 0 });
+    const connecting = adapter.connect();
+    await adapter.disconnect();
+    await connecting;
+
+    expect(adapter.getBoundPort()).toBeUndefined();
+    expect((await adapter.healthCheck()).status).toBe('offline');
+  });
+
+  it('has destroyed the socket of a station that never answers the closing handshake', async () => {
+    await startCsms();
+    makeHalfOpen(await openStation('CP-STALLED'));
+    const sockets = [...internals().wss.clients].map(
+      (ws) => (ws as unknown as { _socket: Socket })._socket,
+    );
+    expect(sockets.map((socket) => socket.destroyed)).toEqual([false]);
+
+    await adapter.disconnect();
+    expect(sockets.map((socket) => socket.destroyed)).toEqual([true]);
+  }, 10_000);
+
+  it('does not report success on a retry while the listener is still open', async () => {
+    await startCsms();
+    const { server } = internals();
+    const realClose = server.close.bind(server);
+    let onClosed: ((err?: Error) => void) | undefined;
+    vi.spyOn(server, 'close').mockImplementationOnce((callback) => {
+      onClosed = callback;
+      return server;
+    });
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const first = expect(adapter.disconnect()).rejects.toThrow('did not close');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await first;
+    vi.useRealTimers();
+    await expect(adapter.connect()).rejects.toThrow('still shutting down');
+
+    let retried = false;
+    const retry = adapter.disconnect().then(() => {
+      retried = true;
+    });
+    await settle(50);
+    expect(retried).toBe(false);
+
+    realClose(onClosed);
+    await retry;
+    expect(adapter.getBoundPort()).toBeUndefined();
+  });
+
   it('leaves no heartbeat or probe timer behind when it stops during a check', async () => {
     const probeMs = 4_321;
     const intervals = vi.spyOn(globalThis, 'setInterval');
