@@ -339,16 +339,26 @@ describe('WebSocket audit', () => {
     ]);
   });
 
-  it('answers with an unknown outcome when the ledger fails after the dispatch', async () => {
+  it.each([
+    ['can', false],
+    ['cannot', true],
+  ])('never repeats a dispatch whose result was lost and %s be marked', async (_name, down) => {
     simulateLiveMode();
     vi.spyOn(modules.ledger, 'completePhysicalCommandReplay').mockRejectedValue(new Error('disk'));
+    if (down) {
+      vi.spyOn(modules.ledger, 'markPhysicalCommandUnknown').mockRejectedValue(new Error('disk'));
+    }
     await expect(run()).resolves.toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
     expect(socket.send).toHaveBeenLastCalledWith(expect.stringContaining('"outcome":"unknown"'));
     expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted']);
 
+    // Still blocked long after an ordinary entry has expired.
+    const later = Date.now() + 23 * 60 * 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
     await run();
     expect(send).toHaveBeenCalledTimes(1);
+    expect(entries.at(-1)).toMatchObject({ outcome: 'duplicate' });
   });
 
   it('sends nothing, records and answers when the ledger fails', async () => {

@@ -422,7 +422,7 @@ function buildLiveProtocolCommand(cmd: WSCommand): ProtocolCommandRequest {
 
 /**
  * Runs one command and never rejects: the socket handler does not wait for it, so an unhandled
- * rejection would end the server. An error may come after the dispatch, so the outcome is unknown.
+ * rejection would end the server.
  * @internal Exported for unit tests (energy-ws.test.ts).
  */
 export async function handleWsCommand(...args: Parameters<typeof runWsCommand>): Promise<void> {
@@ -430,12 +430,22 @@ export async function handleWsCommand(...args: Parameters<typeof runWsCommand>):
     await runWsCommand(...args);
   } catch (error) {
     logger.error('WebSocket command failed unexpectedly', { error: String(error) });
-    safeSend(args[0], {
-      type: 'ERROR',
-      error: 'Hardware command outcome unknown — do not retry without operator review',
-      outcome: 'unknown',
-    });
+    safeSend(args[0], { type: 'ERROR', error: 'Command failed unexpectedly' });
   }
+}
+
+/** The command may have reached the device, so a repeat with the same key must stay blocked. */
+async function reportLostResult(ws: WebSocket, key: string, error: unknown): Promise<void> {
+  logger.error('Result of a WebSocket command was lost', { error: String(error) });
+  await markPhysicalCommandUnknown(key, key, 409, { outcome: 'unknown' }).catch((reason) => {
+    // The pending claim lives as long as an unknown one and blocks the repeat as well.
+    logger.error('Command could not be marked as unknown', { error: String(reason) });
+  });
+  safeSend(ws, {
+    type: 'ERROR',
+    error: 'Hardware command outcome unknown — do not retry without operator review',
+    outcome: 'unknown',
+  });
 }
 
 async function runWsCommand(
@@ -525,7 +535,7 @@ async function runWsCommand(
       wss,
       liveAggregator,
       idempotencyKey,
-    );
+    ).catch((error: unknown) => reportLostResult(ws, idempotencyKey, error));
     return;
   }
 
