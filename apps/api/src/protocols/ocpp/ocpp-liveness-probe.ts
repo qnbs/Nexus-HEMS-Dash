@@ -18,6 +18,7 @@ export class OcppLivenessProbe {
 
     let finish: (result: ProbeResult) => void = () => undefined;
     const result = new Promise<ProbeResult>((resolve) => {
+      let settled = false;
       const onAlive = (): void => finish('alive');
       const onClose = (): void => finish('dead');
       const timer = setTimeout(() => {
@@ -25,6 +26,9 @@ export class OcppLivenessProbe {
         setImmediate(() => finish('dead'));
       }, this.timeoutMs);
       finish = (outcome) => {
+        // The deferred timeout can run after an answer, when a newer probe may own the map entry.
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         ws.off('pong', onAlive);
         ws.off('message', onAlive);

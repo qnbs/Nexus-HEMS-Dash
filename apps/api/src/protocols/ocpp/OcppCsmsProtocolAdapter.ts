@@ -17,6 +17,7 @@
  * Security: SP0 (plain WS) only in this pass; SP3 mTLS tracked as HIGH-12.
  */
 
+import { randomInt } from 'node:crypto';
 import EventEmitter from 'node:events';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, STATUS_CODES } from 'node:http';
@@ -250,7 +251,8 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
   private readonly emitter = new EventEmitter();
   private readonly outboundPending = new Map<string, OutboundPending>();
   private outboundMessageId = 0;
-  private remoteStartIdCounter = 0;
+  /** Random start, so ids do not repeat after a restart while a station still remembers them. */
+  private remoteStartIdCounter = randomInt(0x7fff_ffff);
 
   constructor(config: OcppCsmsProtocolAdapterConfig) {
     this.config = {

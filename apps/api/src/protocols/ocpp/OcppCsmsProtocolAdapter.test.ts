@@ -881,7 +881,8 @@ describe('OcppCsmsProtocolAdapter', () => {
       expect(receivedIds).toHaveLength(2);
       expect(Number.isInteger(receivedIds[0])).toBe(true);
       expect(Number.isInteger(receivedIds[1])).toBe(true);
-      expect(receivedIds[0]).toBeGreaterThan(0);
+      // A fixed first value would repeat after every restart of the CSMS.
+      expect(receivedIds[0]).toBeGreaterThan(1);
       expect(receivedIds[0]).toBeLessThanOrEqual(0x7fff_ffff);
       expect(receivedIds[1]).toBe(receivedIds[0]! + 1);
 

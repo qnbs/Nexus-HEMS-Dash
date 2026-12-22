@@ -179,7 +179,8 @@ export class OCPP21Adapter extends BaseAdapter {
 
   private ws: WebSocket | null = null;
   private msgCounter = 0;
-  private remoteStartIdCounter = 0;
+  /** Random start, so ids do not repeat after a reload while a station still remembers them. */
+  private remoteStartIdCounter = crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1;
   private pendingCalls: Map<string, PendingCall> = new Map();
   private stationId: string;
   /** Security profile — drives TLS, Basic Auth, and mTLS validation in _connect() */

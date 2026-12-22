@@ -52,8 +52,9 @@ describe('OCPP21Adapter remoteStartId lifecycle (CID-006)', () => {
     expect(first[2]).toBe('RequestStartTransaction');
     expect(second[2]).toBe('RequestStartTransaction');
     expect(Number.isInteger(first[3].remoteStartId)).toBe(true);
-    expect(first[3].remoteStartId).toBe(1);
-    expect(second[3].remoteStartId).toBe(2);
+    // A fixed first value would repeat after every page reload.
+    expect(first[3].remoteStartId).toBeGreaterThan(1);
+    expect(second[3].remoteStartId).toBe(first[3].remoteStartId + 1);
     expect(second[3].remoteStartId).toBeLessThanOrEqual(0x7fff_ffff);
 
     internal.cleanupPendingCalls();
@@ -84,7 +85,8 @@ describe('OCPP21Adapter remoteStartId lifecycle (CID-006)', () => {
 
     const ws1 = createMockSocket();
     internal.ws = ws1;
-    const inFlight = adapter.call('RequestStartTransaction', { evseId: 1, remoteStartId: 1 });
+    internal.remoteStartIdCounter = 41;
+    const inFlight = adapter.call('RequestStartTransaction', { evseId: 1, remoteStartId: 41 });
     const firstMsgId = (JSON.parse(ws1.sent[0]!) as [number, string])[1];
 
     internal.cleanupPendingCalls();
@@ -103,7 +105,7 @@ describe('OCPP21Adapter remoteStartId lifecycle (CID-006)', () => {
     ];
 
     expect(secondCall[1]).not.toBe(firstMsgId);
-    expect(secondCall[3].remoteStartId).toBe(1);
+    expect(secondCall[3].remoteStartId).toBe(42);
 
     // Late response for stale messageId must not resolve or disturb the new pending call
     internal.handleMessage([3, firstMsgId, { status: 'Accepted' }]);
