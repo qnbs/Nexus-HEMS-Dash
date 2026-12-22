@@ -72,6 +72,23 @@ describe('demo energy feed', () => {
     expect(energy()).toEqual({ ...initial.energyData, pvPower: 4_321 });
   });
 
+  it('recognises values from another source that equal the simulated ones', () => {
+    renderHook(() => useDemoEnergyFeed());
+    const { pvPower } = energy();
+    act(() => useAppStore.getState().setEnergyData({ pvPower }));
+    expect(energy()).toEqual({ ...initial.energyData, pvPower });
+    act(() => vi.advanceTimersByTime(18_000));
+    expect(energy()).toEqual({ ...initial.energyData, pvPower });
+  });
+
+  it('keeps incoming values that equal simulated ones next to different ones', () => {
+    renderHook(() => useDemoEnergyFeed());
+    const { pvPower } = energy();
+    act(() => useAppStore.getState().setEnergyData({ pvPower, houseLoad: 987 }));
+    expect(energy()).toEqual({ ...initial.energyData, pvPower, houseLoad: 987 });
+    expect(useAppStore.getState().setEnergyData).toBe(initial.setEnergyData);
+  });
+
   it('shows every page a still picture when motion is reduced', () => {
     const { settings } = useAppStore.getState();
     useAppStore.setState({ settings: { ...settings, reducedMotion: true } });

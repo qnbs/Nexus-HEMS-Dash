@@ -2,7 +2,6 @@ import { useReducedMotion } from 'motion/react';
 import { useEffect } from 'react';
 import { useEnergyStoreBase } from '../core/useEnergyStore';
 import { useAppStore } from '../store';
-import type { EnergyData } from '../types';
 import { resolveConnectionPresentation } from './adapter-mode';
 import { DEMO_START_STEP, getDemoEnergy, hasEnergyFlow } from './demo-data';
 
@@ -18,50 +17,40 @@ export function isDemoEnergyActive(): boolean {
 
 /**
  * Plays the simulated day into the app store, where every page reads its values.
- * It stops as soon as another source writes and leaves none of its own values behind.
+ * The first write from another source ends it: the previous values return, then the write applies.
  *
  * @param moving - `false` shows the first step as a still picture.
  * @returns a function that stops the demo and restores the previous values.
  */
 export function startDemoEnergyFeed(moving = true): () => void {
-  const before = useAppStore.getState();
-  if (hasEnergyFlow(before.energyData)) return () => undefined;
+  const { energyData, lastUpdated, setEnergyData } = useAppStore.getState();
+  if (hasEnergyFlow(energyData)) return () => undefined;
 
   let step = DEMO_START_STEP;
-  let written: EnergyData = getDemoEnergy(step);
-  const write = (energyData: EnergyData): void => {
-    written = energyData;
-    useAppStore.setState({ energyData, lastUpdated: Date.now() });
+  const show = (): void => {
+    useAppStore.setState({ energyData: getDemoEnergy(step), lastUpdated: Date.now() });
   };
-  running = true;
-  write(written);
-
-  const unsubscribe = useAppStore.subscribe(({ energyData }) => {
-    if (energyData !== written) stop();
-  });
   const timer = setInterval(() => {
     if (!moving || document.hidden) return;
     step += 1;
-    write(getDemoEnergy(step));
+    show();
   }, STEP_INTERVAL_MS);
 
-  function stop(): void {
+  const stop = (): void => {
     if (!running) return;
     running = false;
-    unsubscribe();
     clearInterval(timer);
-    const { energyData } = useAppStore.getState();
-    if (energyData === written) {
-      useAppStore.setState({ energyData: before.energyData, lastUpdated: before.lastUpdated });
-      return;
-    }
-    // Real values were merged over the simulated ones: take back what is still simulated.
-    const cleaned = { ...energyData };
-    for (const key of Object.keys(written) as (keyof EnergyData)[]) {
-      if (cleaned[key] === written[key]) Object.assign(cleaned, { [key]: before.energyData[key] });
-    }
-    useAppStore.setState({ energyData: cleaned });
-  }
+    useAppStore.setState({ energyData, lastUpdated, setEnergyData });
+  };
+
+  running = true;
+  useAppStore.setState({
+    setEnergyData: (data) => {
+      stop();
+      setEnergyData(data);
+    },
+  });
+  show();
   return stop;
 }
 
