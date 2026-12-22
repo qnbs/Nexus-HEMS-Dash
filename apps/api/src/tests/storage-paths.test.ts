@@ -153,12 +153,42 @@ describe('storage health', () => {
     expect(metrics).toMatch(/hems_storage_write_errors_total\{[^}]*store="dead_letter"[^}]*\} 1/);
   });
 
+  it('notices a write failure at once and does not probe a failing disk on every request', async () => {
+    const modules = await load();
+    expect(modules.storage.getStorageHealth().writable).toBe(true);
+    rmSync(dataDir, { recursive: true, force: true });
+    blockDataDir();
+    modules.audit.writeCommandAuditEntry(entry);
+    expect(modules.storage.getStorageHealth().writable).toBe(false);
+
+    rmSync(dataDir, { force: true });
+    expect(modules.storage.getStorageHealth().writable).toBe(false);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6_000);
+    expect(modules.storage.getStorageHealth().writable).toBe(true);
+  });
+
+  it('does not count failed dead letters towards the line cap', async () => {
+    blockDataDir();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const modules = await load();
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    for (let i = 0; i < modules.dlq.MAX_PROTOCOL_DLQ_LINES; i += 1) {
+      modules.dlq.writeToProtocolDLQ(deadLetter);
+    }
+    await flush();
+    rmSync(dataDir, { force: true });
+    modules.dlq.writeToProtocolDLQ(deadLetter);
+    await flush();
+    expect(readFileSync(modules.paths.DEAD_LETTER_QUEUE_PATH, 'utf8')).toContain('"source":"test"');
+  });
+
   it('recovers once writing works again', async () => {
     blockDataDir();
     const modules = await load();
     modules.storage.initializeStorage();
     modules.audit.writeCommandAuditEntry(entry);
     rmSync(dataDir);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6_000);
     expect(await healthOf(modules)).toEqual({ writable: true, writeErrors: 1 });
     modules.audit.writeCommandAuditEntry(entry);
     expect(modules.audit.readRecentCommandAudit()).toHaveLength(1);

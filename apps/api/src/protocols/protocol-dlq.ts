@@ -20,13 +20,16 @@ export interface ProtocolDlqEntry {
 }
 
 export function writeToProtocolDLQ(entry: ProtocolDlqEntry): void {
-  if (protocolDlqLineCount >= MAX_PROTOCOL_DLQ_LINES) return;
-  protocolDlqLineCount++;
-  if (protocolDlqLineCount === MAX_PROTOCOL_DLQ_LINES) {
-    console.warn('[ProtocolDLQ] Line cap reached; further dead letters are dropped until restart');
-  }
   setImmediate(() => {
-    appendDurableLine('dead_letter', DEAD_LETTER_QUEUE_PATH, entry);
+    if (protocolDlqLineCount >= MAX_PROTOCOL_DLQ_LINES) return;
+    // Only written lines count, so a storage failure does not use up the cap.
+    if (!appendDurableLine('dead_letter', DEAD_LETTER_QUEUE_PATH, entry)) return;
+    protocolDlqLineCount++;
+    if (protocolDlqLineCount === MAX_PROTOCOL_DLQ_LINES) {
+      console.warn(
+        '[ProtocolDLQ] Line cap reached; further dead letters are dropped until restart',
+      );
+    }
   });
 }
 
