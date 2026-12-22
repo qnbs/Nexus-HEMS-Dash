@@ -25,6 +25,7 @@ const KEY = 'audit-key-1';
 
 let modules: {
   routes: typeof import('../routes/commands.routes.js');
+  modbus: typeof import('../routes/modbus.routes.js');
   jwt: typeof import('../jwt-utils.js');
   ws: typeof import('../ws/energy.ws.js');
   router: typeof import('../protocols/ProtocolCommandRouter.js');
@@ -39,6 +40,7 @@ beforeAll(async () => {
   vi.resetModules();
   modules = {
     routes: await import('../routes/commands.routes.js'),
+    modbus: await import('../routes/modbus.routes.js'),
     jwt: await import('../jwt-utils.js'),
     ws: await import('../ws/energy.ws.js'),
     router: await import('../protocols/ProtocolCommandRouter.js'),
@@ -210,10 +212,90 @@ describe('REST replay audit', () => {
     ['the command ledger', undefined],
   ])('marks a repeat answered by %s as duplicate, not as a second run', async (_name, header) => {
     simulateLiveMode();
-    await replay({ header });
-    await replay({ header });
+    // A client repeats the stored command unchanged, including its timestamps.
+    const createdAt = Date.now();
+    const envelope = {
+      commandId: COMMAND_ID,
+      idempotencyKey: KEY,
+      createdAt,
+      expiresAt: createdAt + 300_000,
+    };
+    await replay({ header, body: { envelope } });
+    await replay({ header, body: { envelope } });
     expect(send).toHaveBeenCalledTimes(1);
     expect(entries.map(({ outcome }) => outcome)).toEqual(['accepted', 'duplicate']);
+  });
+});
+
+describe('idempotency key audit', () => {
+  it('does not call a key conflict or an invalid key a repeat', async () => {
+    const token = await modules.jwt.signToken({ sub: 'operator-1', scope: 'readwrite' }, '1h');
+    const app = express().use(express.json()).use(modules.modbus.createModbusRoutes());
+    const write = (value: number, key: string) =>
+      supertest(app)
+        .post('/api/modbus/write')
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Idempotency-Key', key)
+        .send({ register: 'WChaMax', value });
+
+    const statuses = [];
+    for (const [value, key] of [
+      [1, 'k'],
+      [1, 'k'],
+      [2, 'k'],
+      [1, 'k'.repeat(129)],
+    ] as const) {
+      statuses.push((await write(value, key)).status);
+    }
+    expect(statuses).toEqual([200, 200, 409, 400]);
+    expect(entries.map(({ outcome }) => outcome)).toEqual([
+      'accepted',
+      'duplicate',
+      'rejected_validation',
+      'rejected_validation',
+    ]);
+  });
+});
+
+describe('Modbus write audit', () => {
+  async function write(body: object, scope: 'read' | 'readwrite' = 'readwrite'): Promise<number> {
+    const token = await modules.jwt.signToken({ sub: 'operator-3', scope }, '1h');
+    const app = express().use(express.json()).use(modules.modbus.createModbusRoutes());
+    const request = supertest(app).post('/api/modbus/write');
+    return (await request.set('Authorization', `Bearer ${token}`).send(body)).status;
+  }
+
+  it('records every authenticated write once', async () => {
+    const valid = { register: 'WChaMax', value: 3000 };
+    expect(await write(valid)).toBe(200);
+    expect(await write(valid, 'read')).toBe(403);
+    expect(await write({ register: 'WChaMax', value: 99_000 })).toBe(400);
+    expect(await write({ register: 'nope', value: 1 })).toBe(400);
+    vi.stubEnv('READ_ONLY_MODE', 'true');
+    expect(await write(valid)).toBe(403);
+    vi.stubEnv('READ_ONLY_MODE', 'false');
+    simulateLiveMode();
+    expect(await write(valid)).toBe(501);
+
+    const commandType = 'MODBUS_WRITE:WChaMax';
+    expect(entries).toEqual([
+      expect.objectContaining({
+        clientId: 'operator-3',
+        commandType,
+        value: 3000,
+        outcome: 'accepted',
+      }),
+      expect.objectContaining({
+        commandType,
+        value: 3000,
+        outcome: 'rejected_scope',
+        scope: 'read',
+      }),
+      expect.objectContaining({ commandType, value: 99_000, outcome: 'rejected_validation' }),
+      expect.objectContaining({ commandType: 'MODBUS_WRITE', value: null }),
+      expect.objectContaining({ commandType, value: 3000, outcome: 'rejected_readonly' }),
+      expect.objectContaining({ commandType, outcome: 'rejected_validation', mode: 'live' }),
+    ]);
   });
 });
 
@@ -238,6 +320,21 @@ describe('WebSocket audit', () => {
     expect(entries).toEqual([
       expect.objectContaining({ outcome: 'unknown', idempotencyKey: KEY, commandId: KEY }),
       expect.objectContaining({ outcome: 'duplicate', idempotencyKey: KEY, commandId: KEY }),
+    ]);
+  });
+
+  it('sends nothing, records and answers when the ledger fails', async () => {
+    simulateLiveMode();
+    vi.spyOn(modules.ledger, 'beginPhysicalCommandReplay').mockRejectedValue(new Error('disk'));
+    await expect(run()).resolves.toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+    expect(socket.send).toHaveBeenLastCalledWith(expect.stringContaining('Command not sent'));
+    expect(entries).toEqual([
+      expect.objectContaining({
+        outcome: 'rejected_dispatch',
+        reason: 'Not sent: command ledger failed',
+        idempotencyKey: KEY,
+      }),
     ]);
   });
 

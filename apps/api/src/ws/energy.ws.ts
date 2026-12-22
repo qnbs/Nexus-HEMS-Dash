@@ -360,7 +360,16 @@ async function handleWsPhysicalCommandLedger(
   const physicalBegin = await beginPhysicalCommandReplay({
     commandId: idempotencyKey,
     idempotencyKey,
+  }).catch((error: unknown) => {
+    logger.error('WebSocket command not sent: command ledger failed', { error: String(error) });
+    return { kind: 'failed' as const };
   });
+  if (physicalBegin.kind === 'failed') {
+    const reason = 'Not sent: command ledger failed';
+    auditCommand(wsAuthMap, ws, cmd.type, cmd.value, 'rejected_dispatch', reason, cmd);
+    safeSend(ws, { type: 'ERROR', error: 'Command not sent: the command ledger failed' });
+    return true;
+  }
   const auditDuplicate = (reason: string): void =>
     auditCommand(wsAuthMap, ws, cmd.type, cmd.value, 'duplicate', reason, cmd);
   if (physicalBegin.kind === 'unknown') {

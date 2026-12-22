@@ -15,6 +15,7 @@ import {
   canonicalBodyFingerprint,
   isMutatingIdempotencyMethod,
 } from '../lib/http-idempotency-scope.js';
+import { markAuditedRepeat } from './command-audit.js';
 
 const HEADER = 'x-idempotency-key';
 const IN_FLIGHT_POLL_MS = 50;
@@ -62,6 +63,7 @@ export async function idempotencyMiddleware(
 
   const claim = await claimHttpIdempotency(scopeKey, fingerprint);
   if (claim.kind === 'in_flight') {
+    markAuditedRepeat(res);
     const replay = await waitForCompletedReplay(scopeKey, fingerprint);
     if (replay) {
       res.status(replay.statusCode).json(replay.body);
@@ -71,6 +73,7 @@ export async function idempotencyMiddleware(
     return;
   }
   if (claim.kind === 'replay') {
+    markAuditedRepeat(res);
     res.status(claim.statusCode).json(claim.body);
     return;
   }

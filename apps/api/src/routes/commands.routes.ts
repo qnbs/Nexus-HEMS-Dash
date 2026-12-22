@@ -225,7 +225,7 @@ export function createCommandsRoutes(): Router {
     auditStage('rejected_scope', requireScope('readwrite')),
     auditStage('rejected_readonly', requireNotReadOnly),
     auditStage('rejected_validation', validateReplayRequest),
-    auditStage('duplicate', idempotencyMiddleware),
+    idempotencyMiddleware,
     async (req, res) => {
       const parsed = (req as Request & { replayBody: ReplayBody }).replayBody;
       const audit = getRequestAudit(res);

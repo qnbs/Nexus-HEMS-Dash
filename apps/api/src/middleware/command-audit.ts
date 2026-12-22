@@ -76,6 +76,11 @@ export function auditCommandRequest(
   };
 }
 
+/** Marks the request as a repeat. Does nothing on routes without a command audit. */
+export function markAuditedRepeat(res: Response): void {
+  audits.get(res)?.setStage('duplicate');
+}
+
 /** Runs `handler` and audits the request with `outcome` if the handler answers it. */
 export function auditStage(outcome: CommandOutcome, handler: RequestHandler): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
