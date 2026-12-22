@@ -124,16 +124,30 @@ export function findUnpinnedActions(yamlText, filePath) {
   return violations;
 }
 
+/** The line-continuation character: a backslash, unless a leading `# escape=` directive changes it. */
+function readEscapeCharacter(lines) {
+  for (const line of lines) {
+    // Directives are only valid before the first comment, blank line or instruction.
+    const directive = /^\s*#\s*([a-z]+)\s*=\s*(.*?)\s*$/i.exec(line);
+    if (!directive) break;
+    if (directive[1].toLowerCase() === 'escape') return directive[2] === '`' ? '`' : '\\';
+  }
+  return '\\';
+}
+
 /** Join continued lines into whole instructions, keeping the line each one starts on. */
 function readDockerInstructions(dockerfileText) {
   const instructions = [];
   let pending = null;
-  for (const [index, line] of dockerfileText.split(/\r?\n/).entries()) {
+  const lines = dockerfileText.split(/\r?\n/);
+  const escapeCharacter = readEscapeCharacter(lines);
+  for (const [index, line] of lines.entries()) {
     // Docker drops comment and blank lines, also in the middle of an instruction.
     if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
     pending ??= { line: index + 1, text: '' };
-    const continued = /\\\s*$/.test(line);
-    pending.text += continued ? line.replace(/\\\s*$/, ' ') : line;
+    const content = line.trimEnd();
+    const continued = content.endsWith(escapeCharacter);
+    pending.text += continued ? `${content.slice(0, -1)} ` : line;
     if (continued) continue;
     instructions.push(pending);
     pending = null;
@@ -333,6 +347,21 @@ describe('immutable pinning regression guard (#423)', () => {
       })),
       [{ image: 'alpine:3.20', line: 7 }],
     );
+  });
+
+  it('honours the Dockerfile escape directive', () => {
+    const images = (lines) =>
+      findUnpinnedDockerFromImages(lines.join('\n'), 'Dockerfile.fixture').map(
+        ({ image }) => image,
+      );
+
+    const backtick = ['RUN dir C:\\', 'FROM alpine:3.20', 'FROM `', '  busybox:1.36'];
+    assert.deepEqual(images(['# syntax=docker/dockerfile:1', '# Escape = `', ...backtick]), [
+      'alpine:3.20',
+      'busybox:1.36',
+    ]);
+    // After any other line it is an ordinary comment, so the backslash still continues.
+    assert.deepEqual(images(['# note', '# escape=`', 'FROM \\', '  alpine:3.20']), ['alpine:3.20']);
   });
 
   it('all repository workflows and composite actions pin third-party uses by full SHA', () => {
