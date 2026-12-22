@@ -215,6 +215,17 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
+      # The build above carries E2E hooks and expects a backend. GitHub Pages has none, so the
+      # public demo gets its own build: simulation mode and an active service worker.
+      - name: Build Pages demo
+        run: pnpm --filter @nexus-hems/web build:demo
+        env:
+          NEXUS_DEPLOYABLE_PAGES_BUILD: 'true'
+          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_TIME: ${{ steps.build_ts.outputs.iso }}
+          GIT_SHA: ${{ github.sha }}
+          BUILD_TIME_ISO: ${{ steps.build_ts.outputs.iso }}
+
       - name: Resolve web app version
         id: web-version
         run: |
@@ -233,7 +244,7 @@ jobs:
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then
             RELEASE="nexus-hems@${WEB_VERSION}"
             npx @sentry/cli releases new "$RELEASE"
-            npx @sentry/cli releases files "$RELEASE" upload-sourcemaps apps/web/dist/assets --url-prefix '~/Nexus-HEMS-Dash/assets'
+            npx @sentry/cli releases files "$RELEASE" upload-sourcemaps apps/web/dist-pages/assets --url-prefix '~/Nexus-HEMS-Dash/assets'
             npx @sentry/cli releases finalize "$RELEASE"
             echo "✅ Sentry source maps uploaded for $RELEASE"
           else
@@ -265,9 +276,21 @@ jobs:
           VITE_E2E_TESTING: 'true'
           VITE_BACKEND_WS: 'true'
 
+      - name: Smoke-test Pages demo (energy flow is visible and moves)
+        run: pnpm --filter @nexus-hems/web smoke:demo
+        env:
+          CI: 'true'
+
       # After size/smoke (may refresh dist via turbo), seal the artifact CI promotes to Pages.
       - name: Generate dist digest manifest (Pages provenance)
-        run: node .github/scripts/generate-web-dist-digest-manifest.mjs apps/web/dist
+        run: node .github/scripts/generate-web-dist-digest-manifest.mjs apps/web/dist-pages
+
+      - name: Upload Pages demo artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pages-demo
+          path: apps/web/dist-pages/
+          retention-days: 7
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -299,12 +322,20 @@ jobs:
           name: build
           path: apps/web/dist
 
+      - name: Download Pages demo artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: pages-demo
+          path: apps/web/dist-pages
+
       - name: Generate SLSA build-provenance attestation (attempt 1/3)
         id: slsa_attempt_1
         continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: apps/web/dist/assets/*.js
+          subject-path: |
+            apps/web/dist/assets/*.js
+            apps/web/dist-pages/assets/*.js
 
       - name: Wait before SLSA retry (45s)
         if: steps.slsa_attempt_1.outcome == 'failure'
@@ -316,7 +347,9 @@ jobs:
         continue-on-error: true
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: apps/web/dist/assets/*.js
+          subject-path: |
+            apps/web/dist/assets/*.js
+            apps/web/dist-pages/assets/*.js
 
       - name: Wait before SLSA retry (90s)
         if: steps.slsa_attempt_1.outcome == 'failure' && steps.slsa_attempt_2.outcome == 'failure'
@@ -327,7 +360,9 @@ jobs:
         if: steps.slsa_attempt_1.outcome == 'failure' && steps.slsa_attempt_2.outcome == 'failure'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: apps/web/dist/assets/*.js
+          subject-path: |
+            apps/web/dist/assets/*.js
+            apps/web/dist-pages/assets/*.js
 
       - name: Verify SLSA attestation outcome
         if: always()

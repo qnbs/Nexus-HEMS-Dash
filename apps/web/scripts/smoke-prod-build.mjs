@@ -10,6 +10,9 @@
  *   - VITE_E2E_TESTING=true is recommended so the build matches CI conditions.
  *   - CI=true enables headless-shell Chromium selection.
  *
+ * `--demo` checks the GitHub Pages build in `dist-pages/` instead. It must show the simulated
+ * energy flow without any backend.
+ *
  * `vite preview` is the only server strategy: it respects the production base
  * path from vite.config.ts and is always available via the workspace devDeps, so
  * there is no hand-rolled static file server (which would be a path-traversal
@@ -24,6 +27,8 @@ import { chromium } from '@playwright/test';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(__dirname, '..');
+const isDemo = process.argv.includes('--demo');
+const outDir = isDemo ? 'dist-pages' : 'dist';
 const basePath = '/Nexus-HEMS-Dash/';
 const host = '127.0.0.1';
 const port = 4174;
@@ -58,7 +63,7 @@ async function main() {
     // P2 / ADR-024: the production HTML shell must not ship dev-only localhost
     // WebSocket origins in its CSP connect-src (they are inert but unnecessary
     // attack surface for the hosted bundle). Fail fast before the browser run.
-    const indexHtml = await readFile(path.join(webRoot, 'dist', 'index.html'), 'utf8');
+    const indexHtml = await readFile(path.join(webRoot, outDir, 'index.html'), 'utf8');
     const connectSrc = indexHtml.match(/connect-src[^;]*/)?.[0] ?? '';
     if (/localhost|127\.0\.0\.1/.test(connectSrc)) {
       throw new Error(
@@ -95,7 +100,10 @@ async function main() {
     // can resolve to ::1 on CI runners, which an IPv4 fetch never reaches.
     server = spawn(
       'pnpm',
-      ['exec', 'vite', 'preview', '--host', host, '--port', String(port), '--strictPort'],
+      [
+        ...['exec', 'vite', 'preview', '--outDir', outDir],
+        ...['--host', host, '--port', String(port), '--strictPort'],
+      ],
       {
         cwd: webRoot,
         stdio: 'pipe',
@@ -150,6 +158,17 @@ async function main() {
       throw new Error('React did not mount: #root is empty after networkidle');
     }
 
+    if (isDemo) {
+      const flowTable = 'table.sr-only tr[data-sankey-source]';
+      const readFlow = () => page.locator(flowTable).allTextContents();
+      await page.waitForSelector(flowTable, { state: 'attached', timeout: 15_000 });
+      const before = (await readFlow()).join();
+      await page.waitForTimeout(7_000);
+      if ((await readFlow()).join() === before) {
+        throw new Error('The simulated energy flow of the demo does not change');
+      }
+    }
+
     if (fatalErrors.length > 0) {
       throw new Error(`Uncaught runtime errors detected:\n${fatalErrors.join('\n')}`);
     }
@@ -161,7 +180,7 @@ async function main() {
       for (const e of consoleErrors) console.log(`   - ${e}`);
     }
 
-    console.log('✅ Production build smoke test passed');
+    console.log(`✅ Production build smoke test passed (${outDir})`);
   } finally {
     if (browser) await browser.close();
     if (server && typeof server.kill === 'function') {
