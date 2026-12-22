@@ -246,7 +246,7 @@ The production nginx (`nginx.conf`) enforces:
 
 ## Health Checks
 
-The server exposes a single health endpoint that includes protocol-adapter status:
+The server exposes a health endpoint that includes protocol-adapter status:
 
 ```
 GET /api/health
@@ -259,7 +259,7 @@ Response examples (effective mode from `getEffectiveAdapterMode()`):
 - Effective `live` with all adapters healthy → `200 { "status": "healthy", "mode": "live", "adapters": [...] }`
 - Effective `live` with a failed adapter → `503 { "status": "unhealthy", "mode": "live", "adapters": [...] }`
 
-Both the Helm chart (`helm/nexus-hems/templates/deployment-server.yaml`) and `docker-compose.yml` use `/api/health` for liveness and readiness probes. In Kubernetes, a failing readiness probe prevents traffic from reaching pods with dead adapters, avoiding silent degradation.
+The Helm chart (`helm/nexus-hems/templates/deployment-server.yaml`) uses `/api/health` for the readiness probe and `GET /api/health/live` for the liveness probe. The liveness endpoint returns `200 { "status": "ok" }` as long as the process answers: restarting the pod does not repair an unreachable device. The Docker Compose health checks use `/api/health`. In Kubernetes, a failing readiness probe prevents traffic from reaching pods with dead adapters, avoiding silent degradation.
 
 ---
 

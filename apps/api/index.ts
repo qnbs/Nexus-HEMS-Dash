@@ -10,7 +10,7 @@
  *   │   ├── security.ts       (Helmet CSP, CORS, rate limiting)
  *   │   └── metrics.ts        (Prometheus metrics engine)
  *   ├── routes/
- *   │   ├── auth.routes.ts    (/api/auth/token, /api/auth/refresh, /api/health)
+ *   │   ├── auth.routes.ts    (/api/auth/token, /api/auth/refresh)
  *   │   ├── eebus.routes.ts   (/api/eebus/discover, /api/eebus/pair)
  *   │   ├── metrics.routes.ts (/metrics, /api/metrics/json)
  *   │   └── grafana.routes.ts (/api/grafana/dashboard)
@@ -23,7 +23,7 @@
  *   - /api/auth/token now validates API keys in production (API_KEYS env var)
  *   - /metrics, /api/eebus/*, /api/grafana/* protected by JWT middleware
  *   - Production CSP no longer allows ws://localhost:* (use WS_ORIGINS env var)
- *   - /api/health remains unauthenticated (load balancer requirement)
+ *   - /api/health and /api/health/live remain unauthenticated (load balancer requirement)
  */
 import { startServer } from './src/index.js';
 
