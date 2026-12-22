@@ -95,7 +95,7 @@
 | Helmet CSP (dev + prod) | ✅ | `apps/api/src/middleware/security.ts` |
 | CORS origin filtering (localhost removed in prod) | ✅ | `configureCors()` in `apps/api/src/middleware/security.ts` |
 | Rate limiting (HTTP + WS) | ✅ | Express rate-limit + WS command rate limiter |
-| Server-side command audit log | ✅ | `apps/api/src/data/command-audit.ts` — every WS command (accepted / rejected-validation / rejected-scope / rejected-ratelimit) appended to NDJSON with clientId, scope, and effective mode; `GET /api/v1/command-audit` (admin scope) |
+| Server-side command audit log | ✅ | `apps/api/src/data/command-audit.ts` — every WS and REST replay command (accepted / rejected-validation / rejected-scope / rejected-ratelimit) appended to NDJSON with clientId, scope, and effective mode; `GET /api/v1/command-audit` (admin scope) |
 | Trust proxy config | ✅ | `TRUST_PROXY` env via `resolveTrustProxy()` (`apps/api/src/config/trust-proxy.ts`); documented in Deployment Guide (MED-10) |
 | BYOK AI vault (AES-GCM 256) | ✅ | `apps/web/src/lib/ai-keys.ts` |
 | PII sanitization | ✅ | `@nexus-hems/shared-types/src/sanitize-text.ts` |
