@@ -111,8 +111,7 @@ export function useMonitoringData() {
   const alertRules = buildAlertRules(t, {
     gridPower: metrics.gridPower,
     batterySoC: metrics.batterySoC,
-    // The simulation has no adapters that could be down.
-    connected: connected || presentation === 'simulation',
+    connected: presentation !== 'disconnected',
     price: metrics.price,
     voltage: metrics.voltage,
     pvPower: metrics.pvPower,

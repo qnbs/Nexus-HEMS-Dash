@@ -42,10 +42,10 @@ const STATUS_TONE: Record<
     headline: 'monitoringUnified.systemHealthy',
   },
   simulation: {
-    badge: 'bg-(--color-primary)/15 text-(--color-primary)',
-    box: 'bg-(--color-primary)/15',
-    icon: 'text-(--color-primary)',
-    dot: 'bg-(--color-primary)',
+    badge: 'bg-(--state-info-bg)/15 text-(--state-info-fg)',
+    box: 'bg-(--state-info-bg)/15',
+    icon: 'text-(--state-info-fg)',
+    dot: 'bg-(--state-info-fg)',
     label: 'mode.simulationBadge',
     headline: 'monitoringUnified.systemSimulation',
   },
@@ -100,7 +100,7 @@ function MonitoringUnifiedComponent() {
 
       <PowerUserToggle powerUserMode={powerUserMode} onChange={setPowerUserMode} />
 
-      {!powerUserMode && <SummaryCards connected={connected} presentation={presentation} />}
+      {!powerUserMode && <SummaryCards presentation={presentation} />}
 
       {/* ─── Full Monitoring Panel (power user mode) ───────────────── */}
       <AnimatePresence>
@@ -163,11 +163,11 @@ function HeaderConnectionStatus({ presentation }: { presentation: ConnectionPres
   const { t } = useTranslation();
   const tone = STATUS_TONE[presentation];
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" role="status" aria-live="polite" aria-atomic="true">
       <span
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-[10px] uppercase tracking-wider ${tone.badge}`}
       >
-        <span className={`energy-pulse h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+        <span className={`energy-pulse h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
         {t(tone.label)}
       </span>
     </div>
@@ -304,15 +304,14 @@ function PowerUserToggle({
   );
 }
 
-function SummaryCards({
-  connected,
-  presentation,
-}: {
-  connected: boolean;
-  presentation: ConnectionPresentation;
-}) {
+function SummaryCards({ presentation }: { presentation: ConnectionPresentation }) {
   const { t } = useTranslation();
-  const isSimulation = presentation === 'simulation';
+  const adapters = {
+    connected: { value: '5/5', status: 'ok' },
+    simulation: { value: t('mode.simulationBadge'), status: 'info' },
+    disconnected: { value: '0/5', status: 'crit' },
+  } as const;
+  const AdapterIcon = presentation === 'simulation' ? FlaskConical : Wifi;
   return (
     <motion.div
       className="grid grid-cols-2 gap-3 sm:grid-cols-4"
@@ -321,10 +320,11 @@ function SummaryCards({
       transition={{ duration: 0.3, delay: 0.15 }}
     >
       <SummaryCard
-        icon={<Wifi size={18} className="text-(--state-success-fg)" />}
+        icon={
+          <AdapterIcon size={18} className={STATUS_TONE[presentation].icon} aria-hidden="true" />
+        }
         label={t('monitoringUnified.adaptersOnline')}
-        value={isSimulation ? t('mode.simulationBadge') : connected ? '5/5' : '0/5'}
-        status={connected || isSimulation ? 'ok' : 'crit'}
+        {...adapters[presentation]}
       />
       <SummaryCard
         icon={<Activity size={18} className="text-blue-400" />}
@@ -374,14 +374,13 @@ function SummaryCard({
   icon: React.ReactNode;
   label: string;
   value: string;
-  status: 'ok' | 'warn' | 'crit';
+  status: 'ok' | 'info' | 'crit';
 }) {
-  const dot =
-    status === 'crit'
-      ? 'bg-(--state-danger-fg)'
-      : status === 'warn'
-        ? 'bg-(--state-warning-fg)'
-        : 'bg-(--state-success-fg)';
+  const dot = {
+    ok: 'bg-(--state-success-fg)',
+    info: 'bg-(--state-info-fg)',
+    crit: 'bg-(--state-danger-fg)',
+  }[status];
 
   return (
     <div className="glass-panel rounded-2xl p-4">
@@ -390,7 +389,7 @@ function SummaryCard({
           {icon}
         </span>
         <span
-          className={`h-2.5 w-2.5 rounded-full ${dot} ${status !== 'ok' ? 'energy-pulse' : ''}`}
+          className={`h-2.5 w-2.5 rounded-full ${dot} ${status === 'crit' ? 'energy-pulse' : ''}`}
         />
       </div>
       <p className="font-medium text-(--color-text) text-lg">{value}</p>

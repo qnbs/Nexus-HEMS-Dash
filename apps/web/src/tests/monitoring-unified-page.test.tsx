@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEnergyStoreBase } from '../core/useEnergyStore';
 import MonitoringUnified from '../pages/Monitoring';
 
 vi.mock('react-i18next', () => ({
@@ -101,6 +102,18 @@ describe('Monitoring unified page', () => {
     expect(screen.queryByText('common.disconnected')).not.toBeInTheDocument();
     expect(screen.queryByText('0/5')).not.toBeInTheDocument();
     expect(screen.queryByText('monitoringUnified.protocolKnx')).not.toBeInTheDocument();
+  });
+
+  it('shows one consistent state when only the backend connection is up', () => {
+    vi.stubEnv('VITE_BACKEND_WS', 'true');
+    useEnergyStoreBase.setState({ serverWsConnected: true });
+    storeState.connected = false;
+    render(<MonitoringUnified />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('common.connected');
+    expect(screen.getByText('5/5')).toBeInTheDocument();
+    useEnergyStoreBase.setState({ serverWsConnected: false });
+    vi.unstubAllEnvs();
   });
 
   it('shows summary cards while power user mode is off', () => {
