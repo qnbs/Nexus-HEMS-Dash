@@ -34,8 +34,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      'virtual:pwa-register/react': new URL('./src/tests/stubs/pwa-register.ts', import.meta.url)
-        .pathname,
+      'virtual:pwa-register/react': path.resolve(__dirname, 'src/tests/stubs/pwa-register.ts'),
       '@': path.resolve(__dirname, '.'),
     },
   },
