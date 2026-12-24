@@ -141,26 +141,28 @@ describe('adapter-worker message handler', () => {
     });
   });
 
-  it.each(['8.8.8.8', '169.254.169.254', '192.168.1.50.example.com', 'user@192.168.1.50'])(
-    'never requests SunSpec data from %s',
-    async (host) => {
-      dispatch({
-        type: 'sunspecPoll',
-        adapterId: 'unsafe',
-        target: { protocol: 'http', host, path: '/api/modbus/sunspec' },
-        intervalMs: 60_000,
-      });
+  it.each([
+    '8.8.8.8',
+    '169.254.169.254',
+    '192.168.1.50.example.com',
+    'user@192.168.1.50',
+  ])('never requests SunSpec data from %s', async (host) => {
+    dispatch({
+      type: 'sunspecPoll',
+      adapterId: 'unsafe',
+      target: { protocol: 'http', host, path: '/api/modbus/sunspec' },
+      intervalMs: 60_000,
+    });
 
-      await vi.waitFor(() =>
-        expect(posted).toContainEqual({
-          type: 'error',
-          adapterId: 'unsafe',
-          error: expect.stringContaining('Request blocked'),
-        }),
-      );
-      expect(fetch).not.toHaveBeenCalled();
-    },
-  );
+    await vi.waitFor(() =>
+      expect(posted).toContainEqual({
+        type: 'error',
+        adapterId: 'unsafe',
+        error: expect.stringContaining('Request blocked'),
+      }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('polls SunSpec models and emits merged unified data', async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
