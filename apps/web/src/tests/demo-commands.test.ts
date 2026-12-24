@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdapterCommand } from '../core/adapters/EnergyAdapter';
-import { dispatchAdapterCommand } from '../core/useEnergyStore';
+import { type AdapterId, dispatchAdapterCommand, useEnergyStoreBase } from '../core/useEnergyStore';
 import { setRuntimeBackendAdapterMode, setRuntimeBackendReadOnly } from '../lib/adapter-mode';
 import { nexusDb } from '../lib/db';
 import { createControlledDemo, DEMO_START_STEP, getDemoEnergy } from '../lib/demo-data';
@@ -10,9 +10,21 @@ import { useAppStore } from '../store';
 
 const STEP_MS = 6_000;
 const initial = useAppStore.getState();
+const initialAdapters = useEnergyStoreBase.getState().adapters;
 const energy = () => useAppStore.getState().energyData;
 const send = (type: AdapterCommand['type'], value: AdapterCommand['value']) =>
   dispatchAdapterCommand({ type, value });
+/** Shows the adapters as connected and catches their commands, so nothing leaves the test. */
+const connect = (...ids: AdapterId[]) => {
+  const adapters = { ...useEnergyStoreBase.getState().adapters };
+  const sent = ids.map((id) => {
+    const entry = adapters[id];
+    adapters[id] = { ...entry, enabled: true, status: 'connected' };
+    return vi.spyOn(entry.adapter, 'sendCommand').mockResolvedValue(true);
+  });
+  useEnergyStoreBase.setState({ adapters });
+  return sent;
+};
 const balance = () => {
   const d = energy();
   return d.pvPower + d.gridPower - d.batteryPower - d.houseLoad - d.heatPumpPower - d.evPower;
@@ -35,6 +47,7 @@ describe('commands in the demo', () => {
 
   afterEach(() => {
     stop();
+    useEnergyStoreBase.setState({ adapters: initialAdapters });
     setRuntimeBackendAdapterMode('unknown');
     setRuntimeBackendReadOnly(false);
     vi.useRealTimers();
@@ -133,6 +146,25 @@ describe('commands in the demo', () => {
     ).resolves.toMatchObject({ reason: 'target_disconnected' });
     setRuntimeBackendAdapterMode('live');
     await expect(send('SET_EV_POWER', 0)).resolves.toMatchObject({ accepted: false });
+    expect(energy()).toEqual(before);
+  });
+
+  it('go to a connected adapter and leave the demo unchanged', async () => {
+    const before = energy();
+    const [sent] = connect('ocpp-21');
+    await expect(send('SET_EV_POWER', 0)).resolves.toEqual({
+      accepted: true,
+      adapterId: 'ocpp-21',
+    });
+    expect(sent).toHaveBeenCalledOnce();
+    expect(energy()).toEqual(before);
+  });
+
+  it('are refused when two adapters could take them, without using the demo', async () => {
+    const before = energy();
+    const sent = connect('ocpp-21', 'eebus');
+    await expect(send('SET_EV_POWER', 0)).resolves.toMatchObject({ reason: 'ambiguous_target' });
+    for (const spy of sent) expect(spy).not.toHaveBeenCalled();
     expect(energy()).toEqual(before);
   });
 
