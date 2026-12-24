@@ -6,6 +6,7 @@ import {
   buildDataQualityItems,
   buildEfficiencySectionMetrics,
 } from '../../lib/analytics-derived-metrics';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { DataQualityRow } from './DataQualityRow';
 import { EfficiencyMetricBar } from './EfficiencyMetricBar';
 
@@ -27,6 +28,7 @@ export const AnalyticsEfficiencySection = ({
   inverterEfficiency,
   batteryRoundTrip,
 }: AnalyticsEfficiencySectionProps) => {
+  const { num, price } = useNumberFormat();
   const efficiencyMetrics = buildEfficiencySectionMetrics(
     t,
     selfRate,
@@ -88,7 +90,7 @@ export const AnalyticsEfficiencySection = ({
             {t('analytics.liveDataStream')}
           </span>
           <span className="truncate font-mono text-emerald-400">
-            {energyData.gridVoltage.toFixed(0)}V · {energyData.priceCurrent.toFixed(4)} €/kWh
+            {num(energyData.gridVoltage, 0)}V · {price(energyData.priceCurrent)}
           </span>
         </div>
       </motion.section>

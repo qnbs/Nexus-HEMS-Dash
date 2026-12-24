@@ -15,6 +15,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **German texts** — Leftovers such as “AI Optimizer”, “Monitoring & Health” and “Hardware Registry” are translated.
+- **Prices and numbers** — Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette no longer shows watts as kilowatts, and suggests using a solar surplus only from 500 W.
 - **Light themes** — Coloured text, the AI suggestions and the history chart are readable in “Solar Light” and “Minimal”, and the page background no longer turns dark at the lower right.
 - **Start for new visitors** — In the simulation, the overview says that all values are made up and suggests three things to try. The note can be closed for good.
 - **Sample plugins** — In the simulation, the plugin page offers two small samples instead of an empty page: the solar share of the demand, and a hint when electricity is cheap. They only read values.

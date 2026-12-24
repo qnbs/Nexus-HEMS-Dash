@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useWeatherForecast } from '../lib/queries';
+import { useNumberFormat } from '../lib/use-number-format';
 import { useAppStoreShallow } from '../store';
 
 interface ForecastDataPoint {
@@ -25,6 +26,7 @@ interface ForecastDataPoint {
 }
 
 export function PredictiveForecast() {
+  const { money, num } = useNumberFormat();
   const { t, i18n } = useTranslation();
   const settings = useAppStoreShallow((s) => s.settings);
   const [timeRange, setTimeRange] = useState<'24h' | '7d'>('24h');
@@ -131,7 +133,7 @@ export function PredictiveForecast() {
             <TrendingUp className="h-5 w-5 text-emerald-400" aria-hidden="true" />
             <span className="text-emerald-400 text-sm">{t('forecast.potentialSavings')}</span>
           </div>
-          <p className="mt-2 font-semibold text-2xl text-emerald-300">€{totalSavings.toFixed(2)}</p>
+          <p className="mt-2 font-semibold text-2xl text-emerald-300">{money(totalSavings)}</p>
         </div>
 
         <div className="rounded-2xl bg-green-500/10 p-4">
@@ -139,7 +141,7 @@ export function PredictiveForecast() {
             <Leaf className="h-5 w-5 text-green-400" aria-hidden="true" />
             <span className="text-green-400 text-sm">{t('forecast.co2Saved')}</span>
           </div>
-          <p className="mt-2 font-semibold text-2xl text-green-300">{co2Saved.toFixed(1)} kg</p>
+          <p className="mt-2 font-semibold text-2xl text-green-300">{num(co2Saved, 1)} kg</p>
         </div>
 
         <div className="rounded-2xl bg-blue-500/10 p-4">
@@ -148,10 +150,12 @@ export function PredictiveForecast() {
             <span className="text-blue-400 text-sm">{t('forecast.avgPvGeneration')}</span>
           </div>
           <p className="mt-2 font-semibold text-2xl text-blue-300">
-            {(forecastData.length > 0
-              ? forecastData.reduce((sum, d) => sum + d.pvForecast, 0) / forecastData.length
-              : 0
-            ).toFixed(1)}{' '}
+            {num(
+              forecastData.length > 0
+                ? forecastData.reduce((sum, d) => sum + d.pvForecast, 0) / forecastData.length
+                : 0,
+              1,
+            )}{' '}
             kW
           </p>
         </div>
@@ -201,7 +205,7 @@ export function PredictiveForecast() {
               tick={{ fill: 'var(--color-muted)', fontSize: 12 }}
               tickLine={{ stroke: 'var(--color-border)' }}
               label={{
-                value: '€/kWh',
+                value: t('units.ctPerKwh'),
                 angle: 90,
                 position: 'insideRight',
                 fill: 'var(--color-muted)',
@@ -214,6 +218,7 @@ export function PredictiveForecast() {
                 borderRadius: '12px',
                 color: 'var(--color-text)',
               }}
+              formatter={(value: unknown) => num(Number(value), 1)}
             />
             <Legend wrapperStyle={{ color: 'var(--color-muted)' }} iconType="line" />
             <Area
@@ -228,7 +233,7 @@ export function PredictiveForecast() {
             <Line
               yAxisId="right"
               type="monotone"
-              dataKey="price"
+              dataKey={(point: ForecastDataPoint) => point.price * 100}
               stroke="var(--chart-3)"
               strokeWidth={2}
               dot={false}

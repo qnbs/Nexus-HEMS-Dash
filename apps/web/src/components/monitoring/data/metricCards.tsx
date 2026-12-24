@@ -1,4 +1,5 @@
 import { Activity, BarChart3, Gauge, ThermometerSun, Wifi, Zap } from 'lucide-react';
+import type { NumberFormat } from '../../../lib/use-number-format';
 import type { MetricCardItem, Status } from '../types';
 import { statusBg, statusColor } from '../utils';
 
@@ -23,11 +24,12 @@ export function buildMetricCards(
     voltageStatus: Status;
     priceStatus: Status;
   },
+  { cents, num }: NumberFormat,
 ): MetricCardItem[] {
   return [
     {
       label: t('monitoring.pvPower'),
-      value: `${values.pvPower.toFixed(0)}`,
+      value: num(values.pvPower, 0),
       unit: 'W',
       icon: <ThermometerSun size={16} />,
       status: 'ok',
@@ -36,7 +38,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.gridPower'),
-      value: `${values.gridPower.toFixed(0)}`,
+      value: num(values.gridPower, 0),
       unit: 'W',
       icon: <Zap size={16} />,
       status: statuses.gridStatus,
@@ -45,7 +47,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.batteryPower'),
-      value: `${values.batteryPower.toFixed(0)}`,
+      value: num(values.batteryPower, 0),
       unit: 'W',
       icon: <Activity size={16} />,
       status: 'ok',
@@ -54,7 +56,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.batterySoC'),
-      value: `${values.batterySoC.toFixed(0)}`,
+      value: num(values.batterySoC, 0),
       unit: '%',
       icon: <Gauge size={16} />,
       status: statuses.batteryStatus,
@@ -63,7 +65,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.houseLoad'),
-      value: `${values.houseLoad.toFixed(0)}`,
+      value: num(values.houseLoad, 0),
       unit: 'W',
       icon: <Activity size={16} />,
       status: 'ok',
@@ -72,7 +74,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.evCharger'),
-      value: `${values.evPower.toFixed(0)}`,
+      value: num(values.evPower, 0),
       unit: 'W',
       icon: <Zap size={16} />,
       status: 'ok',
@@ -81,7 +83,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.heatPump'),
-      value: `${values.heatPump.toFixed(0)}`,
+      value: num(values.heatPump, 0),
       unit: 'W',
       icon: <ThermometerSun size={16} />,
       status: 'ok',
@@ -90,7 +92,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.gridVoltage'),
-      value: `${values.voltage.toFixed(1)}`,
+      value: num(values.voltage, 1),
       unit: 'V',
       icon: <Gauge size={16} />,
       status: statuses.voltageStatus,
@@ -99,7 +101,7 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.price'),
-      value: `${(values.price * 100).toFixed(1)}`,
+      value: cents(values.price),
       unit: 'ct/kWh',
       icon: <BarChart3 size={16} />,
       status: statuses.priceStatus,

@@ -15,6 +15,7 @@ import {
   getManufacturers,
   searchDevices,
 } from '../core/hardware-registry';
+import { useNumberFormat } from '../lib/use-number-format';
 
 const CATEGORY_ORDER: DeviceCategory[] = ['inverter', 'battery', 'wallbox', 'meter', 'heatpump'];
 
@@ -41,6 +42,7 @@ function DeviceCard({
   device: DeviceDefinition;
   onConfigure: (device: DeviceDefinition) => void;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const Icon = CATEGORY_ICONS[device.category];
 
@@ -76,9 +78,9 @@ function DeviceCard({
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-(--color-border) border-t pt-3">
         <span className="text-(--color-muted) text-[10px]">
           {device.ratedPowerW
-            ? `${(device.ratedPowerW / 1000).toFixed(1)} kW`
+            ? `${num(device.ratedPowerW / 1000, 1)} kW`
             : device.capacityKWh
-              ? `${device.capacityKWh} kWh`
+              ? `${num(device.capacityKWh, 1)} kWh`
               : t(`hardwareRegistry.categories.${device.category}`)}
         </span>
         <button

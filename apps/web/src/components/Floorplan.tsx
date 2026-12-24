@@ -2,6 +2,7 @@ import { Droplets, Lightbulb, Moon, Sun, Thermometer, Wind } from 'lucide-react'
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../lib/use-number-format';
 
 interface RoomState {
   lights: boolean;
@@ -63,6 +64,7 @@ const ROOM_ICONS: Record<string, string> = {
 };
 
 export function Floorplan() {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const [rooms, setRooms] = useState<Record<string, RoomState>>(DEFAULT_ROOMS);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
@@ -209,7 +211,7 @@ export function Floorplan() {
                 tabIndex={0}
                 aria-label={t('accessibility.floorplanRoomStatus', {
                   room: roomLabels[id],
-                  temp: rooms[id].temp.toFixed(1),
+                  temp: num(rooms[id].temp, 1),
                   humidity: rooms[id].humidity,
                   light: rooms[id].lights ? t('floorplan.on', 'An') : t('floorplan.off', 'Aus'),
                 })}
@@ -253,7 +255,7 @@ export function Floorplan() {
                 textAnchor="middle"
                 fontFamily="monospace"
               >
-                {rooms[id].temp.toFixed(1)}°C · {rooms[id].humidity}%
+                {num(rooms[id].temp, 1)}°C · {rooms[id].humidity}%
               </text>
             </g>
           );
@@ -326,7 +328,7 @@ export function Floorplan() {
             <div className="flex flex-col items-center gap-2">
               <div className="flex items-center gap-1 rounded-xl border border-(--color-border) bg-(--color-surface) px-3 py-2">
                 <Thermometer size={16} className="text-orange-400" aria-hidden="true" />
-                <span className="font-mono text-sm">{rooms[selectedRoom].temp.toFixed(1)}°</span>
+                <span className="font-mono text-sm">{num(rooms[selectedRoom].temp, 1)}°</span>
               </div>
               <span className="text-(--color-muted) text-xs">{t('floorplan.actual')}</span>
             </div>
@@ -372,7 +374,7 @@ export function Floorplan() {
             <div className="flex items-center gap-2">
               <Thermometer size={16} className="text-orange-400" aria-hidden="true" />
               <span className="text-sm">
-                {t('floorplan.setpoint')}: {rooms[selectedRoom].setpoint.toFixed(1)}°C
+                {t('floorplan.setpoint')}: {num(rooms[selectedRoom].setpoint, 1)}°C
               </span>
               <span className="font-mono text-(--color-muted) text-[10px]">
                 GA {ROOM_GA[selectedRoom].setpoint}
@@ -389,7 +391,7 @@ export function Floorplan() {
                 className="focus-ring flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-muted) hover:text-(--color-text) active:scale-[0.9]"
                 aria-label={t('accessibility.tempDecreaseRoom', {
                   room: roomLabels[selectedRoom],
-                  temp: (rooms[selectedRoom].setpoint - 0.5).toFixed(1),
+                  temp: num(rooms[selectedRoom].setpoint - 0.5, 1),
                 })}
               >
                 <Moon size={14} aria-hidden="true" />
@@ -404,7 +406,7 @@ export function Floorplan() {
                 className="focus-ring flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg border border-(--color-border) bg-(--color-surface) text-(--color-muted) hover:text-(--color-text) active:scale-[0.9]"
                 aria-label={t('accessibility.tempIncreaseRoom', {
                   room: roomLabels[selectedRoom],
-                  temp: (rooms[selectedRoom].setpoint + 0.5).toFixed(1),
+                  temp: num(rooms[selectedRoom].setpoint + 0.5, 1),
                 })}
               >
                 <Sun size={14} aria-hidden="true" />

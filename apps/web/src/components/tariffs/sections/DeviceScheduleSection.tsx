@@ -1,10 +1,12 @@
 import { Gauge } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { DEVICE_ICONS, sectionAnim } from '../constants';
 import { DEVICE_SCHEDULES } from '../data/schedules';
 
 export function DeviceScheduleSection() {
+  const { money, price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -40,11 +42,11 @@ export function DeviceScheduleSection() {
                 {t(`tariffs.device_${sched.device}`)}
               </p>
               <p className="text-(--color-muted) text-xs">
-                {sched.time} · {(sched.price * 100).toFixed(1)} {t('units.ctPerKwh')}
+                {sched.time} · {price(sched.price)}
               </p>
             </div>
             <div className="text-right">
-              <p className="font-semibold text-emerald-400 text-sm">-€{sched.savings.toFixed(2)}</p>
+              <p className="font-semibold text-emerald-400 text-sm">−{money(sched.savings)}</p>
               <p
                 className={`font-bold text-[10px] uppercase ${
                   sched.priority === 'high'
@@ -62,8 +64,8 @@ export function DeviceScheduleSection() {
 
         <div className="rounded-2xl border border-(--color-primary)/20 bg-(--color-primary)/5 p-3 text-center">
           <p className="font-medium text-(--color-primary) text-sm">
-            {t('tariffs.totalDailySavings')}: €
-            {DEVICE_SCHEDULES.reduce((s, d) => s + d.savings, 0).toFixed(2)}
+            {t('tariffs.totalDailySavings')}:{' '}
+            {money(DEVICE_SCHEDULES.reduce((s, d) => s + d.savings, 0))}
           </p>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import type { PredictiveRecommendation } from '../../../lib/predictive-ai';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { OptimizerRecommendation } from '../../../types';
 
 interface ConfirmStepProps {
@@ -16,6 +17,7 @@ export function OptimizationConfirmStep({
   aiRecommendation,
   recommendations,
 }: ConfirmStepProps) {
+  const { money } = useNumberFormat();
   const { t } = useTranslation();
 
   return (
@@ -60,7 +62,7 @@ export function OptimizationConfirmStep({
             <p className="text-center text-(--color-muted) text-xs">
               {t('optimizationWizard.estSavings')}:{' '}
               <strong className="text-(--color-primary)">
-                €{aiRecommendation.estimatedSavings.toFixed(2)}
+                {money(aiRecommendation.estimatedSavings)}
               </strong>
             </p>
           )}

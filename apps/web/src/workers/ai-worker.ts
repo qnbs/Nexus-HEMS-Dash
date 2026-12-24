@@ -5,7 +5,6 @@
  *   - Optimizer recommendations (rule-based, per-tick)
  *   - Price history generation (48-point arrays)
  *   - Forecast analysis (min/max/avg/trend over large arrays)
- *   - Predictive AI recommendations (multi-variable analysis)
  *
  * With 10+ devices these computations cause visible jank on mobile.
  * Running them in a dedicated worker keeps the UI thread free for
@@ -15,14 +14,13 @@
  */
 
 import * as Comlink from 'comlink';
+import { numberFormat } from '../lib/number-format';
 import type {
   AIWorkerAPI,
   EnergyDataFull,
   ForecastSummary,
   OptimizerRecommendation,
   OptimizerSettings,
-  PredictiveInput,
-  PredictiveResult,
   PricePoint,
 } from './worker-types';
 
@@ -33,6 +31,7 @@ function computeRecommendations(
   settings: OptimizerSettings,
 ): OptimizerRecommendation[] {
   const recommendations: OptimizerRecommendation[] = [];
+  const { num, price } = numberFormat(settings.language);
   const pvSurplus = Math.max(
     0,
     energyData.pvPower - energyData.houseLoad - energyData.heatPumpPower - energyData.evPower,
@@ -44,7 +43,7 @@ function computeRecommendations(
       severity: 'positive',
       titleKey: 'ai.batteryStrategy',
       descriptionKey: 'ai.statusCharge',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: price(energyData.priceCurrent),
     });
   }
 
@@ -74,7 +73,7 @@ function computeRecommendations(
       severity: 'critical',
       titleKey: 'ai.nextBestAction',
       descriptionKey: 'ai.statusCaution',
-      value: `${(energyData.gridPower / 1000).toFixed(1)} kW`,
+      value: `${num(energyData.gridPower / 1000, 1)} kW`,
     });
   }
 
@@ -84,7 +83,7 @@ function computeRecommendations(
       severity: 'neutral',
       titleKey: 'ai.forecast',
       descriptionKey: 'dashboard.refreshed',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: price(energyData.priceCurrent),
     });
   }
 
@@ -120,70 +119,12 @@ function computeForecast(prices: PricePoint[]): ForecastSummary {
   return { min, max, avg, trend };
 }
 
-// ─── Predictive AI (ported from src/lib/predictive-ai.ts) ────────────
-
-function computePredictive(input: PredictiveInput): PredictiveResult {
-  const { energyData, forecast, chargeThreshold } = input;
-
-  // Find optimal time slot (lowest price in next 24h)
-  const sortedForecast = [...forecast].sort((a, b) => a.pricePerKwh - b.pricePerKwh);
-  const optimalSlot = sortedForecast[0];
-
-  if (!optimalSlot) {
-    return {
-      action: 'wait',
-      confidence: 0.5,
-      reasoning: 'No forecast data available.',
-      optimalTimeSlot: { start: Date.now(), end: Date.now() + 3600000, expectedPrice: 0 },
-      estimatedSavings: 0,
-    };
-  }
-
-  const currentPrice = energyData.priceCurrent;
-  const potentialSavings = (currentPrice - optimalSlot.pricePerKwh) * 20;
-
-  let action: PredictiveResult['action'] = 'wait';
-  let reasoning = 'Monitoring tariff trends...';
-  let confidence = 0.6;
-
-  if (currentPrice < chargeThreshold) {
-    action = 'charge_battery';
-    reasoning = `Current price (${currentPrice.toFixed(3)} €/kWh) is below threshold. Excellent charging opportunity.`;
-    confidence = 0.92;
-  } else if (energyData.batterySoC > 70 && currentPrice < 0.18) {
-    action = 'preheat';
-    reasoning = 'Battery full, moderate prices. Preheat thermal storage via heat pump.';
-    confidence = 0.85;
-  } else if (potentialSavings > 2.0) {
-    action = 'wait';
-    reasoning = `Wait for optimal slot at ${new Date(optimalSlot.timestamp).toLocaleTimeString()} (save €${potentialSavings.toFixed(2)})`;
-    confidence = 0.88;
-  } else if (energyData.pvPower > 3000) {
-    action = 'charge_ev';
-    reasoning = 'High PV generation. Charge EV with surplus solar energy.';
-    confidence = 0.95;
-  }
-
-  return {
-    action,
-    confidence,
-    reasoning,
-    optimalTimeSlot: {
-      start: optimalSlot.timestamp,
-      end: optimalSlot.timestamp + 3600000,
-      expectedPrice: optimalSlot.pricePerKwh,
-    },
-    estimatedSavings: Math.max(0, potentialSavings),
-  };
-}
-
 // ─── Comlink-exposed API ─────────────────────────────────────────────
 
 const api: AIWorkerAPI = {
   computeRecommendations,
   computePriceHistory,
   computeForecast,
-  computePredictive,
 };
 
 Comlink.expose(api);

@@ -2,6 +2,7 @@ import { Blinds, Lightbulb, ThermometerSun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEnergyContext } from '../../../core/EnergyContext';
 import { hapticClick } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { CommandType } from '../../../types';
 import { ControlPanelSection } from '../../ui/ControlPanel';
 
@@ -64,6 +65,7 @@ function BlindControls({ sendCommand }: { sendCommand: SendCommand }) {
 }
 
 export function KNXPanel({ sendCommand }: { sendCommand: SendCommand }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const { unified } = useEnergyContext();
   const rooms = unified?.knx?.rooms ?? [];
@@ -90,7 +92,7 @@ export function KNXPanel({ sendCommand }: { sendCommand: SendCommand }) {
                   <ThermometerSun size={14} className="text-orange-400" />{' '}
                   {t('liveEnergy.temperature')}
                 </span>
-                <span className="font-mono">{room.temperature.toFixed(1)}°C</span>
+                <span className="font-mono">{num(room.temperature, 1)}°C</span>
               </div>
             )}
             <LightControls sendCommand={sendCommand} />

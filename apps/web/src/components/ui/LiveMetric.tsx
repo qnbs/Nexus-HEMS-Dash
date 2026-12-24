@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNumberFormat } from '../../lib/use-number-format';
 
 /** Formatting presets for common energy units */
 export type LiveMetricFormat = 'power' | 'energy' | 'percent' | 'currency' | 'custom';
@@ -63,8 +64,9 @@ export function LiveMetric({
   pulse = true,
   className = '',
 }: LiveMetricProps) {
+  const { num } = useNumberFormat();
   const decimals = precision ?? defaultPrecision[format];
-  const displayValue = formattedDisplay?.value ?? value.toFixed(decimals);
+  const displayValue = formattedDisplay?.value ?? num(value, decimals);
   const displayUnit = formattedDisplay?.unit ?? unit;
   const formattedLabel = `${displayValue}${displayUnit ? ` ${displayUnit}` : ''}`;
 

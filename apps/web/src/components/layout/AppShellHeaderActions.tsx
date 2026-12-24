@@ -8,6 +8,7 @@ import {
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
+import { useNumberFormat } from '../../lib/use-number-format';
 
 /** Props for {@link AppShellHeaderActions}. */
 export interface AppShellHeaderActionsProps {
@@ -30,6 +31,7 @@ export function AppShellHeaderActions({
   priceCurrent,
   onOpenCommandPalette,
 }: AppShellHeaderActionsProps) {
+  const { price } = useNumberFormat();
   const { t } = useTranslation();
 
   return (
@@ -65,7 +67,7 @@ export function AppShellHeaderActions({
         whileHover={{ scale: 1.05 }}
         transition={{ type: 'spring', stiffness: 400, damping: 17 }}
       >
-        {priceCurrent.toFixed(3)} €/kWh
+        {price(priceCurrent)}
       </motion.div>
 
       <button

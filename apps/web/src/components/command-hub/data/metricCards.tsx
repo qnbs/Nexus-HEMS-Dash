@@ -1,5 +1,6 @@
 import { batteryDirection } from '@nexus-hems/shared-types';
 import { Activity, Battery, Car, Home, Leaf, Sun, Thermometer, Zap } from 'lucide-react';
+import type { NumberFormat } from '../../../lib/use-number-format';
 import type { CommandHubMetrics } from '../hooks/useCommandHubMetrics';
 
 export interface MetricDef {
@@ -11,7 +12,7 @@ export interface MetricDef {
   format: 'power' | 'energy' | 'percent' | 'currency';
   link: string;
   variant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
-  getDetail: (d: CommandHubMetrics) => string;
+  getDetail: (d: CommandHubMetrics, format: NumberFormat) => string;
 }
 
 const BATTERY_DETAIL = {
@@ -33,8 +34,9 @@ export function formatMetricDetail(
   card: MetricDef,
   metrics: CommandHubMetrics,
   t: (key: string) => string,
+  format: NumberFormat,
 ): string | undefined {
-  const detail = card.getDetail(metrics);
+  const detail = card.getDetail(metrics, format);
   if (!detail) return undefined;
   if (card.id === 'pv') {
     return `${t('commandHub.pvDetail')}: ${detail}`;
@@ -55,7 +57,7 @@ export const metricCards: MetricDef[] = [
     format: 'power',
     link: '/energy-flow',
     variant: 'success',
-    getDetail: (d) => `${d.energyData.pvYieldToday.toFixed(1)} kWh`,
+    getDetail: (d, { num }) => `${num(d.energyData.pvYieldToday, 1)} kWh`,
   },
   {
     id: 'battery',

@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, CircleDot, Signal } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 
 export function ProviderInfoSection({
@@ -14,6 +15,7 @@ export function ProviderInfoSection({
   priceAlerts: boolean | undefined;
   priceAlertThreshold: number;
 }) {
+  const { price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -60,9 +62,7 @@ export function ProviderInfoSection({
           </div>
           <div className="rounded-xl bg-(--color-surface) p-3">
             <p className="text-(--color-muted) text-[10px]">{t('tariffs.chargeThreshold')}</p>
-            <p className="font-semibold text-emerald-400">
-              {(chargeThreshold * 100).toFixed(1)} {t('units.ct')}
-            </p>
+            <p className="font-semibold text-emerald-400">{price(chargeThreshold)}</p>
           </div>
         </div>
 
@@ -81,9 +81,7 @@ export function ProviderInfoSection({
             {priceAlerts ? t('tariffs.alertsActive') : t('tariffs.alertsInactive')}
           </span>
           {priceAlerts && (
-            <span className="ml-auto font-medium text-xs">
-              &lt; {(priceAlertThreshold * 100).toFixed(0)} {t('units.ct')}
-            </span>
+            <span className="ml-auto font-medium text-xs">&lt; {price(priceAlertThreshold)}</span>
           )}
         </div>
       </div>

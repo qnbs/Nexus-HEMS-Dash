@@ -1,5 +1,5 @@
 import { Signal } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 
 export function TariffHeaderActions({
   tariffProvider,
@@ -12,7 +12,7 @@ export function TariffHeaderActions({
   priceZone: 'low' | 'mid' | 'high';
   currentPrice: number;
 }) {
-  const { t } = useTranslation();
+  const { price } = useNumberFormat();
   return (
     <div className="flex items-center gap-3">
       <span
@@ -34,7 +34,7 @@ export function TariffHeaderActions({
               : ''
         }`}
       >
-        {currentPrice.toFixed(3)} {t('units.euroPerKwh')}
+        {price(currentPrice)}
       </span>
     </div>
   );

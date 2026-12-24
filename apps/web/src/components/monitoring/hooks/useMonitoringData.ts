@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { getMetricFromSnapshot, useMetrics } from '../../../core/useMetrics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStoreShallow } from '../../../store';
 import type { EnergyData } from '../../../types';
 import { buildContribAdapters, buildCoreAdapters } from '../data/adapters';
@@ -64,6 +65,7 @@ export function extractEnergyMetrics(
 // skipcq: JS-R1005
 export function useMonitoringData() {
   const { t } = useTranslation();
+  const format = useNumberFormat();
   // Select the STORE'S stable refs. Returning a fresh `{ energyData: {…} }`
   // object here builds a new nested object on every call, which defeats
   // useShallow (its shallow compare sees `energyData` change every time). That
@@ -104,6 +106,7 @@ export function useMonitoringData() {
       connections: health.connections,
     },
     statuses,
+    format,
   );
   const alertRules = buildAlertRules(t, {
     gridPower: metrics.gridPower,

@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { CalendarDays } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { generateMonthlyComparison } from '../../lib/analytics-chart-data';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { MonthlyComparisonBarChart } from './MonthlyComparisonBarChart';
 
 type MonthlyDataPoint = ReturnType<typeof generateMonthlyComparison>[number];
@@ -16,6 +17,7 @@ export const AnalyticsMonthlyComparisonSection = ({
   t,
   monthlyData,
 }: AnalyticsMonthlyComparisonSectionProps) => {
+  const { money, num } = useNumberFormat();
   const totalProd = monthlyData.reduce((a, d) => a + d.production, 0);
   const totalCons = monthlyData.reduce((a, d) => a + d.consumption, 0);
   const totalSav = monthlyData.reduce((a, d) => a + d.savings, 0);
@@ -24,22 +26,22 @@ export const AnalyticsMonthlyComparisonSection = ({
   const annualSummary = [
     {
       label: t('analytics.yearlyProduction'),
-      value: `${(totalProd / 1000).toFixed(1)} MWh`,
+      value: `${num(totalProd / 1000, 1)} MWh`,
       color: 'text-yellow-400',
     },
     {
       label: t('analytics.yearlyConsumption'),
-      value: `${(totalCons / 1000).toFixed(1)} MWh`,
+      value: `${num(totalCons / 1000, 1)} MWh`,
       color: 'text-blue-400',
     },
     {
       label: t('analytics.yearlySavings'),
-      value: `€${totalSav.toFixed(0)}`,
+      value: `${money(totalSav, 0)}`,
       color: 'text-emerald-400',
     },
     {
       label: t('analytics.yearlyAutarky'),
-      value: `${yearlyAutarky.toFixed(0)}%`,
+      value: `${num(yearlyAutarky, 0)}%`,
       color: 'text-purple-400',
     },
   ];

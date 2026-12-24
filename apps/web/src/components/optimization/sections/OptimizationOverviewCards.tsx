@@ -1,6 +1,7 @@
 import { Battery, Sun, TrendingDown } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData } from '../../../types';
 
 interface OverviewCardsProps {
@@ -9,12 +10,13 @@ interface OverviewCardsProps {
 
 /** The three at-a-glance PV / battery / price cards above the wizard. */
 export function OptimizationOverviewCards({ energyData }: OverviewCardsProps) {
+  const { num, price } = useNumberFormat();
   const { t } = useTranslation();
   const cards = [
     {
       icon: <Sun size={20} aria-hidden="true" />,
       label: t('optimizationWizard.currentPv'),
-      value: `${(energyData.pvPower / 1000).toFixed(1)} kW`,
+      value: `${num(energyData.pvPower / 1000, 1)} kW`,
       color: 'text-amber-400',
     },
     {
@@ -26,7 +28,7 @@ export function OptimizationOverviewCards({ energyData }: OverviewCardsProps) {
     {
       icon: <TrendingDown size={20} aria-hidden="true" />,
       label: t('optimizationWizard.currentPrice'),
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: `${price(energyData.priceCurrent)}`,
       color: 'text-sky-400',
     },
   ];

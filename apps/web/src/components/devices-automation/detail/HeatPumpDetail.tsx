@@ -3,6 +3,7 @@ import { useActionState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange, hapticSuccess } from '../../../lib/haptics';
 import { SG_READY_POWER_W } from '../../../lib/sg-ready';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData, HpMode, HpState } from '../../../types';
 import { SgReadyModeSelector } from '../../ui/SgReadyModeSelector';
 import { MetricRow } from '../shared/MetricRow';
@@ -15,6 +16,7 @@ export function HeatPumpDetail({
   data: EnergyData;
   sendCommand: SendCommand;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   const [hpState, hpAction, isHpPending] = useActionState(
@@ -36,7 +38,7 @@ export function HeatPumpDetail({
     <div className="space-y-4">
       <MetricRow
         label={t('devicesAuto.currentPower')}
-        value={`${(data.heatPumpPower / 1000).toFixed(2)} kW`}
+        value={`${num(data.heatPumpPower / 1000, 2)} kW`}
       />
       <MetricRow label={t('devicesAuto.sgReadyMode')} value={activeModeLabel} />
 

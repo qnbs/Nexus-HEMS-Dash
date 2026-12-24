@@ -1,5 +1,6 @@
 import { Bell, Clock, Gauge, Moon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { useAppStoreShallow } from '../../store';
 import { SettingsFeatureBar } from './SettingsFeatureBar';
 import { inputClass, sectionClass, sectionHeaderClass } from './styles';
@@ -7,6 +8,7 @@ import { ToggleSwitch } from './ToggleSwitch';
 
 /** Settings → Notifications tab: alert toggles, thresholds and quiet hours. */
 export function NotificationsTab() {
+  const { price } = useNumberFormat();
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppStoreShallow((s) => ({
     settings: s.settings,
@@ -144,7 +146,7 @@ export function NotificationsTab() {
                 {t('settings.priceAlertThreshold', 'Price alert threshold')}
               </p>
               <span className="font-mono text-(--color-primary) text-sm tabular-nums">
-                {(settings.priceAlertThreshold ?? 0.1).toFixed(2)} €/kWh
+                {price(settings.priceAlertThreshold ?? 0.1)}
               </span>
             </div>
             <input
@@ -156,7 +158,7 @@ export function NotificationsTab() {
               onChange={(e) => updateSettings({ priceAlertThreshold: Number(e.target.value) })}
               className="w-full accent-(--color-primary)"
               aria-label={t('settings.priceAlertThreshold', 'Price alert threshold')}
-              aria-valuetext={`${(settings.priceAlertThreshold ?? 0.1).toFixed(2)} €/kWh`}
+              aria-valuetext={price(settings.priceAlertThreshold ?? 0.1)}
             />
             <p className="text-(--color-muted) text-xs">
               {t(

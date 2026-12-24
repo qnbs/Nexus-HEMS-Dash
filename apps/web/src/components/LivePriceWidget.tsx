@@ -2,9 +2,11 @@ import { TrendingDown, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { usePriceForecast } from '../lib/queries';
+import { useNumberFormat } from '../lib/use-number-format';
 import { useAppStore } from '../store';
 
 export function LivePriceWidget() {
+  const { cents, price } = useNumberFormat();
   const { t, i18n } = useTranslation();
   const dateLocale = i18n.language === 'de' ? 'de-DE' : 'en-US';
   const priceCurrent = useAppStore((s) => s.energyData.priceCurrent);
@@ -53,9 +55,9 @@ export function LivePriceWidget() {
           </p>
           <div className="flex items-baseline gap-2">
             <span className="font-semibold text-(--color-text) text-3xl tabular-nums">
-              {currentPrice.toFixed(3)}
+              {cents(currentPrice)}
             </span>
-            <span className="text-(--color-muted) text-sm">{t('units.euroPerKwh')}</span>
+            <span className="text-(--color-muted) text-sm">{t('units.ctPerKwh')}</span>
           </div>
         </div>
 
@@ -85,7 +87,7 @@ export function LivePriceWidget() {
                 minute: '2-digit',
               })}
             </span>{' '}
-            ({nextBestSlot.price.toFixed(3)} {t('units.euroPerKwh')})
+            ({price(nextBestSlot.price)})
           </p>
         </div>
       )}
@@ -105,7 +107,7 @@ export function LivePriceWidget() {
               key={slot.timestamp.getTime()}
               className="flex-1 rounded-t-sm bg-(--color-primary)/40 transition-all hover:bg-(--color-primary)"
               style={{ height: `${height}%` }}
-              title={`${slot.timestamp.toLocaleTimeString(dateLocale, { hour: '2-digit' })}: ${slot.price.toFixed(3)} ${t('units.euroPerKwh')}`}
+              title={`${slot.timestamp.toLocaleTimeString(dateLocale, { hour: '2-digit' })}: ${price(slot.price)}`}
             />
           );
         })}

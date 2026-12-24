@@ -1,6 +1,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { Disclosure } from '../../ui/Disclosure';
 import { sectionAnim } from '../constants';
 import { CHARGE_WINDOWS } from '../data/chargeWindows';
@@ -19,6 +20,7 @@ export function ChargeWindowsSection({
   expandedWindow: number | null;
   onExpandedWindow: (index: number | null) => void;
 }) {
+  const { money, price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -62,14 +64,14 @@ export function ChargeWindowsSection({
               open={expandedWindow === i}
               onOpenChange={(open) => onExpandedWindow(open ? i : null)}
               title={`${win.start} – ${win.end}`}
-              subtitle={`Ø ${(win.avgPrice * 100).toFixed(1)} ${t('units.ctPerKwh')} · ${win.duration}h`}
+              subtitle={`Ø ${price(win.avgPrice)} · ${win.duration}h`}
             >
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <p className="text-(--color-muted) text-[10px]">
                     {t('tariffs.potentialSavings')}
                   </p>
-                  <p className="font-semibold text-emerald-400">€{win.savings.toFixed(2)}</p>
+                  <p className="font-semibold text-emerald-400">{money(win.savings)}</p>
                 </div>
                 <div>
                   <p className="text-(--color-muted) text-[10px]">{t('tariffs.renewableShare')}</p>

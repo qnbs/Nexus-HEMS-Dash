@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import packageJson from '../../../package.json';
 import { usePWAInstall } from '../../lib/pwa-install';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { ConfirmDialog, useConfirmDialog } from '../ConfirmDialog';
 import {
   installStatusDescriptionKey,
@@ -25,11 +26,12 @@ import {
 } from './pwa-helpers';
 
 export function PWASettingsSection() {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const { canInstall, isIOSDevice, isInstalled, install } = usePWAInstall();
   const confirm = useConfirmDialog();
   const [swStatus, setSWStatus] = useState<SWStatus>('none');
-  const [cacheSize, setCacheSize] = useState<string | null>(null);
+  const [cacheSizeMb, setCacheSizeMb] = useState<number | null>(null);
   const [installing, setInstalling] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
   const [persistedStorage, setPersistedStorage] = useState<boolean | null>(null);
@@ -45,8 +47,7 @@ export function PWASettingsSection() {
     if ('storage' in navigator && 'estimate' in navigator.storage) {
       navigator.storage.estimate().then((estimate) => {
         if (estimate.usage) {
-          const mb = (estimate.usage / (1024 * 1024)).toFixed(1);
-          setCacheSize(`${mb} MB`);
+          setCacheSizeMb(estimate.usage / (1024 * 1024));
         }
       });
     }
@@ -220,9 +221,9 @@ export function PWASettingsSection() {
             <div>
               <p className="font-medium text-sm">{t('settings_pwa.cache', 'Cache Storage')}</p>
               <p className="text-(--color-muted) text-xs">
-                {cacheSize
+                {cacheSizeMb !== null
                   ? t('settings_pwa.cacheSize', 'Using {{size}} of device storage', {
-                      size: cacheSize,
+                      size: `${num(cacheSizeMb, 1)} MB`,
                     })
                   : t('settings_pwa.cacheUnknown', 'Storage usage unavailable')}
               </p>

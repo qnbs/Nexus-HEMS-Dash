@@ -13,11 +13,11 @@ function mockContext(overrides: Partial<CommandContext> = {}): CommandContext {
     locale: 'de',
     theme: 'ocean-dark',
     energy: {
-      pvPower: 5,
+      pvPower: 5000,
       batterySoC: 50,
       batteryPower: 0,
       gridPower: 0,
-      houseLoad: 2,
+      houseLoad: 2000,
       priceCurrent: 0.2,
       evPower: 0,
     },

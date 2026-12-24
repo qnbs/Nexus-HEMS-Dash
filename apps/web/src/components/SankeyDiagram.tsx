@@ -12,6 +12,7 @@ import {
   sankeyNodeLabel,
   sankeyNodeTooltip,
 } from '../lib/sankey-labels';
+import { useNumberFormat } from '../lib/use-number-format';
 import type { EnergyData } from '../types';
 import type {
   SankeyGraphResult,
@@ -44,6 +45,7 @@ function buildAnnouncement(data: EnergyData, t: TFunction<'translation'>): strin
 }
 
 export function SankeyDiagram({ data }: { data: EnergyData }) {
+  const { num } = useNumberFormat();
   const { t, i18n } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
   const workerRef = useRef<Comlink.Remote<SankeyWorkerAPI> | null>(null);
@@ -255,7 +257,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
         <desc>
           {t('sankey.desc', {
             pvPower: Math.round(data.pvPower),
-            batterySoC: data.batterySoC.toFixed(1),
+            batterySoC: num(data.batterySoC, 1),
             houseLoad: Math.round(data.houseLoad),
             gridDirection: data.gridPower > 0 ? t('sankey.importing') : t('sankey.exporting'),
             gridPower: Math.abs(Math.round(data.gridPower)),

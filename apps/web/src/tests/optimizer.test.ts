@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildOptimizerRecommendations, runMpcOptimization } from '../lib/optimizer';
+import { numberFormat } from '../lib/use-number-format';
 import type { EnergyData, StoredSettings } from '../types';
 import { SYSTEM_PRESETS } from '../types';
+
+const format = numberFormat('de');
 
 const baseEnergy: EnergyData = {
   pvPower: 4000,
@@ -79,26 +82,42 @@ const baseSettings: StoredSettings = {
 
 describe('Optimizer Recommendations', () => {
   it('should recommend battery charge when price is below threshold', () => {
-    const recs = buildOptimizerRecommendations({ ...baseEnergy, priceCurrent: 0.1 }, baseSettings);
+    const recs = buildOptimizerRecommendations(
+      { ...baseEnergy, priceCurrent: 0.1 },
+      baseSettings,
+      format,
+    );
     const chargeRec = recs.find((r) => r.id === 'charge-window');
     expect(chargeRec).toBeDefined();
     expect(chargeRec?.severity).toBe('positive');
   });
 
   it('should NOT recommend battery charge when price is above threshold', () => {
-    const recs = buildOptimizerRecommendations({ ...baseEnergy, priceCurrent: 0.25 }, baseSettings);
+    const recs = buildOptimizerRecommendations(
+      { ...baseEnergy, priceCurrent: 0.25 },
+      baseSettings,
+      format,
+    );
     expect(recs.find((r) => r.id === 'charge-window')).toBeUndefined();
   });
 
   it('should recommend EV charging on PV surplus > 1800W', () => {
     // pvSurplus = pvPower - houseLoad - heatPumpPower - evPower
     // 5000 - 2000 - 1000 - 0 = 2000 > 1800 ✓
-    const recs = buildOptimizerRecommendations({ ...baseEnergy, pvPower: 5000 }, baseSettings);
+    const recs = buildOptimizerRecommendations(
+      { ...baseEnergy, pvPower: 5000 },
+      baseSettings,
+      format,
+    );
     expect(recs.find((r) => r.id === 'pv-surplus')).toBeDefined();
   });
 
   it('should NOT recommend EV with low PV surplus', () => {
-    const recs = buildOptimizerRecommendations({ ...baseEnergy, pvPower: 2500 }, baseSettings);
+    const recs = buildOptimizerRecommendations(
+      { ...baseEnergy, pvPower: 2500 },
+      baseSettings,
+      format,
+    );
     expect(recs.find((r) => r.id === 'pv-surplus')).toBeUndefined();
   });
 
@@ -106,12 +125,17 @@ describe('Optimizer Recommendations', () => {
     const recs = buildOptimizerRecommendations(
       { ...baseEnergy, batterySoC: 80, priceCurrent: 0.15 },
       baseSettings,
+      format,
     );
     expect(recs.find((r) => r.id === 'sg-ready')).toBeDefined();
   });
 
   it('should warn on grid import exceeding limit', () => {
-    const recs = buildOptimizerRecommendations({ ...baseEnergy, gridPower: 6000 }, baseSettings);
+    const recs = buildOptimizerRecommendations(
+      { ...baseEnergy, gridPower: 6000 },
+      baseSettings,
+      format,
+    );
     const gridRec = recs.find((r) => r.id === 'grid-limit');
     expect(gridRec).toBeDefined();
     expect(gridRec?.severity).toBe('critical');
@@ -121,6 +145,7 @@ describe('Optimizer Recommendations', () => {
     const recs = buildOptimizerRecommendations(
       { ...baseEnergy, pvPower: 2000, priceCurrent: 0.25, batterySoC: 50, gridPower: 1000 },
       baseSettings,
+      format,
     );
     expect(recs.find((r) => r.id === 'balanced')).toBeDefined();
   });

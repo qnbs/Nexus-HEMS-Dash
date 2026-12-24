@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange, hapticSuccess } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData } from '../../../types';
 import { Disclosure } from '../../ui/Disclosure';
 import { MetricRow } from '../shared/MetricRow';
@@ -13,16 +14,17 @@ export function StorageDetail({
   data: EnergyData;
   sendCommand: SendCommand;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   return (
     <div className="space-y-4">
       <MetricRow
         label={t('devicesAuto.currentPower')}
-        value={`${(Math.abs(data.batteryPower) / 1000).toFixed(2)} kW`}
+        value={`${num(Math.abs(data.batteryPower) / 1000, 2)} kW`}
       />
-      <MetricRow label={t('devicesAuto.soc')} value={`${data.batterySoC.toFixed(0)}%`} />
-      <MetricRow label={t('devicesAuto.voltage')} value={`${data.batteryVoltage.toFixed(1)} V`} />
+      <MetricRow label={t('devicesAuto.soc')} value={`${num(data.batterySoC, 0)}%`} />
+      <MetricRow label={t('devicesAuto.voltage')} value={`${num(data.batteryVoltage, 1)} V`} />
       <div className="h-3 overflow-hidden rounded-full bg-(--color-surface)">
         <motion.div
           className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400"

@@ -151,7 +151,7 @@ export function collectCommandDefinitions(ctx: CommandContext): CommandDefinitio
     if (
       energy.evPower < EV_ACTIVE_POWER_W &&
       energy.pvPower > energy.houseLoad * 1.1 &&
-      energy.pvPower > 0.5
+      energy.pvPower > 500
     ) {
       pushAiMirror('device.startEvCharging', 'ai.suggest.startEvCharging');
     }

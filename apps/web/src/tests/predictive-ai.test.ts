@@ -53,7 +53,7 @@ describe('Predictive AI', () => {
       const rec = await generatePredictiveRecommendation(mockEnergyData, forecast, mockSettings);
       expect(rec.action).toBe('charge_battery');
       expect(rec.confidence).toBeGreaterThan(0.5);
-      expect(rec.reasoning).toBeTruthy();
+      expect(rec.reason).toBeTruthy();
       expect(rec.optimalTimeSlot).toHaveProperty('start');
       expect(rec.optimalTimeSlot).toHaveProperty('end');
     });

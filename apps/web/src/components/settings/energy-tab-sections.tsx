@@ -1,5 +1,6 @@
 import { Gauge, HardDrive, MapPin, Server, Zap } from 'lucide-react';
 import { useEnergyTabForm } from '../../lib/use-energy-tab-form';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { type PVConfig, SYSTEM_PRESETS } from '../../types';
 import { SelectField } from '../ui/SelectField';
 import {
@@ -11,6 +12,7 @@ import { EnergySectionHeader, EnergyTariffProviderField } from './energy-tariff-
 import { inputClass, sectionClass, sectionHeaderClass } from './styles';
 
 export function EnergyTariffSection() {
+  const { num, price } = useNumberFormat();
   const { t, settings, isReadOnly, setIfEditable, showTokens, toggleTokenVisibility } =
     useEnergyTabForm();
 
@@ -41,8 +43,8 @@ export function EnergyTariffSection() {
           min={0}
           max={1}
           step={0.01}
-          valueText={`${settings.chargeThreshold.toFixed(2)} €`}
-          ariaValuetext={`${settings.chargeThreshold.toFixed(2)} €/kWh`}
+          valueText={price(settings.chargeThreshold)}
+          ariaValuetext={price(settings.chargeThreshold)}
           isReadOnly={isReadOnly}
           onChange={(value) => setIfEditable({ chargeThreshold: value })}
         />
@@ -53,8 +55,8 @@ export function EnergyTariffSection() {
           min={1}
           max={15}
           step={0.1}
-          valueText={`${settings.maxGridImportKw.toFixed(1)} kW`}
-          ariaValuetext={`${settings.maxGridImportKw.toFixed(1)} kW`}
+          valueText={`${num(settings.maxGridImportKw, 1)} kW`}
+          ariaValuetext={`${num(settings.maxGridImportKw, 1)} kW`}
           isReadOnly={isReadOnly}
           onChange={(value) => setIfEditable({ maxGridImportKw: value })}
           hint={t('settings.maxGridHint', '§14a EnWG limit: 4.2 kW for controllable consumers')}
@@ -85,6 +87,7 @@ export function EnergyTariffSection() {
 }
 
 export function EnergySystemPresetSection() {
+  const { num } = useNumberFormat();
   const { t, settings, isReadOnly, setIfEditable } = useEnergyTabForm();
 
   return (
@@ -111,8 +114,8 @@ export function EnergySystemPresetSection() {
             <span className="font-medium text-sm">{preset.presetName}</span>
             {preset.presetId !== 'custom' && (
               <p className="mt-1 text-(--color-muted) text-xs">
-                {preset.inverter.count}× {preset.inverter.ratedPowerW / 1000} kW ·{' '}
-                {preset.pv.peakPowerKWp} kWp · {preset.battery.capacityKWh} kWh
+                {preset.inverter.count}× {num(preset.inverter.ratedPowerW / 1000, 1)} kW ·{' '}
+                {num(preset.pv.peakPowerKWp, 1)} kWp · {num(preset.battery.capacityKWh, 1)} kWh
               </p>
             )}
           </button>
@@ -123,6 +126,7 @@ export function EnergySystemPresetSection() {
 }
 
 export function EnergyInverterSection() {
+  const { num } = useNumberFormat();
   const { t, settings, isReadOnly, setIfEditable } = useEnergyTabForm();
 
   return (
@@ -215,10 +219,11 @@ export function EnergyInverterSection() {
           />
           <p className="text-(--color-muted) text-xs">
             {t('settings.totalPower')}:{' '}
-            {(
+            {num(
               (settings.systemConfig.inverter.count * settings.systemConfig.inverter.ratedPowerW) /
-              1000
-            ).toFixed(1)}{' '}
+                1000,
+              1,
+            )}{' '}
             kW
           </p>
         </div>
@@ -806,6 +811,7 @@ export function EnergyLocationSection() {
 }
 
 export function EnergyGridExtrasSection() {
+  const { money, price } = useNumberFormat();
   const { t, settings, isReadOnly, setIfEditable } = useEnergyTabForm();
 
   return (
@@ -818,25 +824,25 @@ export function EnergyGridExtrasSection() {
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <EnergyRangeField
           id="settings-grid-price"
-          label={t('settings.gridPriceAvg', 'Avg. grid price (€/kWh)')}
+          label={t('settings.gridPriceAvg')}
           value={settings.gridPriceAvg}
           min={0.1}
           max={0.6}
           step={0.01}
-          valueText={`${settings.gridPriceAvg.toFixed(2)} €`}
-          ariaValuetext={`${settings.gridPriceAvg.toFixed(2)} €/kWh`}
+          valueText={price(settings.gridPriceAvg)}
+          ariaValuetext={price(settings.gridPriceAvg)}
           isReadOnly={isReadOnly}
           onChange={(value) => setIfEditable({ gridPriceAvg: value })}
         />
         <EnergyRangeField
           id="settings-feedin"
-          label={t('settings.feedInTariff', 'Feed-in tariff (€/kWh)')}
+          label={t('settings.feedInTariff')}
           value={settings.feedInTariff ?? 0.082}
           min={0}
           max={0.2}
           step={0.001}
-          valueText={`${(settings.feedInTariff ?? 0.082).toFixed(3)} €`}
-          ariaValuetext={`${(settings.feedInTariff ?? 0.082).toFixed(3)} €/kWh`}
+          valueText={price(settings.feedInTariff ?? 0.082)}
+          ariaValuetext={price(settings.feedInTariff ?? 0.082)}
           isReadOnly={isReadOnly}
           onChange={(value) => setIfEditable({ feedInTariff: value })}
           hint={t('settings.feedInTariffHint', 'EEG feed-in compensation per kWh')}
@@ -862,8 +868,8 @@ export function EnergyGridExtrasSection() {
           min={20}
           max={500}
           step={5}
-          valueText={`${settings.monthlyBudget ?? 80} €`}
-          ariaValuetext={`${settings.monthlyBudget ?? 80} €`}
+          valueText={money(settings.monthlyBudget ?? 80, 0)}
+          ariaValuetext={money(settings.monthlyBudget ?? 80, 0)}
           isReadOnly={isReadOnly}
           onChange={(value) => setIfEditable({ monthlyBudget: value })}
           hint={t(

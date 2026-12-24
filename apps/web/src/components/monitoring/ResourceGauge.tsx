@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { useNumberFormat } from '../../lib/use-number-format';
 
 export function ResourceGauge({
   icon,
@@ -11,6 +12,7 @@ export function ResourceGauge({
   value: number;
   color: string;
 }) {
+  const { num } = useNumberFormat();
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
@@ -18,7 +20,7 @@ export function ResourceGauge({
           {icon}
           {label}
         </span>
-        <span className="font-medium text-(--color-text)">{value.toFixed(0)}%</span>
+        <span className="font-medium text-(--color-text)">{num(value, 0)}%</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-(--color-surface)">
         <motion.div

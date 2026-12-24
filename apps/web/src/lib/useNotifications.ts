@@ -26,6 +26,7 @@ import {
   type NotificationCategory,
   showNotification,
 } from './notifications';
+import { type NumberFormat, useNumberFormat } from './use-number-format';
 
 // ---------------------------------------------------------------------------
 // Previous-state tracker (for edge detection)
@@ -43,6 +44,7 @@ interface PreviousState {
 
 export function useNotifications(): void {
   const { t } = useTranslation();
+  const format = useNumberFormat();
   const prev = useRef<PreviousState>({});
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function useNotifications(): void {
 
       const { unified } = state;
       checkEV(unified, settings, prev.current, t, iconUrl);
-      checkTariff(unified, settings, prev.current, t, iconUrl);
+      checkTariff(unified, settings, prev.current, t, iconUrl, format);
       checkBattery(unified, settings, prev.current, t, iconUrl);
       checkGrid(unified, settings, t, iconUrl);
 
@@ -77,7 +79,7 @@ export function useNotifications(): void {
     });
 
     return unsubscribe;
-  }, [t]);
+  }, [t, format]);
 }
 
 // ---------------------------------------------------------------------------
@@ -130,6 +132,7 @@ function checkTariff(
   prev: PreviousState,
   t: TFunc,
   icon: string,
+  format: NumberFormat,
 ) {
   if (!settings.priceAlerts) return;
   const price = m.tariff?.currentPriceEurKWh;
@@ -141,8 +144,8 @@ function checkTariff(
     fire(
       'tariff-spike',
       t('notifications.tariffSpikeTitle', 'Tariff spike'),
-      t('notifications.tariffSpikeBody', 'Electricity price rose to {{price}} €/kWh.', {
-        price: price.toFixed(3),
+      t('notifications.tariffSpikeBody', 'Electricity price rose to {{price}} ct/kWh.', {
+        price: format.cents(price),
       }),
       icon,
     );
@@ -155,9 +158,9 @@ function checkTariff(
       t('notifications.tariffDropTitle', 'Low tariff'),
       t(
         'notifications.tariffDropBody',
-        'Electricity price dropped to {{price}} €/kWh — ideal time to charge.',
+        'Electricity price dropped to {{price}} ct/kWh — ideal time to charge.',
         {
-          price: price.toFixed(3),
+          price: format.cents(price),
         },
       ),
       icon,

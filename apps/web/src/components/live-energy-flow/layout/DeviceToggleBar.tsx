@@ -2,6 +2,7 @@ import { Battery, Car, Gauge, Home, Thermometer } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPercent, formatPower } from '../../../lib/format';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { PanelId } from '../types';
 
 interface ToggleBarEnergy {
@@ -32,6 +33,7 @@ export function DeviceToggleBar({
   locale: string;
   selfSufficiency: number;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   const nodeButtons: NodeButton[] = [
@@ -54,7 +56,7 @@ export function DeviceToggleBar({
       icon: Battery,
       label: t('control.batteryTitle'),
       color: 'text-emerald-400',
-      value: `${energyData.batterySoC.toFixed(0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
+      value: `${num(energyData.batterySoC, 0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
     },
     {
       id: 'knx',

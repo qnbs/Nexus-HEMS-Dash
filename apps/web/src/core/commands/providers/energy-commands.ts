@@ -1,4 +1,6 @@
 import { Battery, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { formatPower } from '../../../lib/format';
+import { numberFormat } from '../../../lib/use-number-format';
 import type { CommandDefinition } from '../types';
 import { navigateAndClose } from './provider-utils';
 
@@ -13,12 +15,18 @@ export function createEnergyCommands(): CommandDefinition[] {
       risk: 'moderate',
       keywords: ['surplus', 'pv', 'überschuss', 'optimize'],
       source: 'core',
-      when: (ctx) => ctx.energy.pvPower > ctx.energy.houseLoad * 1.2 && ctx.energy.pvPower > 0.5,
+      when: (ctx) => ctx.energy.pvPower > ctx.energy.houseLoad * 1.2 && ctx.energy.pvPower > 500,
       preview: (ctx) => ({
         titleKey: 'command.preview.surplus',
         metrics: [
-          { labelKey: 'command.preview.pvPower', value: `${ctx.energy.pvPower.toFixed(1)} kW` },
-          { labelKey: 'command.preview.load', value: `${ctx.energy.houseLoad.toFixed(1)} kW` },
+          {
+            labelKey: 'command.preview.pvPower',
+            value: formatPower(ctx.energy.pvPower, ctx.locale),
+          },
+          {
+            labelKey: 'command.preview.load',
+            value: formatPower(ctx.energy.houseLoad, ctx.locale),
+          },
         ],
       }),
       execute: (ctx) => navigateAndClose(ctx, '/optimization-ai'),
@@ -56,7 +64,7 @@ export function createEnergyCommands(): CommandDefinition[] {
         metrics: [
           {
             labelKey: 'command.preview.currentPrice',
-            value: `${ctx.energy.priceCurrent.toFixed(3)} €/kWh`,
+            value: numberFormat(ctx.locale).price(ctx.energy.priceCurrent),
           },
         ],
       }),
@@ -73,7 +81,10 @@ export function createEnergyCommands(): CommandDefinition[] {
       preview: (ctx) => ({
         titleKey: 'command.preview.gridFlow',
         metrics: [
-          { labelKey: 'command.preview.gridPower', value: `${ctx.energy.gridPower.toFixed(1)} kW` },
+          {
+            labelKey: 'command.preview.gridPower',
+            value: formatPower(ctx.energy.gridPower, ctx.locale),
+          },
         ],
       }),
       execute: (ctx) => navigateAndClose(ctx, '/energy-flow'),

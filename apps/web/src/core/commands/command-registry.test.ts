@@ -21,11 +21,11 @@ function mockContext(overrides: Partial<CommandContext> = {}): CommandContext {
     locale: 'de',
     theme: 'ocean-dark',
     energy: {
-      pvPower: 5,
+      pvPower: 5000,
       batterySoC: 50,
       batteryPower: 0,
       gridPower: 0,
-      houseLoad: 2,
+      houseLoad: 2000,
       priceCurrent: 0.2,
       evPower: 0,
     },
@@ -66,22 +66,22 @@ describe('command-registry', () => {
   it('filters contextual energy commands by when()', () => {
     const lowPv = mockContext({
       energy: {
-        pvPower: 1,
+        pvPower: 1000,
         batterySoC: 50,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.1,
         evPower: 0,
       },
     });
     const highPv = mockContext({
       energy: {
-        pvPower: 8,
+        pvPower: 8000,
         batterySoC: 50,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.1,
         evPower: 0,
       },
@@ -292,11 +292,11 @@ describe('command providers', () => {
     });
     const ctx = mockContext({
       energy: {
-        pvPower: 8,
+        pvPower: 8000,
         batterySoC: 40,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.1,
         evPower: 0,
       },
@@ -318,11 +318,11 @@ describe('command providers', () => {
     });
     const ctx = mockContext({
       energy: {
-        pvPower: 8,
+        pvPower: 8000,
         batterySoC: 50,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.2,
         evPower: 3500,
       },

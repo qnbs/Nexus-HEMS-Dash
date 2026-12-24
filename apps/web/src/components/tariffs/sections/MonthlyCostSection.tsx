@@ -2,6 +2,7 @@ import { Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { NOW } from '../data/constants';
 import { MONTHLY_DAYS, MONTHLY_SAVINGS, MONTHLY_TOTAL } from '../data/monthly';
@@ -13,6 +14,7 @@ export function MonthlyCostSection({
   monthlyBudget: number;
   monthlyBudgetPct: number;
 }) {
+  const { money } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -34,8 +36,11 @@ export function MonthlyCostSection({
           <div className="text-right">
             <p className="text-(--color-muted) text-xs">{t('tariffs.budgetUsed')}</p>
             <p className="font-bold text-(--color-text) text-lg tabular-nums">
-              €{MONTHLY_TOTAL.toFixed(2)}
-              <span className="font-normal text-(--color-muted) text-sm"> / €{monthlyBudget}</span>
+              {money(MONTHLY_TOTAL)}
+              <span className="font-normal text-(--color-muted) text-sm">
+                {' '}
+                / {money(monthlyBudget, 0)}
+              </span>
             </p>
           </div>
           <div className="relative h-12 w-12">
@@ -87,7 +92,7 @@ export function MonthlyCostSection({
             <YAxis
               stroke="var(--color-muted)"
               tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
-              tickFormatter={(v: number) => `€${v.toFixed(0)}`}
+              tickFormatter={(v: number) => `${money(v, 0)}`}
             />
             <Tooltip
               contentStyle={{
@@ -97,7 +102,7 @@ export function MonthlyCostSection({
                 color: 'var(--color-text)',
               }}
               formatter={(value: unknown, name: unknown) => [
-                `€${Number(value).toFixed(2)}`,
+                `${money(Number(value))}`,
                 name === 'actual'
                   ? t('tariffs.costActual')
                   : name === 'optimized'
@@ -121,22 +126,22 @@ export function MonthlyCostSection({
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl bg-(--color-surface) p-3">
           <p className="text-(--color-muted) text-[10px]">{t('tariffs.costActual')}</p>
-          <p className="font-bold text-lg text-orange-400">€{MONTHLY_TOTAL.toFixed(2)}</p>
+          <p className="font-bold text-lg text-orange-400">{money(MONTHLY_TOTAL)}</p>
         </div>
         <div className="rounded-xl bg-(--color-surface) p-3">
           <p className="text-(--color-muted) text-[10px]">{t('tariffs.costOptimized')}</p>
           <p className="font-bold text-emerald-400 text-lg">
-            €{(MONTHLY_TOTAL - MONTHLY_SAVINGS).toFixed(2)}
+            {money(MONTHLY_TOTAL - MONTHLY_SAVINGS)}
           </p>
         </div>
         <div className="rounded-xl bg-(--color-surface) p-3">
           <p className="text-(--color-muted) text-[10px]">{t('tariffs.costSavings')}</p>
-          <p className="font-bold text-green-400 text-lg">€{MONTHLY_SAVINGS.toFixed(2)}</p>
+          <p className="font-bold text-green-400 text-lg">{money(MONTHLY_SAVINGS)}</p>
         </div>
         <div className="rounded-xl bg-(--color-surface) p-3">
           <p className="text-(--color-muted) text-[10px]">{t('tariffs.costProjected')}</p>
           <p className="font-bold text-(--color-text) text-lg">
-            €{((MONTHLY_TOTAL / Math.max(1, NOW.getDate())) * 30).toFixed(0)}
+            {money((MONTHLY_TOTAL / Math.max(1, NOW.getDate())) * 30, 0)}
           </p>
         </div>
       </div>

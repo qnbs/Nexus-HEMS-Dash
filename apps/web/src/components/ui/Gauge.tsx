@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useId } from 'react';
+import { useNumberFormat } from '../../lib/use-number-format';
 
 interface GaugeProps {
   value: number; // 0-100
@@ -44,6 +45,7 @@ export function Gauge({
   showValue = true,
   animate = true,
 }: GaugeProps) {
+  const { num } = useNumberFormat();
   // useId ensures gradient IDs are unique per Gauge instance —
   // prevents SVG gradient collision when multiple Gauges share the same color.
   const uid = useId();
@@ -130,7 +132,7 @@ export function Gauge({
         </p>
         {showValue && (
           <p className="mt-1 text-(--color-text) text-sm">
-            {value.toFixed(1)} {unit}
+            {num(value, 1)} {unit}
           </p>
         )}
       </div>

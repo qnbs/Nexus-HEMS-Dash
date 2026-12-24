@@ -1,14 +1,16 @@
 import { motion } from 'motion/react';
+import { useNumberFormat } from '../../../lib/use-number-format';
 
 /** Inline horizontal progress gauge (0–100%). */
 export function GaugeBar({ label, value, color }: { label: string; value: number; color: string }) {
+  const { num } = useNumberFormat();
   const clamped = Math.min(100, Math.max(0, value));
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
         <span className="text-(--color-muted)">{label}</span>
         <span className="font-medium font-mono" style={{ color }}>
-          {clamped.toFixed(0)}%
+          {num(clamped, 0)}%
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-(--color-border)">

@@ -1,6 +1,7 @@
 import { Activity, BarChart3, Sun, TrendingDown, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { PRICE_AVG, PRICE_MAX, PRICE_MIN, PRICE_SPREAD } from '../data/constants';
 
 export function TariffKpiCards({
@@ -12,43 +13,44 @@ export function TariffKpiCards({
   isGoodPrice: boolean;
   feedInTariff: number;
 }) {
+  const { cents } = useNumberFormat();
   const { t } = useTranslation();
   const kpis = [
     {
       label: t('tariffs.kpiCurrent'),
-      value: `${currentPrice.toFixed(3)}`,
-      unit: t('units.euroPerKwh'),
+      value: cents(currentPrice),
+      unit: t('units.ctPerKwh'),
       icon: <Zap className="h-5 w-5" aria-hidden="true" />,
       color: isGoodPrice ? 'text-emerald-400' : 'text-orange-400',
       bg: isGoodPrice ? 'bg-emerald-500/10' : 'bg-orange-500/10',
     },
     {
       label: t('tariffs.kpiAvg24h'),
-      value: `${PRICE_AVG.toFixed(3)}`,
-      unit: t('units.euroPerKwh'),
+      value: cents(PRICE_AVG),
+      unit: t('units.ctPerKwh'),
       icon: <BarChart3 className="h-5 w-5" aria-hidden="true" />,
       color: 'text-blue-400',
       bg: 'bg-blue-500/10',
     },
     {
       label: t('tariffs.kpiLow'),
-      value: `${PRICE_MIN.toFixed(3)}`,
-      unit: t('units.euroPerKwh'),
+      value: cents(PRICE_MIN),
+      unit: t('units.ctPerKwh'),
       icon: <TrendingDown className="h-5 w-5" aria-hidden="true" />,
       color: 'text-emerald-400',
       bg: 'bg-emerald-500/10',
     },
     {
       label: t('tariffs.kpiHigh'),
-      value: `${PRICE_MAX.toFixed(3)}`,
-      unit: t('units.euroPerKwh'),
+      value: cents(PRICE_MAX),
+      unit: t('units.ctPerKwh'),
       icon: <TrendingUp className="h-5 w-5" aria-hidden="true" />,
       color: 'text-red-400',
       bg: 'bg-red-500/10',
     },
     {
       label: t('tariffs.kpiSpread'),
-      value: `${(PRICE_SPREAD * 100).toFixed(1)}`,
+      value: cents(PRICE_SPREAD),
       unit: t('units.ct'),
       icon: <Activity className="h-5 w-5" aria-hidden="true" />,
       color: 'text-purple-400',
@@ -56,8 +58,8 @@ export function TariffKpiCards({
     },
     {
       label: t('tariffs.kpiFeedIn'),
-      value: `${feedInTariff.toFixed(3)}`,
-      unit: t('units.euroPerKwh'),
+      value: cents(feedInTariff),
+      unit: t('units.ctPerKwh'),
       icon: <Sun className="h-5 w-5" aria-hidden="true" />,
       color: 'text-amber-400',
       bg: 'bg-amber-500/10',
