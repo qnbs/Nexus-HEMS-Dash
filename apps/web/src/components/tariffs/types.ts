@@ -20,6 +20,8 @@ export interface HeatmapRow {
 export interface PriceBin {
   /** Lower limit of the price range in ct/kWh. */
   fromCents: number;
+  /** Upper limit of the price range in ct/kWh. */
+  toCents: number;
   count: number;
 }
 

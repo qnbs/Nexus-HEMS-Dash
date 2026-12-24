@@ -35,14 +35,14 @@ export type NumberFormat = ReturnType<typeof createNumberFormat>;
 const german = createNumberFormat('de-DE');
 const english = createNumberFormat('en-US');
 
-/** Numbers, amounts and prices in the language of the app. Without a language, English applies. */
+/** Numbers, amounts and prices in the language of the app. German is the fallback, as for the texts. */
 export function numberFormat(language: string | undefined): NumberFormat {
-  return language?.startsWith('de') ? german : english;
+  return language?.startsWith('en') ? english : german;
 }
 
 export function useNumberFormat(): NumberFormat {
   const { i18n } = useTranslation();
   // Not `resolvedLanguage`: it stays German when the English texts were loaded later.
-  // Tests that replace the translation often leave out `i18n`.
-  return numberFormat(i18n?.language);
+  // Only tests that replace the translation leave out `i18n`.
+  return i18n ? numberFormat(i18n.language) : english;
 }
