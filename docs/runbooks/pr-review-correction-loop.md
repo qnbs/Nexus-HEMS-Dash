@@ -138,14 +138,14 @@ Push **before** heavy local verification when cloud CI is the source of truth
 ### Manual triggers (when a bot did not run or review is stale)
 
 **CodeRabbit:** request one review when the PR is finished, not after every push:
-`gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
+`gh pr comment <num> --body "@coderabbitai review"`.
 
-**Maintainer-only** (agents get `403` on `gh pr comment`):
+**From the maintainer's `gh` session** (cloud agent tokens get `403` on `gh pr comment`):
 
 | Platform | Command / action | When to use |
 |----------|------------------|-------------|
 | **CodeRabbit** | `@coderabbitai review` (PR comment) | Once, when the PR is finished |
-| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | The same through the workflow |
+| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | Not enough on its own: CodeRabbit ignores requests from `github-actions` |
 | **CodeRabbit** | `./scripts/request-coderabbit-review.sh <num>` | Local helper (falls back to workflow dispatch) |
 | **CodeRabbit** | `@coderabbitai full review` | Request full re-review of entire diff |
 | **CodeRabbit** | `@coderabbitai help` | List available commands |

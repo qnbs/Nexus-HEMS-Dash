@@ -399,10 +399,10 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 
 ### PR review automation (CodeRabbit)
 
-- Agent tokens cannot post PR comments (`403 Resource not accessible by integration`). Do not rely on `gh pr comment … @coderabbitai review`.
+- CodeRabbit answers only requests from a person's account. It ignored every request that `coderabbit-rereview.yml` posted as `github-actions` (checked 2026-12-24 on #527, #528 and #532).
 - Prefer `gh pr create`, `gh issue create`, etc. over GitHub MCP tools (e.g. `create_pull_request`); the local `gh` CLI is authenticated via keyring, whereas MCP calls may return `Authentication Failed`.
 - CodeRabbit reviews a PR once when it opens and not on later pushes (`auto_incremental_review: false`).
-- When the PR is finished, request one more review: `gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
+- When the PR is finished, request one more review: `gh pr comment <num> --body "@coderabbitai review"`. If the token may not comment (`403`), ask the maintainer to post it. If the hourly limit is reached, wait for the time named in the answer and ask again.
 
 ---
 

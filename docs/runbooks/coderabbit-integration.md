@@ -73,19 +73,12 @@ CodeRabbit reviews a PR once when it opens. Later pushes do not start a review
 more review:
 
 ```bash
-gh workflow run coderabbit-rereview.yml -f pr_number=<num>
-# or
-./scripts/request-coderabbit-review.sh <pr-number>
-```
-
-The workflow posts at most one request per head SHA (marker
-`<!-- coderabbit-review-request:<sha> -->`). `-f force=true` skips that check.
-
-Manual comment (maintainer `gh` session only):
-
-```bash
 gh pr comment <num> --body "@coderabbitai review"
 ```
+
+Use the maintainer's `gh` session. CodeRabbit ignores requests from `github-actions`, so
+`coderabbit-rereview.yml` alone does not start a review (checked 2026-12-24). The workflow posts at most one request per head SHA (marker
+`<!-- coderabbit-review-request:<sha> -->`). `-f force=true` skips that check.
 
 ### Outside-diff comments
 
