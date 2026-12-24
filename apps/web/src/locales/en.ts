@@ -952,7 +952,7 @@ export const en = {
     faqSecurityAnswer:
       'Yes. The system uses a local Public Key Infrastructure (PKI) with mTLS. Communication between dashboard and backend is encrypted. Historical data is primarily stored locally in your browser (IndexedDB).',
     aboutDesc:
-      'Nexus-HEMS Dash v{{version}} is a production-grade visualization and control layer for integrated energy management. It unifies 14 protocol adapters, real-time Sankey flows, MPC optimization, and AI-assisted forecasting — making sector coupling (electricity, heat, mobility) manageable.',
+      'Nexus-HEMS Dash v{{version}} is a visualization and control layer for integrated energy management. It unifies 14 protocol adapters, real-time Sankey flows, MPC optimization, and AI-assisted forecasting — making sector coupling (electricity, heat, mobility) manageable.',
     techStack: 'Technology Stack',
     techFrontend: 'Frontend: React 19, Tailwind CSS, Lucide Icons',
     techState: 'State Management: Zustand',
@@ -1135,7 +1135,7 @@ export const en = {
     faqGeneral: 'General',
     faqWhatIs: 'What is Nexus HEMS?',
     faqWhatIsAnswer:
-      'Nexus HEMS is a production-grade Home Energy Management System dashboard (v{{version}}). It unifies 14 protocol adapters (7 core + 7 contrib), real-time Sankey energy flow, MPC optimization, dynamic tariffs, KNX floorplan, OCPP 2.1 EV charging, EEBUS, Home Assistant, and AI-assisted forecasting — deployable as PWA, Docker, Helm, Tauri, or Capacitor app.',
+      'Nexus HEMS is a Home Energy Management System dashboard (v{{version}}). It unifies 14 protocol adapters (7 core + 7 contrib), real-time Sankey energy flow, MPC optimization, dynamic tariffs, KNX floorplan, OCPP 2.1 EV charging, EEBUS, Home Assistant, and AI-assisted forecasting — deployable as PWA, Docker, Helm, Tauri, or Capacitor app.',
     faqOffline: 'Does the app work offline?',
     faqOfflineAnswer:
       'Yes. As a PWA, the app caches all assets and recent data locally. You can view the last known energy state, browse settings, and queue control commands that will be synced when connectivity is restored.',
@@ -2464,6 +2464,8 @@ export const en = {
     commandTargetDisconnected: 'Target adapter "{{adapter}}" is not connected',
     commandTargetMismatch: 'Target adapter "{{adapter}}" failed canonical identity verification',
     commandNoCapableAdapter: 'No connected adapter supports command {{type}}',
+    batteryBlockedLive:
+      'Battery commands are blocked on real hardware. They have only been tested in the simulation so far.',
     commandControlDisabled: 'Direct browser hardware control is disabled in this mode',
     validationFailed: 'Validation failed',
     rateLimitExceeded: 'Command rate exceeded (max 30/min)',

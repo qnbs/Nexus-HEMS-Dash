@@ -34,6 +34,8 @@ The current shipped release line is **1.12.2** (2026-10-04). See [CHANGELOG.md](
 
 > **Maintenance status (2026-10-04):** **v1.12.2** aligns the release tag with post-`v1.12.1` security overrides (`tar`/`undici`, #371) and docs truth-sync (#369–#372). Prod `pnpm audit --prod` remains clean. The [live GitHub Pages demo](https://qnbs.github.io/Nexus-HEMS-Dash/) is a **backendless static SPA** when `VITE_BACKEND_WS` is off. See [FEATURE_STATUS.md](FEATURE_STATUS.md) and [`docs/audit/followup-evidence-ledger-2026-10-03.md`](docs/audit/followup-evidence-ledger-2026-10-03.md) for follow-up residuals.
 
+> **Tested only in the simulation so far.** Nexus-HEMS has never been tested with real hardware. Battery commands are therefore blocked on real devices.
+
 > **Safety notice:** Nexus-HEMS controls safety-critical electrical infrastructure. No regulatory certification (VDE, IEC, CE) has been obtained. Read [docs/Safety-Certification-Notice.md](docs/Safety-Certification-Notice.md) before connecting to live hardware.
 
 For verified roadmap status and completion boundaries, use these documents as the primary references:
@@ -541,7 +543,9 @@ MIT — see [LICENSE](LICENSE).
 
 </div>
 
-**Nexus-HEMS Dashboard** ist ein produktionsreifes Echtzeit-Home-Energy-Management-System — **ein einziges Command Center** für die dezentrale Energiewende. Es vereint <!-- ADAPTERS-DE:START -->**13 Protokolladapter** (7 Core + 6 Contrib)<!-- ADAPTERS-DE:END --> in **8 primären Routen über 7 Navigationssektionen** zur Orchestrierung von PV, Batteriespeicher, Wärmepumpen und E-Mobilität — optimiert für dynamische Stromtarife (Tibber/aWATTar/Octopus/Nordpool).
+> **Bisher nur in der Simulation getestet.** Nexus-HEMS wurde noch nie mit echter Hardware getestet. Batteriebefehle sind an echten Geräten deshalb gesperrt.
+
+**Nexus-HEMS Dashboard** ist ein Echtzeit-Home-Energy-Management-System — **ein einziges Command Center** für die dezentrale Energiewende. Es vereint <!-- ADAPTERS-DE:START -->**13 Protokolladapter** (7 Core + 6 Contrib)<!-- ADAPTERS-DE:END --> in **8 primären Routen über 7 Navigationssektionen** zur Orchestrierung von PV, Batteriespeicher, Wärmepumpen und E-Mobilität — optimiert für dynamische Stromtarife (Tibber/aWATTar/Octopus/Nordpool).
 
 - ⚡ Echtzeit D3.js Sankey-Energiefluss mit KI-Optimierung (Gemini 2.5 Pro)
 - 🎯 Unified Command Center: 7 Sektionen statt 18+ Einzelseiten

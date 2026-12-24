@@ -15,6 +15,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **Battery commands** — `SET_BATTERY_POWER` and `SET_BATTERY_MODE` are rejected in live mode, in the server and in every web adapter. No device has been tested yet, and with some adapters a charge command would have discharged the battery. The simulation is not affected (#510).
 - **Audit files** — Audit and dead-letter files are now in `NEXUS_HEMS_DATA_DIR`. Files at the old location are not moved. At 10 MB a file is renamed to `.1` and replaces the previous one. A Compose volume that belongs to `root` needs a one-time change of its owner. With the default Helm values the files last as long as the pod (#504).
 - **Commands without an audit** — In live mode every command first writes an `attempted` entry, then its result. If the first entry cannot be written, the command is rejected. `STOP_CHARGING` is always sent.
 - **Repeated commands** — A command with an unclear result blocks its idempotency key for 24 hours instead of 5 minutes, so that a retry cannot switch a device twice (#451, #498).
@@ -25,8 +26,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Known risks
 
+- **Tested only in the simulation** — No version of Nexus-HEMS has been tested with real hardware so far.
 - **No certification** — VDE, IEC and CE are missing. See `docs/Safety-Certification-Notice.md`. Do not control real hardware with this version without your own safety assessment.
-- **Battery direction (#510)** — Charging is a positive value in some places and a negative one in others. With live hardware a charge command can discharge the battery. Do not use battery commands on live hardware until this is resolved.
 - **Data loss in Kubernetes (#452)** — By default the measurement buffer is in an `emptyDir` and is lost with the pod. A persistent volume can be configured, but pod replacement, volume permissions, a full disk and replay after an InfluxDB outage have not been proven on a cluster.
 - **Audit in the browser (#442)** — The browser keeps at most 5,000 command entries and removes older ones without notice. Write errors are only shown in development. The entries on the server are the ones to rely on.
 

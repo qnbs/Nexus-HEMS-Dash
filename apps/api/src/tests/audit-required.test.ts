@@ -28,7 +28,7 @@ import type { ProtocolCommandRequest } from '../protocols/protocol-command.js';
 import { dispatchAuditedCommand } from '../services/audited-command-dispatch.js';
 
 const ORIGIN = { clientId: 'operator-1', scope: 'readwrite', idempotencyKey: 'key-1' } as const;
-const CHARGE: ProtocolCommandRequest = { type: 'SET_BATTERY_POWER', value: 1500 };
+const HEAT: ProtocolCommandRequest = { type: 'SET_HEAT_PUMP_POWER', value: 1500 };
 const STOP: ProtocolCommandRequest = { type: 'STOP_CHARGING', value: true };
 
 let dir: string;
@@ -67,13 +67,13 @@ describe('audit requirement for live commands', () => {
       expect(outcomes()).toEqual(['attempted']);
       return { handled: true, success: true, adapterId: 'fake' };
     });
-    expect(await dispatchAuditedCommand(CHARGE, ORIGIN)).toMatchObject({ success: true });
+    expect(await dispatchAuditedCommand(HEAT, ORIGIN)).toMatchObject({ success: true });
     expect(outcomes()).toEqual(['attempted', 'accepted']);
   });
 
   it('does not send a live command that cannot be recorded', async () => {
     breakAuditStorage();
-    const result = await dispatchAuditedCommand(CHARGE, ORIGIN);
+    const result = await dispatchAuditedCommand(HEAT, ORIGIN);
     expect(send).not.toHaveBeenCalled();
     expect(result).toMatchObject({ handled: true, success: false });
     expect(result.error).toContain('audit');
@@ -91,16 +91,27 @@ describe('audit requirement for live commands', () => {
 
   it('accepts live commands again once the storage works', async () => {
     breakAuditStorage();
-    await dispatchAuditedCommand(CHARGE, ORIGIN);
+    await dispatchAuditedCommand(HEAT, ORIGIN);
     state.auditPath = join(dir, 'command-audit.ndjson');
-    expect(await dispatchAuditedCommand(CHARGE, ORIGIN)).toMatchObject({ success: true });
+    expect(await dispatchAuditedCommand(HEAT, ORIGIN)).toMatchObject({ success: true });
   });
 
   it('leaves mock mode unchanged', async () => {
     state.mode = 'mock';
-    expect(await dispatchAuditedCommand(CHARGE, ORIGIN)).toMatchObject({ success: true });
+    expect(await dispatchAuditedCommand(HEAT, ORIGIN)).toMatchObject({ success: true });
     expect(outcomes()).toEqual(['accepted']);
     breakAuditStorage();
-    expect(await dispatchAuditedCommand(CHARGE, ORIGIN)).toMatchObject({ success: true });
+    expect(await dispatchAuditedCommand(HEAT, ORIGIN)).toMatchObject({ success: true });
+  });
+
+  it.each([
+    'SET_BATTERY_POWER',
+    'SET_BATTERY_MODE',
+  ] as const)('never sends %s to real hardware', async (type) => {
+    const result = await dispatchAuditedCommand({ type, value: 0 }, ORIGIN);
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: false, dispatchOutcome: 'confirmed_failure' });
+    expect(result.error).toMatch(/blocked on real hardware/);
+    expect(outcomes()).toEqual(['rejected_dispatch']);
   });
 });

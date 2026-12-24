@@ -5,6 +5,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { isBlockedOnLiveHardware, LIVE_BATTERY_BLOCKED_ERROR } from '@nexus-hems/shared-types';
 import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
 import { logger } from '../core/logger.js';
 import {
@@ -61,7 +62,18 @@ export async function dispatchAuditedCommand(
       chargePointId: command.chargePointId,
     });
 
-  if (getEffectiveAdapterMode() === 'live' && !record('attempted')) {
+  const live = getEffectiveAdapterMode() === 'live';
+  if (live && isBlockedOnLiveHardware(command.type)) {
+    record('rejected_dispatch', LIVE_BATTERY_BLOCKED_ERROR);
+    return {
+      handled: true,
+      success: false,
+      error: LIVE_BATTERY_BLOCKED_ERROR,
+      dispatchOutcome: 'confirmed_failure',
+    };
+  }
+
+  if (live && !record('attempted')) {
     const context = { commandType: command.type, commandId: origin.commandId };
     if (!SENT_WITHOUT_AUDIT.has(command.type)) {
       logger.error('Live command rejected: the audit entry could not be written', context);

@@ -18,6 +18,8 @@
  *   _sendCommand() — send a command to the hardware
  */
 
+import { isBlockedOnLiveHardware, LIVE_BATTERY_BLOCKED_ERROR } from '@nexus-hems/shared-types';
+import { isLiveHardwareBuildAllowed } from '../../lib/adapter-mode';
 import { logger } from '../../lib/logger';
 import { metricsCollector } from '../../lib/metrics';
 import { CircuitBreaker, type CircuitBreakerConfig } from '../circuit-breaker';
@@ -280,6 +282,20 @@ export abstract class BaseAdapter implements EnergyAdapter {
         targetDeviceId: command.targetDeviceId,
         status: 'rejected',
         error: validation.error,
+        adapterId: this.id,
+      });
+      return false;
+    }
+
+    if (isLiveHardwareBuildAllowed() && isBlockedOnLiveHardware(command.type)) {
+      logger.warn(LIVE_BATTERY_BLOCKED_ERROR, 'BaseAdapter', { adapterId: this.id });
+      void logCommandAudit({
+        timestamp: Date.now(),
+        commandType: command.type,
+        value: command.value,
+        targetDeviceId: command.targetDeviceId,
+        status: 'rejected',
+        error: LIVE_BATTERY_BLOCKED_ERROR,
         adapterId: this.id,
       });
       return false;

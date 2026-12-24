@@ -1,7 +1,11 @@
 # Safety & Certification Notice — Nexus-HEMS-Dash
 
-**Last updated:** 2026-07-10
-**Applies to:** All versions (current release line **1.12.1**)
+**Last updated:** 2026-12-24
+**Applies to:** All versions (current release line **1.12.2**)
+
+> **Tested only in the simulation so far.** No version has been tested with real hardware. That an adapter is listed as implemented means that its code exists and passes tests with simulated devices.
+>
+> `SET_BATTERY_POWER` and `SET_BATTERY_MODE` are blocked on real hardware, in the server and in every web adapter, because the direction of the value is not verified for any device (#510).
 
 ---
 
