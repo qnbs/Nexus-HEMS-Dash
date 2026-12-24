@@ -106,7 +106,7 @@ export function useOptimizationWizard() {
   // ── Derived data ───────────────────────────────────────────────────
   const chartData = forecast.slice(0, 24).map((f) => ({
     time: f.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    price: Number((f.pricePerKwh * 100).toFixed(1)),
+    price: Math.round(f.pricePerKwh * 1000) / 10,
     renewable: Math.round(f.renewable),
   }));
 
