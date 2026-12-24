@@ -102,7 +102,7 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
         <Dialog.Portal>
           <Dialog.Overlay className="data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-modal-backdrop bg-black/80 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in" />
           <Dialog.Content
-            className="fixed top-1/2 left-1/2 z-modal w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-red-500/50 bg-red-950/90 p-6 shadow-2xl backdrop-blur-xl"
+            className="fixed top-1/2 left-1/2 z-modal max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border-2 border-red-500/50 bg-red-950/90 p-6 shadow-2xl backdrop-blur-xl"
             aria-describedby="emergency-stop-desc"
             aria-labelledby="emergency-stop-title"
           >
