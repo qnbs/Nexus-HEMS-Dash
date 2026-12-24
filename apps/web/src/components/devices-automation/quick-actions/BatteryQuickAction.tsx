@@ -13,7 +13,7 @@ export function BatteryQuickAction({
   sendCommand: SendCommand;
 }) {
   const { t } = useTranslation();
-  const isCharging = batteryDirection(data.batteryPower, 10) === 'charging';
+  const isCharging = batteryDirection(data.batteryPower) === 'charging';
 
   return (
     <button

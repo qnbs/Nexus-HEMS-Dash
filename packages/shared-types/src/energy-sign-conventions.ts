@@ -18,14 +18,13 @@ export type EnergySignConventionKey = keyof typeof ENERGY_SIGN_CONVENTIONS;
 
 export type BatteryDirection = 'charging' | 'discharging' | 'idle';
 
-/**
- * The one place that turns the sign of a battery power into a direction.
- *
- * @param idleUpTo - Powers up to this amount, in the unit of `power`, count as idle.
- */
-export function batteryDirection(power: number, idleUpTo = 0): BatteryDirection {
-  if (power > idleUpTo) return 'charging';
-  if (power < -idleUpTo) return 'discharging';
+/** Powers up to this amount are measurement noise, not a battery at work. */
+const BATTERY_IDLE_UP_TO_W = 10;
+
+/** The one place that turns the sign of a battery power into a direction. */
+export function batteryDirection(powerW: number): BatteryDirection {
+  if (powerW > BATTERY_IDLE_UP_TO_W) return 'charging';
+  if (powerW < -BATTERY_IDLE_UP_TO_W) return 'discharging';
   return 'idle';
 }
 

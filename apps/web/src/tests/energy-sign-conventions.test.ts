@@ -14,11 +14,11 @@ describe('ENERGY_SIGN_CONVENTIONS', () => {
   });
 
   it('reads a positive battery power as charging', () => {
-    expect(batteryDirection(1)).toBe('charging');
-    expect(batteryDirection(-1)).toBe('discharging');
+    expect(batteryDirection(11)).toBe('charging');
+    expect(batteryDirection(-11)).toBe('discharging');
     expect(batteryDirection(0)).toBe('idle');
-    expect(batteryDirection(10, 10)).toBe('idle');
-    expect(batteryDirection(-10, 10)).toBe('idle');
+    expect(batteryDirection(10)).toBe('idle');
+    expect(batteryDirection(-10)).toBe('idle');
     expect(splitBatteryPower(500)).toEqual({ chargeW: 500, dischargeW: 0 });
     expect(splitBatteryPower(-500)).toEqual({ chargeW: 0, dischargeW: 500 });
   });

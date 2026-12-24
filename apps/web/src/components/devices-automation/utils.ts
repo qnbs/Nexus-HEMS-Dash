@@ -10,8 +10,14 @@ const IDLE = {
 };
 
 const STORAGE_STATUS = {
-  charging: { label: 'devicesAuto.statusCharging', color: 'bg-blue-500/15 text-blue-400' },
-  discharging: { label: 'devicesAuto.statusDischarging', color: 'bg-amber-500/15 text-amber-400' },
+  charging: {
+    label: 'devicesAuto.statusCharging',
+    color: 'bg-(--state-info-bg)/15 text-(--state-info-fg)',
+  },
+  discharging: {
+    label: 'devicesAuto.statusDischarging',
+    color: 'bg-(--state-warning-bg)/15 text-(--state-warning-fg)',
+  },
   idle: { label: 'devicesAuto.statusStandby', color: MUTED },
 };
 
@@ -27,7 +33,7 @@ export function getDeviceStatus(
         ? { label: 'devicesAuto.statusProducing', color: 'bg-emerald-500/15 text-emerald-400' }
         : IDLE;
     case 'storage':
-      return STORAGE_STATUS[batteryDirection(data.batteryPower, 10)];
+      return STORAGE_STATUS[batteryDirection(data.batteryPower)];
     case 'ev':
       return data.evPower > 50
         ? { label: 'devicesAuto.statusCharging', color: 'bg-purple-500/15 text-purple-400' }

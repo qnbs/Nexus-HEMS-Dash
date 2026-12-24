@@ -66,7 +66,7 @@ export const metricCards: MetricDef[] = [
     format: 'percent',
     link: '/energy-flow',
     variant: 'success',
-    getDetail: (d) => BATTERY_DETAIL[batteryDirection(d.battKW, 0.05)],
+    getDetail: (d) => BATTERY_DETAIL[batteryDirection(d.energyData.batteryPower)],
   },
   {
     id: 'house',
