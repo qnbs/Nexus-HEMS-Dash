@@ -7,6 +7,7 @@ export const PRICE_BINS: PriceBin[] = (() => {
   const binWidth = (PRICE_MAX - PRICE_MIN) / binCount || 0.01;
   const bins: PriceBin[] = Array.from({ length: binCount }, (_, i) => ({
     fromCents: (PRICE_MIN + i * binWidth) * 100,
+    toCents: (PRICE_MIN + (i + 1) * binWidth) * 100,
     count: 0,
   }));
   for (const p of PRICES) {

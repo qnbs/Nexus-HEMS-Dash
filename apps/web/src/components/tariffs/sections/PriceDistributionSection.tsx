@@ -14,6 +14,7 @@ import {
 import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { PRICE_BINS } from '../data/histogram';
+import type { PriceBin } from '../types';
 import { getPriceColor } from '../utils';
 
 export function PriceDistributionSection() {
@@ -67,7 +68,12 @@ export function PriceDistributionSection() {
                 color: 'var(--color-text)',
               }}
               formatter={(value: unknown) => [`${value} ${t('tariffs.hours')}`]}
-              labelFormatter={(label: unknown) => `${num(Number(label), 1)} ${t('units.ctPerKwh')}`}
+              labelFormatter={(_label: unknown, items: readonly { payload?: PriceBin }[]) => {
+                const bin = items[0]?.payload;
+                return bin
+                  ? `${num(bin.fromCents, 1)}–${num(bin.toCents, 1)} ${t('units.ctPerKwh')}`
+                  : '';
+              }}
             />
             <Bar dataKey="count" radius={[6, 6, 0, 0]}>
               {PRICE_BINS.map((entry) => (

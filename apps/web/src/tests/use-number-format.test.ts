@@ -29,6 +29,10 @@ describe('numberFormat', () => {
     expect(price(0.15)).toBe('15.0 ct/kWh');
   });
 
+  it('falls back to German, as the texts do', () => {
+    expect(numberFormat(undefined).num(2.5, 1)).toBe('2,5');
+  });
+
   it('follows the chosen language, also when its texts were loaded later', () => {
     expect(renderHook(useNumberFormat).result.current.num(2.5, 1)).toBe('2.5');
   });
