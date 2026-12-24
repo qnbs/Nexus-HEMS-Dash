@@ -221,8 +221,8 @@ environment:
 
 ```bash
 kubectl describe pod nexus-hems-api-xxxxx
-# Check liveness probe: GET /api/health
-curl http://<pod-ip>:3000/api/health
+# Check liveness probe: GET /api/health/live (adapter state: GET /api/health)
+curl http://<pod-ip>:3000/api/health/live
 ```
 
 ---

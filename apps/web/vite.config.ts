@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
       manifest: false, // Use public/manifest.json
       workbox: {
         globPatterns: ['**/*.{js,css,html,json,ico,png,svg,woff,woff2}'],
-        globIgnores: ['**/bundle-stats.html'],
+        globIgnores: ['**/bundle-stats.html', '**/social-preview.png'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024, // 8 MB
         sourcemap: false,
         navigateFallback: isProd ? '/Nexus-HEMS-Dash/index.html' : 'index.html',

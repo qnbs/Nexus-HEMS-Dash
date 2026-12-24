@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import express from 'express';
 import supertest from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeAdapterHealth, warnIfLiveDeviceMapActive } from '../protocols/index.js';
 import { createHealthRoutes } from '../routes/health.routes.js';
 
@@ -183,6 +183,40 @@ describe('warnIfLiveDeviceMapActive', () => {
       expect(warnSpy).not.toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
+    }
+  });
+});
+
+describe('health report as mounted by the server', () => {
+  const mountedApp = async () => {
+    vi.resetModules();
+    const { createAuthRoutes } = await import('../routes/auth.routes.js');
+    const { createHealthRoutes } = await import('../routes/health.routes.js');
+    return supertest(express().use(createAuthRoutes()).use(createHealthRoutes()));
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('reports the real mode, read-only flag and adapters, without JWT metadata (MED-05)', async () => {
+    vi.stubEnv('ADAPTER_MODE', 'mock');
+    vi.stubEnv('READ_ONLY_MODE', 'true');
+    const { body } = await (await mountedApp()).get('/api/health').expect(200);
+    expect(body).toMatchObject({ status: 'healthy', mode: 'mock', readOnly: true, adapters: [] });
+    for (const key of ['kid', 'algorithm', 'rotationDueIn']) expect(body).not.toHaveProperty(key);
+  });
+
+  it('stays live when the adapters are not healthy', async () => {
+    vi.doMock('../protocols/index.js', () => ({
+      getAdapterHealthSummary: () => ({ overall: 'unhealthy', mode: 'live', adapters: [] }),
+    }));
+    try {
+      const app = await mountedApp();
+      await app.get('/api/health').expect(503);
+      await app.get('/api/health/live').expect(200, { status: 'ok' });
+    } finally {
+      vi.doUnmock('../protocols/index.js');
     }
   });
 });

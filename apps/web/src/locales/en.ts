@@ -344,6 +344,7 @@ export const en = {
     backendWs: 'Backend WS',
     systemHealthy: 'System is running normally',
     systemDegraded: 'System degradation detected',
+    systemSimulation: 'Demo with simulated plant',
     statusHint: 'Adapter connectivity & system resources',
     powerUserMode: 'Power User Mode',
     powerUserModeHint: 'Show advanced metrics, event log & alert rules',

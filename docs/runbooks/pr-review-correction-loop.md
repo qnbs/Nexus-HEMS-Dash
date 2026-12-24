@@ -317,7 +317,7 @@ Merge to `main` is allowed **only** when **review quiescence** (§1.1) is reache
 - [ ] A fix push after the last review round did **not** produce new actionable comments
       (quiescence confirmed).
 - [ ] `FEATURE_STATUS.md` / audit docs updated if feature status changed.
-- [ ] Obtain explicit maintainer authorization and use the [SHA-bound squash procedure](ruleset-hardening-proposal-15007889.md). Verify the post-merge rule suite and deployment.
+- [ ] Obtain explicit maintainer authorization, run `./scripts/check-merge-ready.sh <pr> <sha>`, and merge by hand with the [SHA-bound squash procedure](ruleset-hardening-proposal-15007889.md). Verify the post-merge rule suite and deployment.
 
 ---
 
