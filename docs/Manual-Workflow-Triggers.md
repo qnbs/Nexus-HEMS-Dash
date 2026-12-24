@@ -20,7 +20,12 @@ Triggered automatically when a **GitHub Release is published**, or manually:
 1. **Actions** → **Tauri Desktop Build** → **Run workflow**
 2. Branch: `main`
 3. Version: current root `package.json` version (without leading `v`, e.g. `1.12.0`)
-4. Wait for linux + macos + windows matrix jobs
+4. Wait until the linux, macos and windows matrix jobs have all succeeded
+
+Started by hand, it creates a **release draft** with the packages. Start the packages from the draft
+before you publish it, and check that it has packages for all three platforms. Do not publish it if a
+job failed: when the draft contains an `.msi`, publishing does not build again, so a missing platform
+stays missing.
 
 **macOS signing:** CI defaults to **ad-hoc signing** (unsigned `.app`/`.dmg`) so builds succeed without Apple Developer secrets. For signed + notarized macOS artifacts, set repository variable `MACOS_CODESIGN_ENABLED=true` and configure `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` secrets.
 

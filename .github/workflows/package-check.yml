@@ -81,6 +81,11 @@ jobs:
         with:
           projectPath: apps/web/src-tauri
 
+      - name: Check the version inside the app
+        shell: bash
+        run: |
+          jq -e --arg v "$(jq -r .version package.json)" '.appVersion == $v' apps/web/dist/build-info.json
+
       - name: Install and start (Linux)
         if: matrix.target == 'linux'
         working-directory: apps/web/src-tauri/target/release
@@ -90,7 +95,8 @@ jobs:
           export DISPLAY=:99
           Xvfb "$DISPLAY" -screen 0 1280x800x24 &
           sleep 2
-          nexus-hems-dash &
+          # The runner has no graphics card; draw in software for the picture.
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 nexus-hems-dash &
           APP=$!
           sleep 30
           kill -0 "$APP"
