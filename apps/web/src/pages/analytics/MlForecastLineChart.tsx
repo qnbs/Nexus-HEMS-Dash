@@ -50,8 +50,8 @@ export const MlForecastLineChart = ({ forecastResult }: MlForecastLineChartProps
               fontSize: 11,
             }}
           />
-          <Area dataKey="upper" stroke="none" fill="rgba(168,85,247,0.1)" />
-          <Area dataKey="lower" stroke="none" fill="rgba(168,85,247,0.0)" />
+          <Area dataKey="upper" stroke="none" fill="var(--chart-4)" fillOpacity={0.1} />
+          <Area dataKey="lower" stroke="none" fill="none" />
           <Line
             type="monotone"
             dataKey="value"
@@ -62,7 +62,8 @@ export const MlForecastLineChart = ({ forecastResult }: MlForecastLineChartProps
           <Line
             type="monotone"
             dataKey="upper"
-            stroke="rgba(168,85,247,0.3)"
+            stroke="var(--chart-4)"
+            strokeOpacity={0.4}
             strokeWidth={1}
             strokeDasharray="3 3"
             dot={false}
@@ -70,7 +71,8 @@ export const MlForecastLineChart = ({ forecastResult }: MlForecastLineChartProps
           <Line
             type="monotone"
             dataKey="lower"
-            stroke="rgba(168,85,247,0.3)"
+            stroke="var(--chart-4)"
+            strokeOpacity={0.4}
             strokeWidth={1}
             strokeDasharray="3 3"
             dot={false}

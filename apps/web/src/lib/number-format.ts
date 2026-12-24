@@ -7,6 +7,8 @@ function createNumberFormat(locale: string) {
     if (!formatter) {
       formatter = new Intl.NumberFormat(locale, {
         ...options,
+        // No “-0,00” for a small negative value.
+        signDisplay: 'negative',
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       });
@@ -19,7 +21,7 @@ function createNumberFormat(locale: string) {
     /** A number with a fixed count of decimals. */
     num: (value: number, digits: number): string => format(value, digits),
     /** A measured power. The app shows it in kW with two decimals everywhere. */
-    power: (watts: number): string => `${format(Math.round(watts / 10) / 100 || 0, 2)} kW`,
+    power: (watts: number): string => `${format(watts / 1000, 2)} kW`,
     /** An amount in euros. */
     money: (euros: number, digits = 2): string =>
       format(euros, digits, { style: 'currency', currency: 'EUR' }),
