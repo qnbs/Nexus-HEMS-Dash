@@ -2431,7 +2431,7 @@ export const en = {
   },
   safety: {
     emergencyStop: 'Emergency stop: disconnect all devices now',
-    emergencyStopShort: 'E-STOP',
+    emergencyStopShort: 'EMERGENCY STOP',
     emergencyStopSettingsHint:
       'Ends control from this browser at once. Devices keep running with their last setting.',
     emergencyStopTitle: 'EMERGENCY STOP: disconnect all devices?',

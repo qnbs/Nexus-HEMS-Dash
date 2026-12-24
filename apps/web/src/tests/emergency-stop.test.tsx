@@ -88,7 +88,7 @@ describe('EmergencyStop', () => {
       'disconnected',
       'Emergency stop activated',
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('safety.emergencyActive');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('safety.emergencyActive');
   });
 
   it('opens the dialog directly from the overview and covers the whole page when active', async () => {
@@ -105,7 +105,15 @@ describe('EmergencyStop', () => {
 
     await user.click(screen.getByRole('button', { name: 'safety.confirmEmergencyStop' }));
     // Inside the moving action bar, a fixed overlay would only cover the bar.
-    expect((await screen.findByRole('alert')).parentElement).toBe(document.body);
+    const notice = await screen.findByRole('alertdialog');
+    expect(notice.parentElement).toBe(document.body);
+    expect(notice).toHaveAccessibleName('safety.emergencyActive');
+    const reset = screen.getByRole('button', { name: 'safety.resetSystem' });
+    await waitFor(() => expect(reset).toHaveFocus());
+
+    await user.keyboard('{Escape}');
+    await user.tab();
+    expect(reset).toHaveFocus();
   });
 
   it('does not promise that devices are switched off', () => {
@@ -119,6 +127,12 @@ describe('EmergencyStop', () => {
       ].join(' ');
       expect(texts).not.toMatch(/shut down|abschalten|abgeschaltet|safe state|sicheren Zustand/i);
       expect(safety.emergencyStopDesc).toMatch(/keep running|laufen .*weiter/);
+    }
+  });
+
+  it('has a name that starts with the visible text, so voice control finds it', () => {
+    for (const { safety } of [en, de]) {
+      expect(safety.emergencyStop.toLowerCase()).toContain(safety.emergencyStopShort.toLowerCase());
     }
   });
 });
