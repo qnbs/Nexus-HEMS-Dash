@@ -36,8 +36,6 @@ export interface ForecastPoint {
 export interface ForecastResult {
   /** Name of the metric being forecast */
   metric: keyof EnergyData;
-  /** Human-readable metric label */
-  label: string;
   /** Unit of the metric */
   unit: string;
   /** Forecast data points */
@@ -486,15 +484,15 @@ export function calculateAccuracy(
 /** Metrics available for forecasting */
 const FORECASTABLE_METRICS: {
   key: keyof EnergyData;
-  label: string;
+  labelKey: string;
   unit: string;
 }[] = [
-  { key: 'pvPower', label: 'PV-Leistung', unit: 'W' },
-  { key: 'houseLoad', label: 'Hausverbrauch', unit: 'W' },
-  { key: 'gridPower', label: 'Netzleistung', unit: 'W' },
-  { key: 'batteryPower', label: 'Batterieleistung', unit: 'W' },
-  { key: 'priceCurrent', label: 'Strompreis', unit: '€/kWh' },
-  { key: 'batterySoC', label: 'Batterie-SoC', unit: '%' },
+  { key: 'pvPower', labelKey: 'historicalAnalytics.pvPower', unit: 'W' },
+  { key: 'houseLoad', labelKey: 'historicalAnalytics.houseLoad', unit: 'W' },
+  { key: 'gridPower', labelKey: 'historicalAnalytics.gridPower', unit: 'W' },
+  { key: 'batteryPower', labelKey: 'historicalAnalytics.batteryPower', unit: 'W' },
+  { key: 'priceCurrent', labelKey: 'historicalAnalytics.priceCurrent', unit: '€/kWh' },
+  { key: 'batterySoC', labelKey: 'historicalAnalytics.batterySoC', unit: '%' },
 ];
 
 /**
@@ -506,11 +504,7 @@ export function runForecast(
   metric: keyof EnergyData,
   horizonHours: number = 24,
 ): ForecastResult {
-  const metaInfo = FORECASTABLE_METRICS.find((m) => m.key === metric) ?? {
-    key: metric,
-    label: metric,
-    unit: '',
-  };
+  const unit = FORECASTABLE_METRICS.find((m) => m.key === metric)?.unit ?? '';
 
   // Aggregate to hourly data
   const hourly = aggregateHourly(snapshots, metric);
@@ -556,8 +550,7 @@ export function runForecast(
 
   return {
     metric,
-    label: metaInfo.label,
-    unit: metaInfo.unit,
+    unit,
     points,
     accuracy,
     model: modelName,

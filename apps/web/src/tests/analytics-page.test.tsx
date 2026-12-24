@@ -87,7 +87,7 @@ describe('AnalyticsPage', () => {
     const user = userEvent.setup();
     render(<AnalyticsPage />);
 
-    await user.click(screen.getByRole('radio', { name: /Hausverbrauch/ }));
+    await user.click(screen.getByRole('radio', { name: /historicalAnalytics.houseLoad/ }));
     await user.click(screen.getByRole('button', { name: 'analytics.mlForecastRun' }));
 
     await waitFor(() => {
