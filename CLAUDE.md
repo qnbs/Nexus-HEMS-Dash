@@ -45,7 +45,7 @@ pnpm --filter @nexus-hems/web exec playwright test tests/e2e/accessibility.spec.
 
 - `pnpm lint` covers each package's `src/` only; `pnpm lint:all` is the whole-repo gate that blocks in CI (F-02).
 - `pnpm check:adapters` is the README adapter-count drift guard (F-04), blocking in CI.
-- `pnpm verify:basis` is the full gate including all tests: leave it to CI.
+- `pnpm verify:basis` runs type-check, lint and all unit tests (no E2E): leave it to CI.
 - Dev ports: API 3000, web 5173 (Vite proxies `/api/*`, `/metrics`, `/ws` to the API).
 
 **Local verification order:** `type-check` → `lint` → targeted unit tests. Do not run heavy checks in parallel on local hardware. Full E2E/Lighthouse/security scans are CI-first; only run locally when CI is unavailable or explicitly requested.

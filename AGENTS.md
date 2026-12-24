@@ -137,7 +137,7 @@ All commands run from the repository root unless noted.
 | `pnpm lint:fix` | Biome check --write + ESLint --fix. |
 | `pnpm format` | Turbo format --write. |
 | `pnpm format:check` | Biome format read-only over `apps/` and `packages/`. |
-| `pnpm verify:basis` | `turbo type-check lint test:run` (full gate with all tests; leave it to CI). |
+| `pnpm verify:basis` | `turbo type-check lint test:run` (type-check, lint and all unit tests, no E2E; leave it to CI). |
 | `pnpm check:adapters` | README adapter-count drift guard (F-04). |
 | `pnpm check:invariants` | `register.csv` schema + evidence paths (#449). |
 | `pnpm check:helm-trusted` / `pnpm check:helm-wal` | Helm render contracts (#424, #452; needs `helm` 3.x). |
