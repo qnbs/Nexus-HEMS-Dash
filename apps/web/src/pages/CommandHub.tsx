@@ -5,6 +5,7 @@ import {
   MetricsOverviewSection,
   MiniSankeySection,
   QuickActionsBar,
+  SimulationIntro,
 } from '../components/command-hub';
 import { PageHeader } from '../components/layout/PageHeader';
 
@@ -19,6 +20,7 @@ function CommandHubComponent() {
         icon={<Home size={22} aria-hidden="true" />}
       />
 
+      <SimulationIntro />
       <MetricsOverviewSection />
       <MiniSankeySection />
       <AiRecommendationSection />
