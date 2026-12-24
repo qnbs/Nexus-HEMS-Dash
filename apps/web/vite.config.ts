@@ -7,7 +7,15 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig, loadEnv, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { buildInfoManifestPlugin } from './vite.build-info-plugin';
-import { stripLocalhostWsOrigins } from './vite.csp';
+import { stripLocalhostWsOrigins, withoutRuntimeStyles } from './vite.csp';
+
+const sonnerStylesPlugin: PluginOption = {
+  name: 'nexus-sonner-styles',
+  transform: {
+    filter: { id: /sonner[\\/]dist[\\/]index\.mjs$/ },
+    handler: (code) => ({ code: withoutRuntimeStyles(code), map: null }),
+  },
+};
 
 function cspNoncePlugin(
   nonce: string,
@@ -38,6 +46,7 @@ export default defineConfig(({ mode }) => {
     // Only the dev-server proxy needs localhost WS origins; every production build
     // (E2E preview and deploy alike) is a backendless static bundle, so strip them.
     cspNoncePlugin(cspNonce, e2eTesting, isProd),
+    sonnerStylesPlugin,
 
     // React Compiler auto-memoizes — requires @rolldown/plugin-babel in Vite 8.
     // OXC handles TS/JSX compilation; Babel runs only for React Compiler.

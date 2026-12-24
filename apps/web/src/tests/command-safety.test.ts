@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   checkRateLimit,
+  commandSeverity,
   DANGER_COMMANDS,
-  describeCommand,
   logCommandAudit,
   requiresConfirmation,
   validateCommand,
@@ -182,44 +182,12 @@ describe('command-safety', () => {
     });
   });
 
-  describe('describeCommand', () => {
-    it('marks grid-limit commands as danger', () => {
-      const desc = describeCommand({ type: 'SET_GRID_LIMIT', value: 5000 });
-      expect(desc.severity).toBe('danger');
-      expect(desc.labelKey).toBe('safety.confirmGridLimit');
-    });
-
-    it('describes battery commands as warning', () => {
-      const desc = describeCommand({ type: 'SET_BATTERY_MODE', value: 'auto' });
-      expect(desc.severity).toBe('warning');
-      expect(desc.labelKey).toBe('safety.confirmBattery');
-    });
-
-    it('falls back to a generic confirmation for unknown commands', () => {
-      const desc = describeCommand({
-        type: 'UNKNOWN_COMMAND' as Parameters<typeof describeCommand>[0]['type'],
-        value: 1,
-      });
-      expect(desc.labelKey).toBe('safety.confirmGeneric');
-    });
-
-    it('marks V2X discharge as danger', () => {
-      const desc = describeCommand({ type: 'SET_V2X_DISCHARGE', value: 3000 });
-      expect(desc.severity).toBe('danger');
-      expect(desc.labelKey).toBe('safety.confirmV2X');
-    });
-
-    it('describes EV commands as warning', () => {
-      const desc = describeCommand({ type: 'START_CHARGING', value: true });
-      expect(desc.severity).toBe('warning');
-      expect(desc.labelKey).toBe('safety.confirmEV');
-    });
-
-    it('describes heat pump commands as warning', () => {
-      const desc = describeCommand({ type: 'SET_HEAT_PUMP_POWER', value: 4000 });
-      expect(desc.severity).toBe('warning');
-      expect(desc.labelKey).toBe('safety.confirmHeatPump');
-    });
+  it('marks V2X discharge and grid limit as danger, everything else as warning', () => {
+    expect(commandSeverity('SET_GRID_LIMIT')).toBe('danger');
+    expect(commandSeverity('SET_V2X_DISCHARGE')).toBe('danger');
+    expect(commandSeverity('SET_BATTERY_MODE')).toBe('warning');
+    expect(commandSeverity('START_CHARGING')).toBe('warning');
+    expect(commandSeverity('SET_HEAT_PUMP_POWER')).toBe('warning');
   });
 
   describe('logCommandAudit', () => {

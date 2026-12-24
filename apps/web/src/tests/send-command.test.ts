@@ -612,13 +612,13 @@ describe('validateCommand — edge cases', () => {
   });
 
   it('should describe commands for confirmation dialogs', async () => {
-    const { describeCommand } = await import('../core/command-safety');
+    const { commandSeverity } = await import('../core/command-safety');
 
-    expect(describeCommand({ type: 'SET_BATTERY_POWER', value: 1000 }).severity).toBe('warning');
-    expect(describeCommand({ type: 'SET_V2X_DISCHARGE', value: 5000 }).severity).toBe('danger');
-    expect(describeCommand({ type: 'SET_GRID_LIMIT', value: 4600 }).severity).toBe('danger');
-    expect(describeCommand({ type: 'SET_EV_CURRENT', value: 16 }).severity).toBe('warning');
-    expect(describeCommand({ type: 'SET_HEAT_PUMP_MODE', value: 2 }).severity).toBe('warning');
-    expect(describeCommand({ type: 'KNX_TOGGLE_LIGHTS', value: true }).severity).toBe('warning');
+    expect(commandSeverity('SET_BATTERY_POWER')).toBe('warning');
+    expect(commandSeverity('SET_V2X_DISCHARGE')).toBe('danger');
+    expect(commandSeverity('SET_GRID_LIMIT')).toBe('danger');
+    expect(commandSeverity('SET_EV_CURRENT')).toBe('warning');
+    expect(commandSeverity('SET_HEAT_PUMP_MODE')).toBe('warning');
+    expect(commandSeverity('KNX_TOGGLE_LIGHTS')).toBe('warning');
   });
 });

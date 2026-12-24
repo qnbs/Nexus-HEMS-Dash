@@ -12,8 +12,12 @@ describe('on a phone', () => {
         <QuickActionsBar />
       </MemoryRouter>,
     );
-    for (const name of ['ai.optimizeNow', 'command.exportReport', 'safety.emergencyStopShort']) {
-      const label = within(screen.getByRole('button', { name })).getByText(name);
+    for (const [name, text] of [
+      ['ai.optimizeNow', 'ai.optimizeNow'],
+      ['command.exportReport', 'command.exportReport'],
+      ['safety.emergencyStop', 'safety.emergencyStopShort'],
+    ] as const) {
+      const label = within(screen.getByRole('button', { name })).getByText(text);
       // jsdom does not load the CSS: `hidden` would remove the name in a browser.
       expect(label.classList).not.toContain('hidden');
     }

@@ -10,6 +10,7 @@ const mockAudit = vi.fn();
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { language: 'en' },
     t: (key: string, opts?: unknown) => {
       if (typeof opts === 'string') return opts;
       if (opts && typeof opts === 'object') {
@@ -23,7 +24,7 @@ vi.mock('../components/ConfirmDialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('../core/command-safety', () => ({
   validateCommandShape: (c: AdapterCommand) => mockValidateShape(c),
   requiresConfirmation: (c: AdapterCommand) => mockRequiresConfirmation(c),
-  describeCommand: () => ({ severity: 'warning', labelKey: 'safety.confirmGeneric' }),
+  commandSeverity: () => 'warning',
   logCommandAudit: (entry: unknown) => mockAudit(entry),
 }));
 vi.mock('../core/useEnergyStore', () => ({

@@ -23,3 +23,11 @@ const LOCALHOST_WS_ORIGIN = /\s*wss?:\/\/(?:localhost|127\.0\.0\.1):\*/g;
 export function stripLocalhostWsOrigins(html: string): string {
   return html.replace(LOCALHOST_WS_ORIGIN, '');
 }
+
+/**
+ * Remove the call that makes sonner add its own <style> tag. The CSP blocks that tag and the
+ * browser reports an error; `main.tsx` already bundles the same stylesheet.
+ */
+export function withoutRuntimeStyles(sonnerSource: string): string {
+  return sonnerSource.replace(/^__insertCSS\(.*\);?$/m, '');
+}
