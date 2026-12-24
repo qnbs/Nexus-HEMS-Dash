@@ -200,6 +200,13 @@ export const en = {
     currentPrice: 'Current electricity price',
   },
   commandHub: {
+    introTitle: 'This is a simulation',
+    introText:
+      'All values are made up, and no device is connected. Try whatever you like, nothing can go wrong:',
+    introEnergyFlow: 'Watch where the power flows',
+    introTariffs: 'Find cheap hours for charging',
+    introOptimization: 'Get suggestions for saving',
+    introClose: 'Hide this note',
     title: 'Command Hub',
     subtitle: 'Complete overview of all energy systems',
     metricsOverview: 'Key metrics',
@@ -3001,6 +3008,13 @@ export const en = {
     noResultsHint: 'Try a different search term or filter.',
   },
   plugins: {
+    solarShareName: 'Solar share (sample)',
+    solarShareDescription: 'Works out how much of the current demand the sun covers.',
+    solarShareStatus: 'The sun covers {{percent}} % of the demand right now.',
+    priceHintName: 'Price hint (sample)',
+    priceHintDescription: 'Compares the electricity price with your charging threshold.',
+    priceHintCheap: 'Electricity is cheap right now, a good time to charge.',
+    priceHintNormal: 'Electricity is above your charging threshold right now.',
     title: 'Plugin System',
     subtitle: 'OSGi-inspired plugin lifecycle management',
     installed: 'Installed',

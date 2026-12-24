@@ -202,6 +202,13 @@ export const de = {
     currentPrice: 'Aktueller Strompreis',
   },
   commandHub: {
+    introTitle: 'Das ist eine Simulation',
+    introText:
+      'Alle Werte sind erfunden, es ist kein Gerät angeschlossen. Probieren Sie alles aus, es kann nichts passieren:',
+    introEnergyFlow: 'Sehen, wohin der Strom fließt',
+    introTariffs: 'Günstige Ladezeiten finden',
+    introOptimization: 'Vorschläge zum Sparen holen',
+    introClose: 'Hinweis ausblenden',
     title: 'Kommandozentrale',
     subtitle: 'Gesamtübersicht aller Energiesysteme',
     metricsOverview: 'Kennzahlen',
@@ -3023,6 +3030,13 @@ export const de = {
     noResultsHint: 'Versuchen Sie einen anderen Suchbegriff oder Filter.',
   },
   plugins: {
+    solarShareName: 'Solaranteil (Beispiel)',
+    solarShareDescription: 'Berechnet, wie viel vom aktuellen Verbrauch die Sonne deckt.',
+    solarShareStatus: 'Die Sonne deckt gerade {{percent}} % des Verbrauchs.',
+    priceHintName: 'Preishinweis (Beispiel)',
+    priceHintDescription: 'Vergleicht den Strompreis mit Ihrer Ladeschwelle.',
+    priceHintCheap: 'Strom ist gerade günstig, ein guter Zeitpunkt zum Laden.',
+    priceHintNormal: 'Strom liegt gerade über Ihrer Ladeschwelle.',
     title: 'Plugin-System',
     subtitle: 'OSGi-inspiriertes Plugin-Lifecycle-Management',
     installed: 'Installiert',
