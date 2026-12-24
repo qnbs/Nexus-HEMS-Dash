@@ -54,7 +54,7 @@ spec:
             - name: WS_ORIGINS
               value: {{ include "nexus-hems.frontendWsOrigins" . | quote }}
             - name: API_UPSTREAM
-              value: {{ printf "http://%s-server:%v" (include "nexus-hems.fullname" .) .Values.service.server.port | quote }}
+              value: {{ printf "%s-server:%v" (include "nexus-hems.fullname" .) .Values.service.server.port | quote }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp

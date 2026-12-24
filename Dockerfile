@@ -64,7 +64,7 @@ COPY --chown=nginx:nginx --from=build /app/apps/web/dist /usr/share/nginx/html
 # Default: WS_ORIGINS="wss://localhost:8081" (safe fallback for dev/compose; override in prod)
 ENV WS_ORIGINS="wss://localhost:8081"
 # Address of the API for /api, /ws and /metrics. Compose uses the service name `api`.
-ENV API_UPSTREAM="http://api:3000"
+ENV API_UPSTREAM="api:3000"
 
 # Security headers are in nginx.conf
 # Health check for orchestration
