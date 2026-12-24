@@ -1,5 +1,5 @@
+export { useIsCompactViewport } from '../../lib/use-is-compact-viewport';
 export { useDraggable } from './hooks/useDraggable';
-export { useIsCompactViewport } from './hooks/useIsCompactViewport';
 export { useLiveEnergyFlow } from './hooks/useLiveEnergyFlow';
 export { DevicePanels } from './layout/DevicePanels';
 export { DeviceToggleBar } from './layout/DeviceToggleBar';

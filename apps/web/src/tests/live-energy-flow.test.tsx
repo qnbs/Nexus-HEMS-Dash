@@ -18,7 +18,7 @@ const mockEnergyData = {
 // Controllable viewport so we can exercise both the desktop (floating) and the
 // mobile (bottom-sheet) layouts.
 const viewport = vi.hoisted(() => ({ compact: false }));
-vi.mock('../components/live-energy-flow/hooks/useIsCompactViewport', () => ({
+vi.mock('../lib/use-is-compact-viewport', () => ({
   useIsCompactViewport: () => viewport.compact,
 }));
 

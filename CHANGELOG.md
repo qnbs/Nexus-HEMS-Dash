@@ -15,6 +15,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **Shorter pages on phones** — The hardware catalogue shows 12 devices at first and more on request (24 on larger screens). The tariff page keeps the most important parts open and folds the rest.
 - **German texts** — Leftovers such as “AI Optimizer”, “Monitoring & Health” and “Hardware Registry” are translated.
 - **Prices and numbers** — Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette no longer shows watts as kilowatts, and suggests using a solar surplus only from 500 W.
 - **Emergency stop** — The button on the overview opens the emergency stop dialog directly instead of the settings. The texts no longer promise that devices are switched off: the browser disconnects, and the devices keep running with their last setting.

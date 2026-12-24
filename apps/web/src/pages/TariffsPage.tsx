@@ -22,6 +22,7 @@ import {
 } from '../components/tariffs';
 import { sectionAnim } from '../components/tariffs/constants';
 import { PageCrossLinks } from '../components/ui/PageCrossLinks';
+import { PhoneDisclosure } from '../components/ui/PhoneDisclosure';
 
 function TariffsPageComponent() {
   const { t } = useTranslation();
@@ -57,46 +58,53 @@ function TariffsPageComponent() {
         chargeThreshold={tariffs.chargeThreshold}
       />
 
-      <PriceHeatmapSection />
+      <PhoneDisclosure title={t('tariffs.groupPrices')}>
+        <PriceHeatmapSection />
+      </PhoneDisclosure>
 
       <ChargeWindowsSection
         expandedWindow={tariffs.expandedWindow}
         onExpandedWindow={tariffs.setExpandedWindow}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DeviceScheduleSection />
-        <PriceDistributionSection />
-      </div>
-
-      <MonthlyCostSection
-        monthlyBudget={tariffs.monthlyBudget}
-        monthlyBudgetPct={tariffs.monthlyBudgetPct}
-      />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <FeedInSection feedInTariff={tariffs.feedInTariff} pvYieldToday={tariffs.pvYieldToday} />
-        <ProviderInfoSection
-          providerLabel={tariffs.providerLabel}
-          chargeThreshold={tariffs.chargeThreshold}
-          priceAlerts={tariffs.priceAlerts}
-          priceAlertThreshold={tariffs.priceAlertThreshold}
+      <PhoneDisclosure title={t('tariffs.groupCosts')}>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <DeviceScheduleSection />
+          <PriceDistributionSection />
+        </div>
+        <MonthlyCostSection
+          monthlyBudget={tariffs.monthlyBudget}
+          monthlyBudgetPct={tariffs.monthlyBudgetPct}
         />
-      </div>
+      </PhoneDisclosure>
 
-      <motion.div {...sectionAnim} transition={{ ...sectionAnim.transition, delay: 0.55 }}>
-        <ErrorBoundary>
-          <LivePriceWidget />
-        </ErrorBoundary>
-      </motion.div>
+      <PhoneDisclosure title={t('tariffs.groupProvider')}>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <FeedInSection feedInTariff={tariffs.feedInTariff} pvYieldToday={tariffs.pvYieldToday} />
+          <ProviderInfoSection
+            providerLabel={tariffs.providerLabel}
+            chargeThreshold={tariffs.chargeThreshold}
+            priceAlerts={tariffs.priceAlerts}
+            priceAlertThreshold={tariffs.priceAlertThreshold}
+          />
+        </div>
+      </PhoneDisclosure>
 
-      <motion.div {...sectionAnim} transition={{ ...sectionAnim.transition, delay: 0.6 }}>
-        <ErrorBoundary>
-          <PredictiveForecast />
-        </ErrorBoundary>
-      </motion.div>
+      <PhoneDisclosure title={t('tariffs.groupForecast')}>
+        <motion.div {...sectionAnim} transition={{ ...sectionAnim.transition, delay: 0.55 }}>
+          <ErrorBoundary>
+            <LivePriceWidget />
+          </ErrorBoundary>
+        </motion.div>
 
-      <InsightsSection />
+        <motion.div {...sectionAnim} transition={{ ...sectionAnim.transition, delay: 0.6 }}>
+          <ErrorBoundary>
+            <PredictiveForecast />
+          </ErrorBoundary>
+        </motion.div>
+
+        <InsightsSection />
+      </PhoneDisclosure>
 
       <PageCrossLinks />
     </div>

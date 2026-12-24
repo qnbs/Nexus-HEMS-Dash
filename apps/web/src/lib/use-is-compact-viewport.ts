@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-// Below Tailwind's md breakpoint the absolutely-positioned floating panels would
-// land off-screen, so we switch to a stacked bottom sheet instead.
+// Below Tailwind's md breakpoint.
 const QUERY = '(max-width: 767px)';
 
 function subscribe(callback: () => void): () => void {
@@ -18,7 +17,7 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
-/** True on phone-width viewports where floating device panels would fall off-screen. */
+/** True on phones, where pages need a shorter or stacked layout. */
 export function useIsCompactViewport(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -381,6 +381,7 @@ export const en = {
     sections: 'Sections',
   },
   hardwareRegistry: {
+    showMore: 'Show {{count}} more',
     title: 'Hardware catalog',
     subtitle: 'Browse compatible inverters, batteries, wallboxes, meters, and heat pumps',
     statsDevices: 'Devices',
@@ -2076,6 +2077,10 @@ export const en = {
     optIn: 'Opt in',
   },
   tariffs: {
+    groupPrices: 'Prices in detail',
+    groupCosts: 'Devices and costs',
+    groupProvider: 'Feed-in and provider',
+    groupForecast: 'Forecast and tips',
     subtitle: 'Tibber, Tibber Pulse, aWATTar DE/AT, Octopus Energy & dynamic grid fees',
     currentStatus: 'Current price status',
     priceGood: 'Low price — charging recommended',
