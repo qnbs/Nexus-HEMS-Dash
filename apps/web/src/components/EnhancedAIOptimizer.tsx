@@ -32,7 +32,8 @@ interface OptimizerState {
 }
 
 export function EnhancedAIOptimizer() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { language } = i18n;
   const energyData = useAppStoreShallow((s) => s.energyData);
   const settings = useAppStoreShallow((s) => s.settings);
   const [isOptimizing, setIsOptimizing] = useState(false);
@@ -62,7 +63,11 @@ export function EnhancedAIOptimizer() {
     aiWorker
       .computeRecommendations(
         { ...energyData },
-        { chargeThreshold: settings.chargeThreshold, maxGridImportKw: settings.maxGridImportKw },
+        {
+          chargeThreshold: settings.chargeThreshold,
+          maxGridImportKw: settings.maxGridImportKw,
+          language,
+        },
       )
       .then((recs) => {
         if (!cancelled) setBasicRecommendations(recs);
@@ -74,7 +79,7 @@ export function EnhancedAIOptimizer() {
     return () => {
       cancelled = true;
     };
-  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw]);
+  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw, language]);
 
   const handleOptimizeNow = async () => {
     setIsOptimizing(true);

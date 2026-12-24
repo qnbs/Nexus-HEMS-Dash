@@ -70,6 +70,8 @@ export interface SankeyGraphResult {
 export interface OptimizerSettings {
   chargeThreshold: number;
   maxGridImportKw: number;
+  /** Language for the numbers in the recommendations. */
+  language: string;
 }
 
 export interface OptimizerRecommendation {

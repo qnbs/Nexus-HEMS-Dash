@@ -3089,6 +3089,13 @@ export const en = {
       'Only verified adapters carry a cryptographic signature. Unverified adapters run in a sandboxed context with reduced permissions.',
   },
   optimizationWizard: {
+    reason_observe: 'The price is being watched.',
+    reason_cheap:
+      'At {{price}} electricity is cheaper than your charging threshold, a good time to charge.',
+    reason_preheat:
+      'The battery is full and electricity is not expensive. The heat pump can store heat now.',
+    reason_wait: 'Wait until {{time}}. That saves about {{savings}}.',
+    reason_sun: 'There is a lot of solar power. The car can use the surplus.',
     pageTitle: 'Optimization Wizard',
     pageSubtitle: 'AI-powered 3-step optimization for your energy system',
     step1Title: 'Analyse',

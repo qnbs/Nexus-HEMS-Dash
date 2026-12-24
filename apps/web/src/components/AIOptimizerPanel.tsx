@@ -22,7 +22,8 @@ const severityIcons = {
 } as const;
 
 export function AIOptimizerPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { language } = i18n;
   const energyData = useAppStoreShallow((state) => state.energyData);
   const settings = useAppStoreShallow((state) => state.settings);
   const aiWorker = useAIWorker();
@@ -35,6 +36,7 @@ export function AIOptimizerPanel() {
       .computeRecommendations(input, {
         chargeThreshold: settings.chargeThreshold,
         maxGridImportKw: settings.maxGridImportKw,
+        language,
       })
       .then((recs) => {
         if (!cancelled) setRecommendations(recs);
@@ -42,7 +44,7 @@ export function AIOptimizerPanel() {
     return () => {
       cancelled = true;
     };
-  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw]);
+  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw, language]);
 
   return (
     <div className="glass-panel grid gap-3 p-4 sm:gap-4 sm:p-5">

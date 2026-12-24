@@ -3111,6 +3111,13 @@ export const de = {
       'Nur verifizierte Adapter tragen eine kryptografische Signatur. Nicht verifizierte Adapter laufen in einer Sandbox mit eingeschränkten Berechtigungen.',
   },
   optimizationWizard: {
+    reason_observe: 'Der Preis wird beobachtet.',
+    reason_cheap:
+      'Mit {{price}} ist der Strom günstiger als Ihre Ladeschwelle, ein guter Zeitpunkt zum Laden.',
+    reason_preheat:
+      'Die Batterie ist voll und der Strom nicht teuer. Die Wärmepumpe kann jetzt Wärme speichern.',
+    reason_wait: 'Warten Sie bis {{time}}. Das spart etwa {{savings}}.',
+    reason_sun: 'Es gibt viel Solarstrom. Das Auto kann den Überschuss nutzen.',
     pageTitle: 'Optimierungs-Assistent',
     pageSubtitle: 'KI-gestützte 3-Schritt-Optimierung für Ihr Energiesystem',
     step1Title: 'Analyse',

@@ -41,7 +41,15 @@ describe('numberFormat', () => {
     // grep ends with 1 when it finds nothing, and with 2 when it fails.
     const { status, stdout } = spawnSync(
       'grep',
-      ['-rn', '--exclude=*.stories.tsx', 'toFixed(', 'src/components', 'src/pages'],
+      [
+        '-rn',
+        '--exclude=*.stories.tsx',
+        'toFixed(',
+        'src/components',
+        'src/pages',
+        'src/lib/optimizer.ts',
+        'src/lib/predictive-ai.ts',
+      ],
       { encoding: 'utf8' },
     );
     expect(status).toBeLessThan(2);

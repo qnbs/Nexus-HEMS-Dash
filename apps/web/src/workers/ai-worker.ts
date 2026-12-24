@@ -15,6 +15,7 @@
  */
 
 import * as Comlink from 'comlink';
+import { numberFormat } from '../lib/number-format';
 import type {
   AIWorkerAPI,
   EnergyDataFull,
@@ -33,6 +34,7 @@ function computeRecommendations(
   settings: OptimizerSettings,
 ): OptimizerRecommendation[] {
   const recommendations: OptimizerRecommendation[] = [];
+  const { num, price } = numberFormat(settings.language);
   const pvSurplus = Math.max(
     0,
     energyData.pvPower - energyData.houseLoad - energyData.heatPumpPower - energyData.evPower,
@@ -44,7 +46,7 @@ function computeRecommendations(
       severity: 'positive',
       titleKey: 'ai.batteryStrategy',
       descriptionKey: 'ai.statusCharge',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: price(energyData.priceCurrent),
     });
   }
 
@@ -74,7 +76,7 @@ function computeRecommendations(
       severity: 'critical',
       titleKey: 'ai.nextBestAction',
       descriptionKey: 'ai.statusCaution',
-      value: `${(energyData.gridPower / 1000).toFixed(1)} kW`,
+      value: `${num(energyData.gridPower / 1000, 1)} kW`,
     });
   }
 
@@ -84,7 +86,7 @@ function computeRecommendations(
       severity: 'neutral',
       titleKey: 'ai.forecast',
       descriptionKey: 'dashboard.refreshed',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: price(energyData.priceCurrent),
     });
   }
 
