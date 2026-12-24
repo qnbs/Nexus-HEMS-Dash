@@ -64,7 +64,7 @@ fi
 # The address goes into the nginx configuration, so only host and port are accepted.
 API_UPSTREAM="${API_UPSTREAM:-api:3000}"
 case "$API_UPSTREAM" in
-  *[!A-Za-z0-9._:-]*)
+  *[!][A-Za-z0-9._:-]*)
     echo "[entrypoint] ERROR: API_UPSTREAM is not a host and port: $API_UPSTREAM" >&2
     exit 1
     ;;
