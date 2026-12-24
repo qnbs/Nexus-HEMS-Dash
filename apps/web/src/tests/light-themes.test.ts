@@ -70,3 +70,15 @@ it('puts a solid colour behind the see-through page gradient', () => {
   const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8');
   expect(shell).toMatch(/colors\.glow\} 100%\), \$\{themeDefinition\.colors\.background\}`/);
 });
+
+it('does not fade coloured text, only decorative icons', () => {
+  const faded = spawnSync(
+    'grep',
+    ['-rnE', 'text-([a-z]+-[34]00|neon-green|electric-blue)/[0-9]+', 'src/components', 'src/pages'],
+    { encoding: 'utf8' },
+  )
+    .stdout.trim()
+    .split('\n')
+    .filter((line) => line && !line.includes('aria-hidden'));
+  expect(faded).toEqual([]);
+});
