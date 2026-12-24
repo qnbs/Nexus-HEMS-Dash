@@ -924,6 +924,7 @@ advisory database for the specific IDs.
 | `qs ^6.17.2` | Harden comma-array serialization against invalid conversion methods |
 | `uuid >=11.1.1` | Consolidate on the hardened ESM-native line |
 | `form-data >=4.0.6` | Safe multipart boundary generation |
+| `es-toolkit @^1 → ^1.53.1` | Prevent crafted template options from being compiled into code; reached through `recharts` and commitlint. Stays within 1.x. |
 | `tar ^7.5.24` | Last 7.x patch for archive tooling. Remaining advisories require separate 8.x qualification under #430. |
 | `js-yaml ^5.6.1` | Bound parser work on crafted maps and collections |
 | `fast-uri @^3 → ^3.1.9` | Harden authority parsing in schema tooling |
