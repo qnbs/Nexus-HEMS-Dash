@@ -17,6 +17,8 @@ import { COMMAND_AUDIT_PATH } from '../runtime-paths.js';
 import { appendDurableLine, readRecentLines } from './durable-log.js';
 
 export type CommandOutcome =
+  /** Written before a live command is sent. The entry with the result follows. */
+  | 'attempted'
   | 'accepted'
   /** Dispatched, but whether the hardware acted on it is not known. */
   | 'unknown'
@@ -50,10 +52,10 @@ export interface CommandAuditEntry {
 
 /**
  * Persist a single command audit entry (append-only NDJSON).
- * Never throws — audit logging must not break the command path.
+ * Never throws. Returns whether the entry was written.
  */
-export function writeCommandAuditEntry(entry: CommandAuditEntry): void {
-  appendDurableLine('command_audit', COMMAND_AUDIT_PATH, entry);
+export function writeCommandAuditEntry(entry: CommandAuditEntry): boolean {
+  return appendDurableLine('command_audit', COMMAND_AUDIT_PATH, entry);
 }
 
 /** Read the most recent N command audit entries (newest first; default 100). */

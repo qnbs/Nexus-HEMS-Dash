@@ -15,6 +15,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **Audit files** — Audit and dead-letter files are now in `NEXUS_HEMS_DATA_DIR`. Files at the old location are not moved. At 10 MB a file is renamed to `.1` and replaces the previous one. A Compose volume that belongs to `root` needs a one-time change of its owner. With the default Helm values the files last as long as the pod (#504).
+- **Commands without an audit** — In live mode every command first writes an `attempted` entry, then its result. If the first entry cannot be written, the command is rejected. `STOP_CHARGING` is always sent.
 - **Repeated commands** — A command with an unclear result blocks its idempotency key for 24 hours instead of 5 minutes, so that a retry cannot switch a device twice (#451, #498).
 - **OCPP** — Every charging station needs its own `chargePointId`. A second connection with the same ID is refused (#493).
 - **Command routing** — If several adapters can run a command, it must name its target with `targetAdapterId`. Without a clear target it is rejected and no longer sent to the first or to all adapters (#485, #486).
@@ -26,7 +28,6 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 - **No certification** — VDE, IEC and CE are missing. See `docs/Safety-Certification-Notice.md`. Do not control real hardware with this version without your own safety assessment.
 - **Battery direction (#510)** — Charging is a positive value in some places and a negative one in others. With live hardware a charge command can discharge the battery. Do not use battery commands on live hardware until this is resolved.
 - **Data loss in Kubernetes (#452)** — By default the measurement buffer is in an `emptyDir` and is lost with the pod. A persistent volume can be configured, but pod replacement, volume permissions, a full disk and replay after an InfluxDB outage have not been proven on a cluster.
-- **Audit on the server** — If an audit entry cannot be written, for example because the disk is full, the command is still sent. The fix that rejects such commands is ready and waits for #504.
 - **Audit in the browser (#442)** — The browser keeps at most 5,000 command entries and removes older ones without notice. Write errors are only shown in development. The entries on the server are the ones to rely on.
 
 ### Added
@@ -56,7 +57,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Security
 
-- **api** — No command path skips the audit any more, including offline commands that are sent later (#498). A failed write does not stop the command yet, see known risks.
+- **api** — Every command path writes an audit entry, including offline commands that are sent later (#498). In live mode a command that cannot be recorded is rejected, except `STOP_CHARGING`.
+- **api** — Audit and dead-letter files survive a crash while they are shortened, and `/api/health` reports when they cannot be written (#504).
 - **docker** — The frontend container really uses its nginx configuration when its file system is read-only. Before, Helm and Compose delivered the app without CSP and the other security headers, and without access to the API (#511).
 - **web** — Live control stays blocked until the backend has confirmed its mode (FUP-CTRL-01).
 - **ocpp** — A charging station can only answer commands that were sent to it (#484).

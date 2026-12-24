@@ -79,7 +79,7 @@ export function findOrphanedFiles(oldDir: string = PACKAGE_DATA_DIR): string[] {
     .filter((path) => existsSync(path));
 }
 
-/** Startup check. Only reports; whether commands are blocked without an audit is not decided here. */
+/** Startup check. Only reports; `dispatchAuditedCommand` rejects live commands without an audit. */
 export function initializeStorage(): boolean {
   const writable = probeStorage();
   if (!writable) {

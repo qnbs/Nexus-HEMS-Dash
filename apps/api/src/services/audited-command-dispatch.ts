@@ -1,10 +1,12 @@
 /**
- * The only way to send a command to a protocol adapter. The audit entry is written directly after
- * the dispatch, before any ledger or response step that could still fail.
+ * The only way to send a command to a protocol adapter. In live mode an entry is written before the
+ * dispatch, and a command that cannot be recorded is not sent. The entry with the result is written
+ * directly after the dispatch, before any ledger or response step that could still fail.
  */
 
 import { randomUUID } from 'node:crypto';
 import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
+import { logger } from '../core/logger.js';
 import {
   type CommandAuditEntry,
   type CommandOutcome,
@@ -23,8 +25,12 @@ export type CommandAuditOrigin = Pick<
   'clientId' | 'scope' | 'commandId' | 'idempotencyKey'
 >;
 
-export function recordCommandAudit(details: CommandAuditDetails): void {
-  writeCommandAuditEntry({
+/** Stopping a charging session is always sent, because blocking it would be the larger risk. */
+const SENT_WITHOUT_AUDIT: ReadonlySet<ProtocolCommandRequest['type']> = new Set(['STOP_CHARGING']);
+
+/** Returns whether the entry was written. */
+export function recordCommandAudit(details: CommandAuditDetails): boolean {
+  return writeCommandAuditEntry({
     ...details,
     ts: Date.now(),
     eventId: randomUUID(),
@@ -44,7 +50,7 @@ export async function dispatchAuditedCommand(
   command: ProtocolCommandRequest,
   origin: CommandAuditOrigin,
 ): Promise<ProtocolCommandResult> {
-  const record = (outcome: CommandOutcome, reason?: string, adapterId?: string): void =>
+  const record = (outcome: CommandOutcome, reason?: string, adapterId?: string): boolean =>
     recordCommandAudit({
       ...origin,
       commandType: command.type,
@@ -54,6 +60,20 @@ export async function dispatchAuditedCommand(
       targetAdapterId: adapterId ?? command.targetAdapterId,
       chargePointId: command.chargePointId,
     });
+
+  if (getEffectiveAdapterMode() === 'live' && !record('attempted')) {
+    const context = { commandType: command.type, commandId: origin.commandId };
+    if (!SENT_WITHOUT_AUDIT.has(command.type)) {
+      logger.error('Live command rejected: the audit entry could not be written', context);
+      return {
+        handled: true,
+        success: false,
+        error: 'Command not sent: the audit entry could not be written',
+        dispatchOutcome: 'confirmed_failure',
+      };
+    }
+    logger.error('Live command sent without an audit entry', context);
+  }
 
   let result: ProtocolCommandResult;
   try {
