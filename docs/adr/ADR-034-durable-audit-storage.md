@@ -21,7 +21,11 @@ such a volume for `root`, while the server runs as uid 65532.
   unless `NEXUS_API_RUNTIME_DIR` is set. Without either variable the previous defaults apply.
 - One writer appends audit and dead-letter lines. A failed write does not throw. It is logged when
   the failure starts and counted per store in `hems_storage_write_errors_total`.
-- The server checks at startup whether both directories are writable. `GET /api/health` reports
+- A file that reaches 10 MB is renamed to `<name>.1` and replaces the previous one. The rename is
+  atomic, so a crash loses nothing, and recording a command never reads the file. The admin API
+  reads both files. Each store therefore keeps at least the newest 10 MB once it has rotated;
+  copy `<name>.1` away if older entries are needed.
+- The server checks at startup whether both directories and existing audit files are writable. `GET /api/health` reports
   `storage.writable` and `storage.writeErrors` without paths, and `hems_storage_writable` exposes
   the result per directory. The HTTP status does not depend on it.
 - Files at the old location are not moved. The server names old audit files in a warning and still
