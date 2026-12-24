@@ -2447,17 +2447,17 @@ export const de = {
     settingsUnknown: 'Unbekannt — Backend-Health-Endpunkt nicht erreichbar',
   },
   safety: {
-    emergencyStop: 'Notaus — Alle Geräte sofort abschalten',
+    emergencyStop: 'Notaus: alle Geräte sofort trennen',
     emergencyStopShort: 'NOTAUS',
     emergencyStopSettingsHint:
-      'Trennt sofort alle Adapter und öffnet alle Schutzschalter. §14a EnWG konform.',
-    emergencyStopTitle: 'NOTAUS — Alle Geräte abschalten?',
+      'Beendet sofort die Steuerung aus diesem Browser. Geräte laufen mit ihrer letzten Einstellung weiter.',
+    emergencyStopTitle: 'NOTAUS: Alle Geräte trennen?',
     emergencyStopDesc:
-      'Alle Adapter werden sofort getrennt. Batterie, EV-Ladung, Wärmepumpe und KNX-Aktoren werden abgeschaltet. Nur Netzbezug bleibt aktiv. Dieser Vorgang kann nicht automatisch rückgängig gemacht werden.',
+      'Dieser Browser trennt sofort alle Geräte und sendet keine Befehle mehr. Die Geräte laufen mit ihrer letzten Einstellung weiter. Bei Gefahr am Gerät oder am Sicherungskasten ausschalten.',
     confirmEmergencyStop: 'NOTAUS BESTÄTIGEN',
     emergencyActive: 'NOTAUS AKTIV',
     emergencyActiveDesc:
-      'Alle Geräte wurden getrennt. Das System befindet sich im sicheren Zustand. Nur Netzbezug ist aktiv.',
+      'Dieser Browser ist von allen Geräten getrennt. Sie laufen mit ihrer letzten Einstellung weiter. Bei Gefahr am Gerät oder am Sicherungskasten ausschalten.',
     resetSystem: 'System zurücksetzen & neu starten',
     confirmCommandTitle: 'Gerätebefehl bestätigen',
     executeCommand: 'Befehl ausführen',
