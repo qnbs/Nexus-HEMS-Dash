@@ -164,6 +164,7 @@ jobs:
           KEY="$(openssl rand -hex 32)"
           docker run -d --name api --network check --read-only --tmpfs /tmp \
             --tmpfs /app/apps/api/data:uid=65532,gid=65532 --security-opt no-new-privileges:true \
+            -e NEXUS_HEMS_DATA_DIR=/app/apps/api/data \
             -e NODE_ENV=production -e ADAPTER_MODE=mock -e WS_ORIGINS=ws://localhost:8080 \
             -e JWT_SECRET="$(openssl rand -hex 32)" -e API_KEYS="$KEY" -e API_KEY_SCOPES="$KEY:read" \
             nexus-server:check
@@ -174,4 +175,4 @@ jobs:
           curl -sSf http://localhost:8080/ | grep -q '<div id="root"'
           curl -sSfI http://localhost:8080/ | grep -i 'content-security-policy'
           curl -sS http://localhost:8080/api/health | tee /tmp/health.json
-          jq -e --arg v "$(jq -r .version package.json)" '.version == $v' /tmp/health.json
+          jq -e --arg v "$(jq -r .version package.json)" '.version == $v and .storage.writable' /tmp/health.json

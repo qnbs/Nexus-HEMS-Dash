@@ -88,6 +88,9 @@ See **ADR-015 Option B** — bump versions, PR, tag, `gh release create`.
 - [ ] Root + `apps/{api,web}` + `packages/shared-types` + `tauri.conf.json` + `Cargo.toml` versions match
 - [ ] No duplicate Tauri build workflows triggered unintentionally
 - [ ] `GH_TOKEN` PAT valid (if using semantic-release dispatch)
+- [ ] The heading of the version in `CHANGELOG.md` has the release date instead of “Unreleased”
+- [ ] After the tag exists: date and commit in the table above, “Current release”, and the version in
+      `README.md`, `docs/README.md`, `CLAUDE.md` and `docs/Safety-Certification-Notice.md`
 
 ---
 

@@ -9,7 +9,7 @@ Release notes are maintained here and published via [semantic-release](https://g
 
 ## [Unreleased]
 
-## [1.13.0] - 2026-12-24
+## [1.13.0] - Unreleased
 
 A short version in plain words: [docs/Release-Notes-1.13.0.md](docs/Release-Notes-1.13.0.md).
 
