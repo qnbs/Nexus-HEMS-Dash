@@ -131,14 +131,14 @@ export default function HardwareRegistryPage() {
   // The list grows step by step and starts again whenever the filters change.
   const pageSize = useIsCompactViewport() ? 12 : 24;
   const filterKey = [query, category, manufacturer, protocol].join('|');
-  const [paging, setPaging] = useState({ filterKey, pages: 1 });
-  const pages = paging.filterKey === filterKey ? paging.pages : 1;
-  const visible = filtered.slice(0, pages * pageSize);
+  const [paging, setPaging] = useState({ filterKey: '', shown: 0 });
+  const shown = paging.filterKey === filterKey ? paging.shown : pageSize;
+  const visible = filtered.slice(0, shown);
   const remaining = filtered.length - visible.length;
 
   const showMore = () => {
     const firstNew = filtered[visible.length];
-    setPaging({ filterKey, pages: pages + 1 });
+    setPaging({ filterKey, shown: shown + pageSize });
     // Continue reading at the first new device, also when the button disappears.
     requestAnimationFrame(() => document.getElementById(`device-${firstNew?.id}`)?.focus());
   };
@@ -273,7 +273,7 @@ export default function HardwareRegistryPage() {
         <button
           type="button"
           onClick={showMore}
-          className="focus-ring mx-auto flex min-h-11 items-center rounded-xl border border-(--color-border) bg-(--color-surface-strong) px-5 font-medium text-sm transition-colors hover:border-(--color-primary)"
+          className="focus-ring mx-auto flex min-h-11 w-fit items-center justify-center rounded-xl border border-(--color-border) bg-(--color-surface-strong) px-5 font-medium text-sm transition-colors hover:border-(--color-primary)"
         >
           {t('hardwareRegistry.showMore', { count: Math.min(pageSize, remaining) })}
         </button>
