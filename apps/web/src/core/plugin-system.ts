@@ -14,7 +14,15 @@
  * Reference: OpenEMS OSGi bundle lifecycle + Eclipse Equinox patterns
  */
 
+import type { EnergyData } from '../types';
+
 // ─── Types ──────────────────────────────────────────────────────────
+
+/** Tells the plugin page what an active plugin currently reports, as a translation key. */
+export type PluginStatusService = (energy: EnergyData) => {
+  key: string;
+  params?: Record<string, number>;
+};
 
 export type PluginState =
   | 'installed'
@@ -31,6 +39,10 @@ export interface PluginDescriptor {
   name: string;
   /** Semantic version (e.g. "1.2.3") */
   version: string;
+  /** Prefix of the translations for the name and the description, instead of the plain texts */
+  i18nKey?: string | undefined;
+  /** Service of type {@link PluginStatusService} that the plugin page shows while active */
+  statusService?: string | undefined;
   /** Short description */
   description?: string | undefined;
   /** Author/maintainer */
@@ -365,9 +377,9 @@ export class PluginManager {
     return { success: true };
   }
 
-  /** Get all installed plugins */
+  /** Get all installed plugins. Copies, so that React notices a changed state. */
   list(): PluginEntry[] {
-    return Array.from(this.plugins.values());
+    return Array.from(this.plugins.values(), (entry) => ({ ...entry }));
   }
 
   /** Get plugin state */
@@ -376,6 +388,10 @@ export class PluginManager {
   }
 
   /** Get all services */
+  getService<T>(name: string): T | undefined {
+    return this.serviceRegistry.get<T>(name);
+  }
+
   listServices(): string[] {
     return this.serviceRegistry.list();
   }

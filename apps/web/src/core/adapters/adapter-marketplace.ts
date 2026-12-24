@@ -27,6 +27,8 @@ export const PERMISSION_RANK: Record<AdapterPermission, number> = {
 // ─── Catalog Types ───────────────────────────────────────────────────
 
 export interface MarketplaceEntry {
+  /** `false` for an idea that has no published package yet. It cannot be installed. */
+  available?: boolean | undefined;
   id: string;
   name: string;
   description: string;
@@ -43,7 +45,7 @@ export interface MarketplaceEntry {
   stars?: number | undefined;
   downloads?: number | undefined;
   verified: boolean;
-  signature: string;
+  signature?: string | undefined;
 }
 
 export interface MarketplaceCatalog {
@@ -175,7 +177,9 @@ class AdapterMarketplace {
   async fetchCatalog(): Promise<MarketplaceCatalog> {
     if (this.catalog) return this.catalog;
 
-    const res = await fetch('/adapter-marketplace-catalog.json', { cache: 'default' });
+    const res = await fetch(`${import.meta.env.BASE_URL}adapter-marketplace-catalog.json`, {
+      cache: 'default',
+    });
     if (!res.ok) throw new Error(`Catalog fetch failed: HTTP ${res.status}`);
 
     const data = (await res.json()) as MarketplaceCatalog;
@@ -254,7 +258,12 @@ class AdapterMarketplace {
         : entry.permissions;
 
     try {
-      // 1. Validate semver
+      // 1. An idea without a published package. Anyone could claim its name on npm.
+      if (entry.available === false) {
+        throw new Error(`Adapter is not available yet: ${id}`);
+      }
+
+      // Validate semver
       this.emit(id, { status: 'fetching' });
       if (!isValidSemver(version)) {
         throw new Error(`Invalid semver: ${version}`);
@@ -267,10 +276,10 @@ class AdapterMarketplace {
 
       // 3. Signature verification (only for verified entries)
       this.emit(id, { status: 'verifying' });
-      if (verified && signature) {
+      if (verified) {
         const catalog = await this.fetchCatalog();
         const message = `${id}@${version}`;
-        const valid = await verifySignature(catalog.publicKey, message, signature);
+        const valid = !!signature && (await verifySignature(catalog.publicKey, message, signature));
         if (!valid) {
           throw new Error('Signature verification failed — refusing to load untrusted adapter');
         }

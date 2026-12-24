@@ -13,14 +13,22 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/layout/PageHeader';
 import { BrowseAdaptersPanel } from '../components/plugins/BrowseAdaptersPanel';
 import { Disclosure } from '../components/ui/Disclosure';
 import { NeonCard, NeonCardBody } from '../components/ui/NeonCard';
 import { PageCrossLinks } from '../components/ui/PageCrossLinks';
-import { type PluginEntry, type PluginState, pluginManager } from '../core/plugin-system';
+import {
+  type PluginEntry,
+  type PluginState,
+  type PluginStatusService,
+  pluginManager,
+} from '../core/plugin-system';
+import { installSamplePlugins, removeSamplePlugins } from '../core/sample-plugins';
+import { isLiveSafetyMode } from '../lib/adapter-mode';
+import { useAppStore } from '../store';
 
 // ─── Tab bar ────────────────────────────────────────────────────────
 
@@ -141,6 +149,19 @@ function PluginOverviewCard({ entries }: { entries: PluginEntry[] }) {
   );
 }
 
+/** What an active plugin currently reports. */
+function PluginStatusLine({ serviceName }: { serviceName: string }) {
+  const { t } = useTranslation();
+  const energyData = useAppStore((s) => s.energyData);
+  const status = pluginManager.getService<PluginStatusService>(serviceName)?.(energyData);
+  if (!status) return null;
+  return (
+    <p className="fluid-text-sm rounded-lg bg-(--color-primary)/10 px-3 py-2 font-medium">
+      {t(status.key, status.params ?? {})}
+    </p>
+  );
+}
+
 // ─── Plugin Card ────────────────────────────────────────────────────
 
 function PluginCard({
@@ -157,6 +178,9 @@ function PluginCard({
   const { t } = useTranslation();
   const { plugin, state, installedAt, activatedAt, error } = entry;
   const descriptor = plugin.descriptor;
+  const { i18nKey } = descriptor;
+  const name = i18nKey ? t(`${i18nKey}Name`) : descriptor.name;
+  const description = i18nKey ? t(`${i18nKey}Description`) : descriptor.description;
   const stateStyle = STATE_STYLES[state] ?? STATE_STYLES.installed;
   const StateIcon = stateStyle.Icon;
   const categoryColor =
@@ -176,7 +200,7 @@ function PluginCard({
               <Puzzle className="h-5 w-5 text-(--color-primary)" />
             </div>
             <div>
-              <h3 className="fluid-text-base font-semibold">{descriptor.name}</h3>
+              <h3 className="fluid-text-base font-semibold">{name}</h3>
               <div className="fluid-text-xs flex items-center gap-2 text-(--color-muted)">
                 <span className="font-mono">v{descriptor.version}</span>
                 {descriptor.category && (
@@ -202,8 +226,10 @@ function PluginCard({
         </div>
 
         {/* Description */}
-        {descriptor.description && (
-          <p className="fluid-text-sm text-(--color-muted)">{descriptor.description}</p>
+        {description && <p className="fluid-text-sm text-(--color-muted)">{description}</p>}
+
+        {state === 'active' && descriptor.statusService && (
+          <PluginStatusLine serviceName={descriptor.statusService} />
         )}
 
         {/* Error */}
@@ -402,7 +428,19 @@ function PluginsPageComponent({ embedded = false }: { embedded?: boolean }) {
   const [tab, setTab] = useState<PluginTab>('installed');
   const [entries, setEntries] = useState<PluginEntry[]>(() => pluginManager.list());
 
+  const adapterMode = useAppStore((s) => s.adapterMode);
+
   const refresh = () => setEntries(pluginManager.list());
+
+  useEffect(() => {
+    const refreshEntries = () => setEntries(pluginManager.list());
+    if (isLiveSafetyMode(adapterMode)) {
+      void removeSamplePlugins(pluginManager).then(refreshEntries);
+    } else {
+      installSamplePlugins(pluginManager);
+      refreshEntries();
+    }
+  }, [adapterMode]);
 
   const handleStart = async (id: string) => {
     await pluginManager.start(id);
