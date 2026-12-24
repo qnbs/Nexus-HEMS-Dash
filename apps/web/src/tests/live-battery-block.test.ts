@@ -42,14 +42,14 @@ describe('battery commands', () => {
   it.each(BATTERY)('no adapter sends $type $value to real hardware', async (command) => {
     allowLiveHardware();
     await expect(
-      new FakeAdapter({ host: 'localhost', port: 1 }).sendCommand(command),
+      new FakeAdapter({ name: 'Fake', host: 'localhost', port: 1 }).sendCommand(command),
     ).resolves.toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 
   it('other commands still reach the adapter in live mode', async () => {
     allowLiveHardware();
-    await new FakeAdapter({ host: 'localhost', port: 1 }).sendCommand({
+    await new FakeAdapter({ name: 'Fake', host: 'localhost', port: 1 }).sendCommand({
       type: 'SET_HEAT_PUMP_POWER',
       value: 500,
     });
@@ -57,7 +57,9 @@ describe('battery commands', () => {
   });
 
   it('work without live hardware', async () => {
-    await new FakeAdapter({ host: 'localhost', port: 1 }).sendCommand(BATTERY[0] as AdapterCommand);
+    await new FakeAdapter({ name: 'Fake', host: 'localhost', port: 1 }).sendCommand(
+      BATTERY[0] as AdapterCommand,
+    );
     expect(send).toHaveBeenCalledOnce();
   });
 
