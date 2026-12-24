@@ -71,6 +71,9 @@ jobs:
             -t nexus-hems-frontend:${{ github.sha }} \
             -f Dockerfile .
 
+      - name: Verify the nginx configuration in the hardened container
+        run: bash scripts/verify-frontend-container.sh nexus-hems-frontend:${{ github.sha }}
+
       - name: Generate SBOM (syft)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -96,7 +99,7 @@ jobs:
 
       - name: Retain Grype findings even when the critical gate fails
         if: ${{ !cancelled() && (steps.grype.outcome == 'success' || steps.grype.outcome == 'failure') }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grype-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/grype.sarif
@@ -153,7 +156,7 @@ jobs:
 
       - name: Retain Grype findings even when the critical gate fails
         if: ${{ !cancelled() && (steps.grype.outcome == 'success' || steps.grype.outcome == 'failure') }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grype-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/grype.sarif
@@ -198,7 +201,7 @@ jobs:
 
       - name: Retain Grype findings even when the critical gate fails
         if: ${{ !cancelled() && (steps.grype.outcome == 'success' || steps.grype.outcome == 'failure') }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grype-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/grype.sarif
