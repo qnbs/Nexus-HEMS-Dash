@@ -9,12 +9,13 @@ For the full architectural rulebook, read [`CLAUDE.md`](CLAUDE.md) first; this f
 
 **Nexus-HEMS Dashboard** (`v1.12.2`) is a production-oriented, real-time Home Energy Management System dashboard. It consolidates **13 protocol adapters** (7 core + 6 contrib) into a unified React 19 SPA served by an Express 5 backend.
 
-It is a **pnpm + Turborepo monorepo** with three workspaces:
+It is a **pnpm + Turborepo monorepo** with four workspaces:
 
 | Path | Package | Runtime | Entry point |
 |---|---|---|---|
 | `apps/api` | `@nexus-hems/api` | Express 5 + WebSocket (port 3000) | `apps/api/index.ts` → `apps/api/src/index.ts` |
 | `apps/web` | `@nexus-hems/web` | React 19 + Vite 8 SPA (port 5173 in dev) | `apps/web/index.html` → `apps/web/src/main.tsx` |
+| `packages/ai-core` | `@nexus-hems/ai-core` | AI provider orchestration and prompt sanitizing, used by the web app | `packages/ai-core/src/index.ts` |
 | `packages/shared-types` | `@nexus-hems/shared-types` | Zod schemas + TypeScript types (no build artifact) | `packages/shared-types/src/index.ts` |
 
 > **Safety note:** This project controls safety-critical electrical hardware. No regulatory certification (VDE, IEC, CE) has been obtained. Always keep `ADAPTER_MODE=mock` for development; enable `live` only after reading [`docs/Safety-Certification-Notice.md`](docs/Safety-Certification-Notice.md).
@@ -61,6 +62,7 @@ Do not embed German (or other) inline `t('key', 'fallback')` strings in componen
 |---|---|
 | `apps/api` | `package.json`, `tsconfig.json` (NodeNext, `outDir: dist`), `vitest.config.ts` (Node env, coverage thresholds). |
 | `apps/web` | `package.json`, `vite.config.ts`, `tsconfig.json` (bundler, `jsx: react-jsx`), `vitest.config.ts` (jsdom, React Compiler), `playwright.config.ts`, `tailwind.config.ts`, `lighthouserc.json`, `capacitor.config.ts`, `.storybook/main.ts`, `src-tauri/tauri.conf.json` + `Cargo.toml`. |
+| `packages/ai-core` | `package.json`, `tsconfig.json`, `vitest.config.ts`, `coverage-baseline.json`. |
 | `packages/shared-types` | `package.json`, `tsconfig.json` (`noEmit: true`, `allowImportingTsExtensions: true`, exports `./src/index.ts`). |
 
 ---
@@ -393,6 +395,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | `scorecard.yml` | weekly | OpenSSF Scorecard. |
 | [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
 | `coderabbit-rereview.yml` | PR push | Requests CodeRabbit re-review automatically. |
+| `claude-review.yml` | manual (`pr`) from `main` | Advisory read-only Claude review of one PR head ([runbook](docs/runbooks/claude-review.md)). |
 
 ### PR review automation (CodeRabbit)
 
@@ -466,7 +469,7 @@ Cloud agents share the maintainer’s **cloud-first CI** rules in `CLAUDE.md` (s
 ### Merge
 
 - Do **not** merge without **explicit maintainer approval** and **review quiescence** (§15).
-- For authorized squashes, follow [the merge procedure](docs/runbooks/ruleset-hardening-proposal-15007889.md). Pin the reviewed head with `--match-head-commit` in both automatic and immediate modes. Stop on unexplained blocks. A privileged caller can bypass rules even without an admin flag.
+- For authorized squashes, follow [the merge procedure](docs/runbooks/ruleset-hardening-proposal-15007889.md). Merge by hand: `./scripts/check-merge-ready.sh <pr> <sha>` must report `READY`, then squash with `--match-head-commit`. Never use GitHub auto-merge (`--auto`). Stop on unexplained blocks. A privileged caller can bypass rules even without an admin flag.
 - Verify the signed merge, tree, rule suite, main CI, deployment and security evidence. A bypass is a governance incident.
 
 ---
@@ -490,4 +493,4 @@ maintainer approval **and** quiescence. CodeRabbit outside-diff comments are **n
 
 ---
 
-*Last updated: 2026-11-06. If you change tooling, scripts, deployment targets, or safety guardrails, update this file to keep it accurate.*
+*Last updated: 2026-12-22. If you change tooling, scripts, deployment targets, or safety guardrails, update this file to keep it accurate.*

@@ -77,7 +77,7 @@ services:
           - api
       adapters: {}
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health']
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/health/live']
       interval: 15s
       timeout: 3s
       retries: 3

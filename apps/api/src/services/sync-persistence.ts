@@ -551,6 +551,17 @@ export async function getIdempotencyRecord(key: string): Promise<IdempotencyReco
   return record;
 }
 
+function classifyExistingClaim(
+  existing: IdempotencyRecord,
+  fingerprint: string,
+): HttpIdempotencyClaimResult {
+  if (existing.fingerprint !== fingerprint) {
+    return { kind: 'conflict', reason: 'Idempotency key reused with different request body' };
+  }
+  if (existing.state === 'pending') return { kind: 'in_flight' };
+  return { kind: 'replay', statusCode: existing.statusCode, body: existing.body };
+}
+
 /** Atomic claim for HTTP idempotency (composite scope key + body fingerprint). */
 export async function claimHttpIdempotency(
   scopeKey: string,
@@ -579,11 +590,7 @@ export async function claimHttpIdempotency(
 
     const existing = await getIdempotencyRecord(scopeKey);
     if (!existing) return { kind: 'in_flight' };
-    if (existing.state === 'pending') return { kind: 'in_flight' };
-    if (existing.fingerprint !== fingerprint) {
-      return { kind: 'conflict', reason: 'Idempotency key reused with different request body' };
-    }
-    return { kind: 'replay', statusCode: existing.statusCode, body: existing.body };
+    return classifyExistingClaim(existing, fingerprint);
   }
 
   pruneMemoryIdempotency();
@@ -592,11 +599,7 @@ export async function claimHttpIdempotency(
     memoryIdempotency.set(scopeKey, pending);
     return { kind: 'proceed' };
   }
-  if (existing.state === 'pending') return { kind: 'in_flight' };
-  if (existing.fingerprint !== fingerprint) {
-    return { kind: 'conflict', reason: 'Idempotency key reused with different request body' };
-  }
-  return { kind: 'replay', statusCode: existing.statusCode, body: existing.body };
+  return classifyExistingClaim(existing, fingerprint);
 }
 
 /** Drop a pending claim when the handler finishes with a non-success response. */

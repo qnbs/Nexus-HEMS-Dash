@@ -108,7 +108,8 @@
       "source-map-js@^1.0.0": "^1.3.0",
       "baseline-browser-mapping@^2.0.0": "^2.11.45",
       "browserslist@^4.0.0": "^4.29.6",
-      "terser@^5.0.0": "^5.51.4"
+      "terser@^5.0.0": "^5.51.4",
+      "es-toolkit@^1.0.0": "^1.53.1"
     }
   },
   "scripts": {
@@ -136,7 +137,7 @@
     "check:helm-trusted": "node scripts/verify-helm-trusted-registries.mjs",
     "check:helm-wal": "node scripts/verify-helm-wal-contract.mjs",
     "check:conflict-markers": "node scripts/check-merge-conflict-markers.mjs",
-    "test:conflict-markers": "node --test scripts/merge-conflict-marker-scan.test.mjs scripts/proxy-addr-supply-chain.test.mjs scripts/pr-feedback-summary.test.mjs",
+    "test:conflict-markers": "node --test scripts/merge-conflict-marker-scan.test.mjs scripts/proxy-addr-supply-chain.test.mjs scripts/pr-feedback-summary.test.mjs scripts/immutable-pinning.test.mjs scripts/check-merge-ready.test.mjs scripts/post-claude-review.test.mjs scripts/claude-review-workflow.test.mjs",
     "test:e2e": "turbo --filter=@nexus-hems/web test:e2e",
     "test:e2e:ui": "turbo --filter=@nexus-hems/web test:e2e:ui",
     "test:a11y": "turbo --filter=@nexus-hems/web test:a11y",
@@ -175,6 +176,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.0.4",
     "semantic-release": "^25.0.3",
-    "turbo": "^2.10.3"
+    "turbo": "^2.10.3",
+    "yaml": "^2.8.3"
   }
 }

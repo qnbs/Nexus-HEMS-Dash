@@ -344,7 +344,7 @@ describe('OcppCsmsProtocolAdapter', () => {
 
     const result = await adapter.sendCommand({ type: 'SET_EV_POWER', value: 5000 });
     expect(result.success).toBe(false);
-    expect(result.error).toContain('rejected or timed out');
+    expect(result.error).toContain('rejected the OCPP command');
     client.close();
   });
 
@@ -733,9 +733,11 @@ describe('OcppCsmsProtocolAdapter', () => {
 
     it('disconnect completes within bounded timeout with active sessions', async () => {
       const client = await connectChargePoint(cappedPort, 'CP-DISC');
+      const clientClosed = new Promise<void>((resolve) => client.once('close', () => resolve()));
       const started = Date.now();
       await capped.disconnect();
       expect(Date.now() - started).toBeLessThan(8_000);
+      await clientClosed;
       expect(client.readyState).toBe(WebSocket.CLOSED);
     });
 
@@ -794,6 +796,98 @@ describe('OcppCsmsProtocolAdapter', () => {
 
       await gated.disconnect();
       vi.unstubAllEnvs();
+    });
+  });
+
+  describe('canonical identity and remoteStartId lifecycle (CID-004, CID-005)', () => {
+    it('rejects duplicate chargePointId at connect with close code 1008', async () => {
+      const first = await connectChargePoint(boundPort, 'CP-DUP-CONN');
+      const duplicate = new WebSocket(`ws://127.0.0.1:${boundPort}/CP-DUP-CONN`, 'ocpp2.0.1');
+      const closeCode = await new Promise<number>((resolve, reject) => {
+        duplicate.once('close', (code) => resolve(code));
+        duplicate.once('error', reject);
+      });
+      expect(closeCode).toBe(1008);
+      expect(first.readyState).toBe(WebSocket.OPEN);
+
+      first.close();
+      await new Promise<void>((resolve) => first.once('close', () => resolve()));
+    });
+
+    it('rejects BootNotification serialNumber colliding with an active session', async () => {
+      const first = await connectChargePoint(boundPort, 'CP-SERIAL-1');
+      const second = await connectChargePoint(boundPort, 'CP-OTHER-2');
+
+      const bootReply = new Promise<Record<string, unknown>>((resolve) => {
+        second.once('message', (data) => {
+          const msg = JSON.parse(String(data)) as [number, string, Record<string, unknown>];
+          resolve(msg[2]);
+        });
+      });
+      const closeCodePromise = new Promise<number>((resolve) => {
+        second.once('close', (code) => resolve(code));
+      });
+
+      second.send(
+        JSON.stringify([
+          2,
+          'boot-dup',
+          'BootNotification',
+          {
+            reason: 'PowerUp',
+            chargingStation: {
+              model: 'Wallbox',
+              vendorName: 'Vendor',
+              serialNumber: 'CP-SERIAL-1',
+            },
+          },
+        ]),
+      );
+
+      const reply = await bootReply;
+      expect(reply.status).toBe('Rejected');
+      expect(await closeCodePromise).toBe(1008);
+      expect(first.readyState).toBe(WebSocket.OPEN);
+
+      first.close();
+      await new Promise<void>((resolve) => first.once('close', () => resolve()));
+    });
+
+    it('emits monotonic signed-32-bit remoteStartId values on RequestStartTransaction', async () => {
+      const client = await connectChargePoint(boundPort, 'CP-RSID');
+      const receivedIds: number[] = [];
+
+      client.on('message', (data) => {
+        const msg = JSON.parse(String(data)) as OcppOutboundCall;
+        if (msg[2] === 'RequestStartTransaction') {
+          receivedIds.push(msg[3].remoteStartId as number);
+          client.send(JSON.stringify([3, msg[1], { status: 'Accepted' }]));
+        }
+      });
+
+      const first = await adapter.sendCommand({
+        type: 'START_CHARGING',
+        value: true,
+        targetAdapterId: 'CP-RSID',
+      });
+      const second = await adapter.sendCommand({
+        type: 'START_CHARGING',
+        value: true,
+        targetAdapterId: 'CP-RSID',
+      });
+
+      expect(first.success).toBe(true);
+      expect(second.success).toBe(true);
+      expect(receivedIds).toHaveLength(2);
+      expect(Number.isInteger(receivedIds[0])).toBe(true);
+      expect(Number.isInteger(receivedIds[1])).toBe(true);
+      // A fixed first value would repeat after every restart of the CSMS.
+      expect(receivedIds[0]).toBeGreaterThan(1);
+      expect(receivedIds[0]).toBeLessThanOrEqual(0x7fff_ffff);
+      expect(receivedIds[1]).toBe(receivedIds[0]! + 1);
+
+      client.close();
+      await new Promise<void>((resolve) => client.once('close', () => resolve()));
     });
   });
 });

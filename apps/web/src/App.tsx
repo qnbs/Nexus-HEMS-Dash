@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAdapterBridge, useServerWebSocket } from './core/useEnergyStore';
 import { isBackendWsEnabled } from './lib/adapter-mode';
 import { logError } from './lib/db';
+import { useDemoEnergyFeed } from './lib/demo-energy-feed';
 import { useAppBootstrapEffects } from './lib/use-app-bootstrap-effects';
 import { useBackendHealthPoll } from './lib/use-backend-health-poll';
 import { useNotifications } from './lib/useNotifications';
@@ -45,6 +46,7 @@ export default function App() {
   useBackendHealthPoll();
   useAdapterBridge();
   useServerWebSocket(isBackendWsEnabled());
+  useDemoEnergyFeed();
   useNotifications();
 
   useAppBootstrapEffects({
