@@ -127,9 +127,11 @@ export function createControlledDemo(startStep: number) {
     controls,
     current,
     advance(): EnergyData {
-      storedWh += current().batteryPower * STEP_HOURS;
       step += 1;
-      return current();
+      const shown = current();
+      // As in the prepared day, the charge shown includes the power shown.
+      storedWh += shown.batteryPower * STEP_HOURS;
+      return { ...shown, ...batteryStateAt(storedWh) };
     },
   };
 }

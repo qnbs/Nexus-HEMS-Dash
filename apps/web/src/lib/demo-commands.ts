@@ -1,5 +1,4 @@
 import type { AdapterCommand } from '../core/adapters/EnergyAdapter';
-import { useAppStore } from '../store';
 import type { HpMode } from '../types';
 import type { DemoControls } from './demo-data';
 import { SG_READY_POWER_W } from './sg-ready';
@@ -30,7 +29,6 @@ function setOrRelease(controls: DemoControls, key: keyof DemoControls, watts: nu
 
 /** Applies a command to the simulated devices. Returns `false` for commands without a visible effect. */
 export function applyDemoCommand({ type, value }: AdapterCommand, controls: DemoControls): boolean {
-  const { updateFloorplan } = useAppStore.getState();
   switch (type) {
     case 'SET_BATTERY_POWER':
       // 0 is the "automatic" button.
@@ -45,23 +43,11 @@ export function applyDemoCommand({ type, value }: AdapterCommand, controls: Demo
     case 'STOP_CHARGING':
       setOrRelease(controls, 'evPower', 0);
       return true;
-    case 'SET_HEAT_PUMP_MODE': {
-      const mode = String(value) as HpMode;
-      // Mode 2 is normal operation.
-      setOrRelease(controls, 'heatPumpPower', mode === '2' ? null : SG_READY_POWER_W[mode]);
+    case 'SET_HEAT_PUMP_MODE':
+      setOrRelease(controls, 'heatPumpPower', SG_READY_POWER_W[String(value) as HpMode]);
       return true;
-    }
     case 'SET_HEAT_PUMP_POWER':
       setOrRelease(controls, 'heatPumpPower', Number(value));
-      return true;
-    case 'KNX_TOGGLE_LIGHTS':
-      updateFloorplan({ lightsOn: value === true });
-      return true;
-    case 'KNX_TOGGLE_WINDOW':
-      updateFloorplan({ windowOpen: value === true });
-      return true;
-    case 'KNX_SET_TEMPERATURE':
-      updateFloorplan({ roomTemperature: Number(value) });
       return true;
     default:
       return false;

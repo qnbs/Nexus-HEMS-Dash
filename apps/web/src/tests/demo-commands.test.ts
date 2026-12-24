@@ -3,7 +3,9 @@ import type { AdapterCommand } from '../core/adapters/EnergyAdapter';
 import { dispatchAdapterCommand } from '../core/useEnergyStore';
 import { setRuntimeBackendAdapterMode, setRuntimeBackendReadOnly } from '../lib/adapter-mode';
 import { nexusDb } from '../lib/db';
+import { createControlledDemo, DEMO_START_STEP, getDemoEnergy } from '../lib/demo-data';
 import { startDemoEnergyFeed } from '../lib/demo-energy-feed';
+import { SG_READY_POWER_W } from '../lib/sg-ready';
 import { useAppStore } from '../store';
 
 const STEP_MS = 6_000;
@@ -86,16 +88,19 @@ describe('commands in the demo', () => {
     expect(balance()).toBe(0);
   });
 
-  it('switch lights, window and temperature of the floor plan', async () => {
-    const { lightsOn, windowOpen } = useAppStore.getState().floorplan;
-    await send('KNX_TOGGLE_LIGHTS', !lightsOn);
-    await send('KNX_TOGGLE_WINDOW', !windowOpen);
-    await send('KNX_SET_TEMPERATURE', 19);
-    expect(useAppStore.getState().floorplan).toEqual({
-      lightsOn: !lightsOn,
-      windowOpen: !windowOpen,
-      roomTemperature: 19,
-    });
+  it('show the same heat pump power as the mode selector', async () => {
+    for (const mode of ['1', '2', '3', '4'] as const) {
+      await send('SET_HEAT_PUMP_MODE', Number(mode));
+      expect(energy().heatPumpPower).toBe(SG_READY_POWER_W[mode]);
+    }
+  });
+
+  it.each([
+    ['KNX_TOGGLE_LIGHTS', true],
+    ['KNX_TOGGLE_WINDOW', true],
+    ['KNX_SET_TEMPERATURE', 19],
+  ] as const)('refuse %s, because no view shows the result', async (type, value) => {
+    await expect(send(type, value)).resolves.toMatchObject({ accepted: false });
   });
 
   it('are written to the audit trail as simulated', async () => {
@@ -129,6 +134,16 @@ describe('commands in the demo', () => {
     setRuntimeBackendAdapterMode('live');
     await expect(send('SET_EV_POWER', 0)).resolves.toMatchObject({ accepted: false });
     expect(energy()).toEqual(before);
+  });
+
+  it('follow the prepared day while nothing is changed', () => {
+    const demo = createControlledDemo(DEMO_START_STEP);
+    for (let step = DEMO_START_STEP + 1; step < DEMO_START_STEP + 100; step += 1) {
+      const shown = demo.advance();
+      const prepared = getDemoEnergy(step);
+      expect(shown.evPower).toBe(prepared.evPower);
+      expect(Math.abs(shown.batterySoC - prepared.batterySoC)).toBeLessThan(0.2);
+    }
   });
 
   it('are refused again once the demo has ended', async () => {
