@@ -568,3 +568,18 @@ export const HealthResponseSchema = z.object({
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+/**
+ * Battery commands that no adapter may send to real hardware yet. The direction of the value is not
+ * verified for any device, so "charge" could discharge (#510). The simulation is not affected.
+ */
+const LIVE_BLOCKED_COMMANDS: ReadonlySet<string> = new Set([
+  'SET_BATTERY_POWER',
+  'SET_BATTERY_MODE',
+]);
+
+export const isBlockedOnLiveHardware = (commandType: string): boolean =>
+  LIVE_BLOCKED_COMMANDS.has(commandType);
+
+export const LIVE_BATTERY_BLOCKED_ERROR =
+  'Battery commands are blocked on real hardware, because no device has been tested yet';

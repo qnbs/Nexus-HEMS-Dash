@@ -16,6 +16,8 @@
  */
 
 import {
+  isBlockedOnLiveHardware,
+  LIVE_BATTERY_BLOCKED_ERROR,
   sanitizeObjectStrings,
   sanitizeUntrustedText,
   WSMessageSchema,
@@ -26,9 +28,11 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import {
   canConnectHardwareAdapter,
+  getRuntimeBackendAdapterMode,
   isAdapterWorkerEnabled,
   isBrowserDirectControlAllowed,
   isBuiltinAdapterEnabledByDefault,
+  isLiveSafetyMode,
 } from '../lib/adapter-mode';
 import { persistSnapshot } from '../lib/db';
 import { logger } from '../lib/logger';
@@ -473,6 +477,7 @@ function deepMergeModel(
 // ─── Standalone command dispatcher ───────────────────────────────────
 
 export type AdapterDispatchRejectionReason =
+  | 'battery_blocked_live'
   | 'browser_control_disabled'
   | 'invalid_target'
   | 'unknown_target'
@@ -739,6 +744,10 @@ export function resolveUniqueAdapterTarget(commandType: AdapterCommandType): Ada
 export async function dispatchAdapterCommand(
   command: AdapterCommand,
 ): Promise<AdapterCommandDispatchResult> {
+  if (isLiveSafetyMode(getRuntimeBackendAdapterMode()) && isBlockedOnLiveHardware(command.type)) {
+    return rejectAdapterDispatch(command, 'battery_blocked_live', LIVE_BATTERY_BLOCKED_ERROR);
+  }
+
   if (!isBrowserDirectControlAllowed()) {
     return rejectAdapterDispatch(
       command,

@@ -57,10 +57,10 @@ beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('JWT_SECRET', 'nexus-hems-ci-fixture-jwt-signing-key-not-a-real-credential');
   entries.length = 0;
-  send = vi.fn(async () => ({ handled: true, success: true, adapterId: 'fake-battery' }));
+  send = vi.fn(async () => ({ handled: true, success: true, adapterId: 'fake-heat-pump' }));
   modules.router.registerProtocolCommandHandler({
-    id: 'fake-battery',
-    supportsCommand: (type) => type === 'SET_BATTERY_POWER',
+    id: 'fake-heat-pump',
+    supportsCommand: (type) => type === 'SET_HEAT_PUMP_POWER',
     sendCommand: () => send(),
   });
 });
@@ -98,7 +98,7 @@ describe('REST replay audit', () => {
       .set('Authorization', `Bearer ${token}`);
     if (options.header) request.set('X-Idempotency-Key', options.header);
     const response = await request.send({
-      type: 'battery-control',
+      type: 'hp-control',
       payload: { powerW: 1500 },
       envelope: {
         commandId: COMMAND_ID,
@@ -113,7 +113,7 @@ describe('REST replay audit', () => {
 
   const identified = {
     clientId: 'operator-1',
-    commandType: 'SET_BATTERY_POWER',
+    commandType: 'SET_HEAT_PUMP_POWER',
     value: 1500,
     commandId: COMMAND_ID,
     idempotencyKey: KEY,
@@ -121,7 +121,7 @@ describe('REST replay audit', () => {
   };
 
   it.each([
-    ['success', { handled: true, success: true, adapterId: 'fake-battery' }, 200, 'accepted'],
+    ['success', { handled: true, success: true, adapterId: 'fake-heat-pump' }, 200, 'accepted'],
     ['failure', { handled: true, success: false, error: 'refused' }, 502, 'rejected_dispatch'],
     [
       'unknown result',
@@ -144,7 +144,7 @@ describe('REST replay audit', () => {
     await replay();
     expect(entries.at(-1)).toMatchObject({
       outcome: 'accepted',
-      targetAdapterId: 'fake-battery',
+      targetAdapterId: 'fake-heat-pump',
     });
   });
 
@@ -172,7 +172,7 @@ describe('REST replay audit', () => {
   ])('records a step that ends the request with %s', async (_name, step, status) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { auditCommandRequest } = await import('../middleware/command-audit.js');
-    const describeRequest = () => ({ commandType: 'SET_BATTERY_POWER', value: 1 });
+    const describeRequest = () => ({ commandType: 'SET_HEAT_PUMP_POWER', value: 1 });
     const app = express().post('/', auditCommandRequest(describeRequest), step);
     expect((await supertest(app).post('/')).status).toBe(status);
     expect(entries).toEqual([
@@ -331,7 +331,7 @@ describe('WebSocket audit', () => {
   const run = () =>
     modules.ws.handleWsCommand(
       socket,
-      { type: 'SET_BATTERY_POWER', value: 1500, idempotencyKey: KEY },
+      { type: 'SET_HEAT_PUMP_POWER', value: 1500, idempotencyKey: KEY },
       new WeakMap(),
       auth as never,
       { clients: new Set() } as unknown as WebSocketServer,

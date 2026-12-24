@@ -132,6 +132,8 @@ export function useSafeCommand() {
         return t('safety.commandTargetMismatch', { adapter: res.adapterId ?? '' });
       case 'no_capable_adapter':
         return t('safety.commandNoCapableAdapter', { type: res.commandType ?? '' });
+      case 'battery_blocked_live':
+        return t('safety.batteryBlockedLive');
       case 'browser_control_disabled':
         return t('safety.commandControlDisabled');
       case 'no_connected_adapter':

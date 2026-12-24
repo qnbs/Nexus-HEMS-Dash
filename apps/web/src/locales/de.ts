@@ -963,7 +963,7 @@ export const de = {
     faqSecurityAnswer:
       'Ja. Das System verwendet eine lokale Public Key Infrastructure (PKI) mit mTLS. Die Kommunikation zwischen Dashboard und Backend ist verschlüsselt. Historische Daten werden primär lokal in Ihrem Browser (IndexedDB) gespeichert.',
     aboutDesc:
-      'Nexus-HEMS Dash v{{version}} ist eine produktionsreife Visualisierungs- und Steuerungsschicht für integriertes Energiemanagement. Es vereint 14 Protokolladapter, Echtzeit-Sankey-Flüsse, MPC-Optimierung und KI-Prognosen — und macht Sektorenkopplung (Strom, Wärme, Mobilität) beherrschbar.',
+      'Nexus-HEMS Dash v{{version}} ist eine Visualisierungs- und Steuerungsschicht für integriertes Energiemanagement. Es vereint 14 Protokolladapter, Echtzeit-Sankey-Flüsse, MPC-Optimierung und KI-Prognosen — und macht Sektorenkopplung (Strom, Wärme, Mobilität) beherrschbar.',
     techStack: 'Technologie-Stack',
     techFrontend: 'Frontend: React 19, Tailwind CSS, Lucide Icons',
     techState: 'State Management: Zustand',
@@ -1146,7 +1146,7 @@ export const de = {
     faqGeneral: 'Allgemein',
     faqWhatIs: 'Was ist Nexus HEMS?',
     faqWhatIsAnswer:
-      'Nexus HEMS ist ein produktionsreifes Home-Energy-Management-Dashboard (v{{version}}). Es vereint 14 Protokolladapter (7 Core + 7 Contrib), Echtzeit-Sankey-Energiefluss, MPC-Optimierung, dynamische Tarife, KNX-Grundriss, OCPP-2.1-EV-Laden, EEBUS, Home Assistant und KI-Prognosen — deploybar als PWA, Docker, Helm, Tauri oder Capacitor-App.',
+      'Nexus HEMS ist ein Home-Energy-Management-Dashboard (v{{version}}). Es vereint 14 Protokolladapter (7 Core + 7 Contrib), Echtzeit-Sankey-Energiefluss, MPC-Optimierung, dynamische Tarife, KNX-Grundriss, OCPP-2.1-EV-Laden, EEBUS, Home Assistant und KI-Prognosen — deploybar als PWA, Docker, Helm, Tauri oder Capacitor-App.',
     faqOffline: 'Funktioniert die App offline?',
     faqOfflineAnswer:
       'Ja. Als PWA speichert die App alle Assets und aktuellen Daten lokal. Sie können den letzten Energiestatus einsehen, Einstellungen durchsuchen und Steuerbefehle in eine Warteschlange stellen, die bei Wiederherstellung der Verbindung synchronisiert werden.',
@@ -2484,6 +2484,8 @@ export const de = {
     commandTargetMismatch:
       'Kanonische Identitätsprüfung für Ziel-Adapter „{{adapter}}“ fehlgeschlagen',
     commandNoCapableAdapter: 'Kein verbundener Adapter unterstützt den Befehl {{type}}',
+    batteryBlockedLive:
+      'Batteriebefehle sind an echter Hardware gesperrt. Sie wurden bisher nur in der Simulation getestet.',
     commandControlDisabled: 'Direkte Browser-Hardwaresteuerung ist in diesem Modus deaktiviert',
     validationFailed: 'Validierung fehlgeschlagen',
     rateLimitExceeded: 'Befehlsrate überschritten (max. 30/min)',

@@ -1,5 +1,7 @@
 # Nexus-HEMS-Dash — Documentation Hub
 
+> **Tested only in the simulation so far**, never with real hardware. See the [safety notice](Safety-Certification-Notice.md).
+
 Central index for the project's documentation. Start here to find the right doc
 by task. The shipped release line is **v1.12.2** (2026-10-04); see [Release-History.md](Release-History.md).
 

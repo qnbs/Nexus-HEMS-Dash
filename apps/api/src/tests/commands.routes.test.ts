@@ -124,7 +124,7 @@ describe('commands routes', () => {
       const bearer = await signToken({ sub: 'writer', scope: 'readwrite' }, '1h');
       const envelope = replayEnvelope('replay-unknown-1');
       const body = {
-        type: 'battery-control' as const,
+        type: 'hp-control' as const,
         payload: { powerW: 1200 },
         envelope,
       };
