@@ -152,12 +152,13 @@ serverPodSecurityContext:
   seccompProfile:
     type: RuntimeDefault
 
-# nginx-unprivileged default uid
+# Above 10000, so that the uid does not match an account of the node. The image needs no fixed uid,
+# because nginx writes only to the mounted directories.
 frontendPodSecurityContext:
   runAsNonRoot: true
-  runAsUser: 101
-  runAsGroup: 101
-  fsGroup: 101
+  runAsUser: 10101
+  runAsGroup: 10101
+  fsGroup: 10101
   seccompProfile:
     type: RuntimeDefault
 

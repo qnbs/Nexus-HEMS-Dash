@@ -29,7 +29,7 @@ done
 headers=$(curl -sS -D - -o /dev/null "$base/") || fail "no answer"
 nonce=$(curl -sS "$base/" | grep -o 'nonce-[A-Za-z0-9+/=_-]*' | head -1)
 grep -qi '^content-security-policy:' <<<"$headers" || fail "no Content-Security-Policy header"
-[[ -n $nonce ]] && grep -qF "'$nonce'" <<<"$headers" || fail "the CSP header does not contain the nonce of the page"
+if [[ -z $nonce ]] || ! grep -qF "'$nonce'" <<<"$headers"; then fail "the CSP header does not contain the nonce of the page"; fi
 grep -qi '^x-frame-options: deny' <<<"$headers" || fail "no X-Frame-Options header"
 
 status() { curl -sS -o /dev/null -w '%{http_code}' "$base$1"; }

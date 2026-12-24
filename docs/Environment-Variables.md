@@ -45,6 +45,7 @@ are stored AES-GCM-encrypted in the browser (BYOK, `/settings/ai`).
 |----------|---------|:--------:|-------------|
 | `CORS_ORIGINS` | `''` | ⚠️ prod | Extra allowed CORS origins (comma-separated). |
 | `WS_ORIGINS` | `''` | ✅ (prod, WS) | Allowed WebSocket origins for the CSP `connect-src` and CSWSH origin check. |
+| `API_UPSTREAM` | `http://api:3000` (Helm: the server service) | — | Frontend container: address that nginx passes `/api`, `/ws` and `/metrics` on to. Plain origin without path. |
 | `WS_RATE_LIMIT` | `30` | — | Max hardware commands per client per minute. |
 | `WS_MAX_CONNECTIONS_PER_IP` | `50` | — | Concurrent WS connections per IP. |
 | `RATE_LIMIT_TRUSTED_IPS` | `''` | — | Comma-separated IPs bypassing HTTP rate limits. |
