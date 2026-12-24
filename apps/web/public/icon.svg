@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- The only source of the logo. After a change run: pnpm --filter @nexus-hems/web icons -->
+  <!-- The only source of the logo. After a change run the script "icons" of this package. -->
   <rect id="tile" width="512" height="512" rx="112" fill="#0b2138"/>
   <path id="mark" fill="#3be3a4" fill-rule="evenodd" d="M256 70 448 237V448H281L191 358H233L133 258V448H64V237ZM379 220V410L279 310H321L231 220Z"/>
 </svg>

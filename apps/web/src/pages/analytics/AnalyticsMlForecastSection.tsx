@@ -47,7 +47,7 @@ export const AnalyticsMlForecastSection = ({
       size="compact"
       options={getForecastableMetrics().map((m) => ({
         value: m.key,
-        label: m.label,
+        label: t(m.labelKey),
         meta: m.unit,
         tone: 'primary' as const,
       }))}
