@@ -128,6 +128,26 @@ describe('useOptimizationWizard', () => {
     expect(result.current.wizardOpen).toBe(false);
   });
 
+  it('keeps the latest analysis when an older one finishes later', async () => {
+    let finishFirst: (rec: { action: string }) => void = () => {};
+    let finishSecond: (rec: { action: string }) => void = () => {};
+    genRec
+      .mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSecond = resolve)));
+    const { result } = renderHook(() => useOptimizationWizard());
+    await act(async () => result.current.handleStart());
+    act(() => result.current.handleClose());
+    await act(async () => result.current.handleStart());
+
+    await act(async () => finishFirst({ action: 'charge_battery' }));
+    expect(result.current.command).toBeNull();
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => finishSecond({ action: 'charge_ev' }));
+    expect(result.current.command).toEqual({ type: 'START_CHARGING', value: true });
+    expect(result.current.loading).toBe(false);
+  });
+
   it('handleClose resets the wizard', async () => {
     const { result } = renderHook(() => useOptimizationWizard());
     act(() => result.current.handleStart());

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWizard } from '../../../components/ui/WizardStepper';
 import type { AdapterCommand } from '../../../core/adapters/EnergyAdapter';
@@ -57,15 +57,22 @@ export function useOptimizationWizard() {
   const command = aiRecommendation ? ACTION_COMMAND[aiRecommendation.action] : null;
   const { execute, ConfirmationDialog } = useSafeCommand();
 
+  /** Counts the analyses, so an older one that finishes late changes nothing. */
+  const latestRun = useRef(0);
+
   const wizard = useWizard(WIZARD_STEP_COUNT);
 
   // ── Step 1: Run analysis ───────────────────────────────────────────
   async function runAnalysis() {
+    latestRun.current += 1;
+    const run = latestRun.current;
     setLoading(true);
+    setAiRecommendation(null);
 
     try {
       // Fetch tariff forecast (API key managed via encrypted Dexie store)
       const tariffData = await fetchTariffForecast(settings.tariffProvider, '');
+      if (run !== latestRun.current) return;
       setForecast(tariffData);
 
       // Run MPC optimizer
@@ -77,14 +84,16 @@ export function useOptimizationWizard() {
 
       // Generate predictive AI recommendation
       const aiRec = await generatePredictiveRecommendation(energyData, tariffData, settings);
+      if (run !== latestRun.current) return;
       setAiRecommendation(aiRec);
     } catch {
+      if (run !== latestRun.current) return;
       // Fall back to rule-based recommendations and clear any stale AI result
       // from a prior run so the wizard never shows a mismatched recommendation.
       setRecommendations(buildOptimizerRecommendations(energyData, settings, format));
       setAiRecommendation(null);
     } finally {
-      setLoading(false);
+      if (run === latestRun.current) setLoading(false);
     }
   }
 
