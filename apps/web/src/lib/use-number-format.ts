@@ -42,6 +42,7 @@ export function numberFormat(language: string | undefined): NumberFormat {
 
 export function useNumberFormat(): NumberFormat {
   const { i18n } = useTranslation();
+  // Not `resolvedLanguage`: it stays German when the English texts were loaded later.
   // Tests that replace the translation often leave out `i18n`.
-  return numberFormat(i18n?.resolvedLanguage ?? i18n?.language);
+  return numberFormat(i18n?.language);
 }

@@ -1,6 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
-import { numberFormat } from '../lib/use-number-format';
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { numberFormat, useNumberFormat } from '../lib/use-number-format';
+
+// The state of i18next after the English texts were loaded later than the German ones.
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ i18n: { language: 'en', resolvedLanguage: 'de' } }),
+}));
 
 /** Intl puts a no-break space before the euro sign. */
 const plain = (text: string): string => text.replaceAll('\u00a0', ' ');
@@ -21,6 +27,10 @@ describe('numberFormat', () => {
     expect(num(2.5, 1)).toBe('2.5');
     expect(money(1.5)).toBe('€1.50');
     expect(price(0.15)).toBe('15.0 ct/kWh');
+  });
+
+  it('follows the chosen language, also when its texts were loaded later', () => {
+    expect(renderHook(useNumberFormat).result.current.num(2.5, 1)).toBe('2.5');
   });
 
   it('is used by every component instead of toFixed, which ignores the language', () => {
