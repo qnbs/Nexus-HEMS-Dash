@@ -17,6 +17,7 @@
 - **Questions in plain words.** Before a command runs, the app asks “Charge the battery with 3 kW?”.
 - **The emergency stop button** opens its dialog directly. It disconnects the app; the devices keep
   running with their last setting.
+- **The desktop apps start again.** Older versions closed right after the start.
 - **A new logo** for the web, desktop and phone.
 
 ## What is safer

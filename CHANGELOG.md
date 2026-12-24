@@ -68,6 +68,7 @@ A short version in plain words: [docs/Release-Notes-1.13.0.md](docs/Release-Note
 - **pwa** — The first visit no longer reloads the page (#503).
 - **pwa** — With less than 20 MiB of free storage only 500 offline snapshots are kept (#494).
 - **pwa** — Offline changes are no longer lost or sent twice after a conflict, an interrupted synchronisation or a server restart (#448, #467).
+- **desktop** — The desktop apps start again. Since April 2026 an invalid notification setting closed them right after the start; CI built them but never started them. The new workflow “Package Check” installs and starts every package (#529).
 - **helm** — A default installation finds its images: they are also published without the leading “v”, as the chart asks for them. Before, `image.*.tag` had to be set by hand (#529).
 - **api** — Recovered measurements are not merged twice after a crash (#454).
 - **adapter** — Two API instances cannot run the same command twice when they share Redis (#395, #451).

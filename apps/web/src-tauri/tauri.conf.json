@@ -60,9 +60,6 @@
   "plugins": {
     "shell": {
       "open": true
-    },
-    "notification": {
-      "permissionGranted": true
     }
   }
 }
