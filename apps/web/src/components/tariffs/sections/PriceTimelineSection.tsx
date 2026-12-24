@@ -14,6 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { PRICE_AVG, PRICE_TIMELINE } from '../data/constants';
 import type { View48h } from '../types';
@@ -48,6 +49,7 @@ export function PriceTimelineSection({
   onView48h: (v: View48h) => void;
   chargeThreshold: number;
 }) {
+  const { num, price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -96,7 +98,7 @@ export function PriceTimelineSection({
               <YAxis
                 stroke="var(--color-muted)"
                 tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
-                tickFormatter={(v: number) => `${(v * 100).toFixed(0)}`}
+                tickFormatter={(v: number) => `${num(v * 100, 0)}`}
                 label={{
                   value: t('units.ctPerKwh'),
                   angle: -90,
@@ -112,9 +114,7 @@ export function PriceTimelineSection({
                   borderRadius: '12px',
                   color: 'var(--color-text)',
                 }}
-                formatter={(value: unknown) => [
-                  `${(Number(value) * 100).toFixed(2)} ${t('units.ctPerKwh')}`,
-                ]}
+                formatter={(value: unknown) => [`${price(Number(value))}`]}
                 labelFormatter={(label: unknown) => `${label}`}
               />
               <ReferenceLine
@@ -172,9 +172,7 @@ export function PriceTimelineSection({
                   borderRadius: '12px',
                   color: 'var(--color-text)',
                 }}
-                formatter={(value: unknown) => [
-                  `${Number(value).toFixed(0)} ${t('units.percent')}`,
-                ]}
+                formatter={(value: unknown) => [`${num(Number(value), 0)} ${t('units.percent')}`]}
               />
               <Area
                 type="monotone"

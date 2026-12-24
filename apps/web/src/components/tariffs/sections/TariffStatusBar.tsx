@@ -1,6 +1,7 @@
 import { Target, TrendingDown, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { PRICE_AVG, PRICE_MAX, PRICE_MIN, PRICE_SPREAD } from '../data/constants';
 
@@ -11,6 +12,7 @@ export function TariffStatusBar({
   currentPrice: number;
   isGoodPrice: boolean;
 }) {
+  const { price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.div {...sectionAnim} className="glass-panel rounded-2xl p-4">
@@ -37,17 +39,17 @@ export function TariffStatusBar({
           <span className="flex items-center gap-1.5">
             <TrendingDown className="h-4 w-4 text-(--price-low)" aria-hidden="true" />
             {t('tariffs.todayLow')}:{' '}
-            <strong className="text-(--price-low)">{PRICE_MIN.toFixed(3)}</strong>
+            <strong className="text-(--price-low)">{price(PRICE_MIN)}</strong>
           </span>
           <span className="flex items-center gap-1.5">
             <Target className="h-4 w-4 text-(--price-mid)" aria-hidden="true" />
             {t('tariffs.todayAvg')}:{' '}
-            <strong className="text-(--price-mid)">{PRICE_AVG.toFixed(3)}</strong>
+            <strong className="text-(--price-mid)">{price(PRICE_AVG)}</strong>
           </span>
           <span className="flex items-center gap-1.5">
             <TrendingUp className="h-4 w-4 text-(--price-high)" aria-hidden="true" />
             {t('tariffs.todayHigh')}:{' '}
-            <strong className="text-(--price-high)">{PRICE_MAX.toFixed(3)}</strong>
+            <strong className="text-(--price-high)">{price(PRICE_MAX)}</strong>
           </span>
         </div>
       </div>
@@ -69,8 +71,8 @@ export function TariffStatusBar({
           />
         </div>
         <div className="mt-1 flex justify-between text-(--color-muted) text-[10px]">
-          <span>{PRICE_MIN.toFixed(2)} €</span>
-          <span>{PRICE_MAX.toFixed(2)} €</span>
+          <span>{price(PRICE_MIN)}</span>
+          <span>{price(PRICE_MAX)}</span>
         </div>
       </div>
     </motion.div>

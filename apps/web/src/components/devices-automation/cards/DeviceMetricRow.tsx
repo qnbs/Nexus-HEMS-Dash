@@ -2,6 +2,7 @@ import { Gauge } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import type { UnifiedEnergyModel } from '../../../core/adapters/EnergyAdapter';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData, StoredSettings } from '../../../types';
 import { LiveMetric } from '../../ui/LiveMetric';
 
@@ -16,6 +17,7 @@ export function DeviceMetricRow({
   unified: UnifiedEnergyModel;
   settings: StoredSettings;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   switch (deviceId) {
@@ -24,7 +26,7 @@ export function DeviceMetricRow({
         <div className="flex items-baseline justify-between gap-2">
           <LiveMetric value={data.pvPower / 1000} unit="kW" format="power" size="sm" />
           <span className="text-(--color-muted) text-xs">
-            {t('devicesAuto.yieldToday')}: {data.pvYieldToday.toFixed(1)} kWh
+            {t('devicesAuto.yieldToday')}: {num(data.pvYieldToday, 1)} kWh
           </span>
         </div>
       );
@@ -47,7 +49,7 @@ export function DeviceMetricRow({
               />
             </div>
             <span className="font-mono text-(--color-muted) text-xs">
-              {data.batterySoC.toFixed(0)}%
+              {num(data.batterySoC, 0)}%
             </span>
           </div>
         </div>

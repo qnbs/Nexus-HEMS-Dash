@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../lib/use-number-format';
 import type { StoredSettings } from '../../types';
 import { inputClass } from './styles';
 
@@ -105,6 +106,7 @@ type MpcSettingsFieldsProps = {
 
 /** MPC optimizer numeric fields extracted to keep ControllersMpcSection JSX shallow. */
 export function MpcSettingsFields({ settings, isReadOnly, onUpdate }: MpcSettingsFieldsProps) {
+  const { num, price } = useNumberFormat();
   const { t } = useTranslation();
 
   return (
@@ -173,14 +175,14 @@ export function MpcSettingsFields({ settings, isReadOnly, onUpdate }: MpcSetting
       />
       <MpcRangeField
         id="settings-feed-in-tariff"
-        label={t('settings.feedInTariffEurKWh', 'Feed-in tariff (€/kWh)')}
+        label={t('settings.feedInTariffEurKWh')}
         hint={t('settings.feedInTariffEurKWhHint', 'EEG compensation used by MPC cost function')}
         value={settings.feedInTariffEurKWh}
         min={0}
         max={0.15}
         step={0.001}
         disabled={isReadOnly}
-        valueText={`${settings.feedInTariffEurKWh.toFixed(3)} €`}
+        valueText={price(settings.feedInTariffEurKWh)}
         onChange={(value) => onUpdate({ feedInTariffEurKWh: value })}
       />
       <MpcRangeField
@@ -195,7 +197,7 @@ export function MpcSettingsFields({ settings, isReadOnly, onUpdate }: MpcSetting
         max={15}
         step={0.1}
         disabled={isReadOnly}
-        valueText={`${settings.maxGridImportKw.toFixed(1)} kW`}
+        valueText={`${num(settings.maxGridImportKw, 1)} kW`}
         onChange={(value) => onUpdate({ maxGridImportKw: value })}
       />
     </div>

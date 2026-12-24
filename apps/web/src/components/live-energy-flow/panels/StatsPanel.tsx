@@ -3,6 +3,7 @@ import { Battery, Car, Home, Leaf, Sun, Thermometer, Zap } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPower } from '../../../lib/format';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
 import { GaugeBar } from '../shared/GaugeBar';
 import { BATTERY_DIRECTION_LABEL } from '../types';
@@ -44,6 +45,7 @@ export function StatsPanel({
   isExporting: boolean;
   locale: string;
 }) {
+  const { num, price } = useNumberFormat();
   const { t } = useTranslation();
 
   const rows: StatRow[] = [
@@ -62,7 +64,7 @@ export function StatsPanel({
     {
       icon: Battery,
       label: t('metrics.battery'),
-      value: `${energyData.batterySoC.toFixed(0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
+      value: `${num(energyData.batterySoC, 0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
       color: 'text-emerald-400',
       sub: t(BATTERY_DIRECTION_LABEL[batteryDirection(energyData.batteryPower)]),
     },
@@ -140,11 +142,9 @@ export function StatsPanel({
       <div className="flex items-center justify-between text-(--color-muted) text-xs">
         <span className="flex items-center gap-1">
           <Leaf size={12} className="text-emerald-400" />
-          {t('dashboard.pvYieldToday')}: {energyData.pvYieldToday.toFixed(1)} kWh
+          {t('dashboard.pvYieldToday')}: {num(energyData.pvYieldToday, 1)} kWh
         </span>
-        <span>
-          {energyData.priceCurrent.toFixed(3)} {t('units.euroPerKwh')}
-        </span>
+        <span>{price(energyData.priceCurrent)}</span>
       </div>
     </div>
   );

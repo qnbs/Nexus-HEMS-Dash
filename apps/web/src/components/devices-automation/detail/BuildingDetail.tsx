@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { UnifiedEnergyModel } from '../../../core/adapters/EnergyAdapter';
 import { hapticClick } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { SendCommand } from '../types';
 
 export function BuildingDetail({
@@ -10,6 +11,7 @@ export function BuildingDetail({
   unified: UnifiedEnergyModel;
   sendCommand: SendCommand;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const rooms = unified.knx?.rooms ?? [];
 
@@ -25,9 +27,7 @@ export function BuildingDetail({
         >
           <div>
             <span className="font-medium text-(--color-text) text-sm">{room.name}</span>
-            <span className="ml-2 text-(--color-muted) text-xs">
-              {room.temperature.toFixed(1)} °C
-            </span>
+            <span className="ml-2 text-(--color-muted) text-xs">{num(room.temperature, 1)} °C</span>
           </div>
           <div className="flex items-center gap-2">
             <button

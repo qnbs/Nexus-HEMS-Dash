@@ -187,7 +187,7 @@ export function getContextualCommandIds(ctx: CommandContext): string[] {
   const ids: string[] = [];
   const { energy, chargeThreshold } = ctx;
 
-  if (energy.pvPower > energy.houseLoad * 1.2 && energy.pvPower > 0.5) {
+  if (energy.pvPower > energy.houseLoad * 1.2 && energy.pvPower > 500) {
     ids.push('energy.optimizeSurplus');
   }
   if (energy.batterySoC < 20) {

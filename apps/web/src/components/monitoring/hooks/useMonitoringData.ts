@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { getMetricFromSnapshot, useMetrics } from '../../../core/useMetrics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStoreShallow } from '../../../store';
 import type { EnergyData } from '../../../types';
 import { buildContribAdapters, buildCoreAdapters } from '../data/adapters';
@@ -104,6 +105,7 @@ export function useMonitoringData() {
       connections: health.connections,
     },
     statuses,
+    useNumberFormat(),
   );
   const alertRules = buildAlertRules(t, {
     gridPower: metrics.gridPower,

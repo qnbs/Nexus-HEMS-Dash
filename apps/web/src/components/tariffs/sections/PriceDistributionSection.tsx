@@ -11,12 +11,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { PRICE_BINS } from '../data/histogram';
 import { getPriceColor } from '../utils';
 
 export function PriceDistributionSection() {
   const { t } = useTranslation();
+  const { num } = useNumberFormat();
   return (
     <motion.section
       className="glass-panel-strong hover-lift cv-auto p-6"
@@ -35,6 +37,7 @@ export function PriceDistributionSection() {
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
             <XAxis
               dataKey="range"
+              tickFormatter={(value: string) => num(Number(value), 1)}
               stroke="var(--color-muted)"
               tick={{ fill: 'var(--color-muted)', fontSize: 9 }}
               label={{
@@ -64,7 +67,7 @@ export function PriceDistributionSection() {
                 color: 'var(--color-text)',
               }}
               formatter={(value: unknown) => [`${value} ${t('tariffs.hours')}`]}
-              labelFormatter={(label: unknown) => `${label} ${t('units.ctPerKwh')}`}
+              labelFormatter={(label: unknown) => `${num(Number(label), 1)} ${t('units.ctPerKwh')}`}
             />
             <Bar dataKey="count" radius={[6, 6, 0, 0]}>
               {PRICE_BINS.map((entry) => (

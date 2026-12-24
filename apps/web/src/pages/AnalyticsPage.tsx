@@ -6,6 +6,7 @@ import { runDemoForecast } from '../lib/analytics-forecast-demo';
 import { buildAnalyticsKpiCards } from '../lib/analytics-kpi-cards';
 import { getUbaFactor } from '../lib/co2-report';
 import type { ForecastResult } from '../lib/ml-forecast';
+import { useNumberFormat } from '../lib/use-number-format';
 import { useAppStoreShallow } from '../store';
 import { AnalyticsBalanceCostSection } from './analytics/AnalyticsBalanceCostSection';
 import { AnalyticsCo2ReportSection } from './analytics/AnalyticsCo2ReportSection';
@@ -56,7 +57,7 @@ const AnalyticsPageComponent = ({ embedded = false }: { embedded?: boolean }) =>
 
   const balanceData = generateEnergyBalance(energyData.pvPower, energyData.houseLoad);
   const monthlyData = generateMonthlyComparison(energyData.pvYieldToday);
-  const kpiCards = buildAnalyticsKpiCards(metrics, energyData, t);
+  const kpiCards = buildAnalyticsKpiCards(metrics, energyData, t, useNumberFormat());
 
   return (
     <div className="space-y-6">

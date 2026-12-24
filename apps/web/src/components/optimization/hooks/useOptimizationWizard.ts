@@ -9,6 +9,7 @@ import {
   type PredictiveRecommendation,
   type TariffForecast,
 } from '../../../lib/predictive-ai';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStoreShallow } from '../../../store';
 import type { OptimizerRecommendation } from '../../../types';
 
@@ -30,6 +31,7 @@ const WIZARD_STEP_COUNT = 3;
  */
 export function useOptimizationWizard() {
   const { t } = useTranslation();
+  const format = useNumberFormat();
   const { data: energyData, connected } = useEnergyContext();
   const settings = useAppStoreShallow((s) => s.settings);
   const isDemo = !connected;
@@ -59,7 +61,7 @@ export function useOptimizationWizard() {
       runMpcOptimization(energyData, settings);
 
       // Build rule-based + MPC recommendations
-      const recs = buildOptimizerRecommendations(energyData, settings);
+      const recs = buildOptimizerRecommendations(energyData, settings, format);
       setRecommendations(recs);
 
       // Generate predictive AI recommendation
@@ -68,7 +70,7 @@ export function useOptimizationWizard() {
     } catch {
       // Fall back to rule-based recommendations and clear any stale AI result
       // from a prior run so the wizard never shows a mismatched recommendation.
-      setRecommendations(buildOptimizerRecommendations(energyData, settings));
+      setRecommendations(buildOptimizerRecommendations(energyData, settings, format));
       setAiRecommendation(null);
     } finally {
       setLoading(false);

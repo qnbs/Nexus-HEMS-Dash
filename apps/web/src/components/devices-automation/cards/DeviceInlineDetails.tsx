@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UnifiedEnergyModel } from '../../../core/adapters/EnergyAdapter';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData, StoredSettings } from '../../../types';
 import { MetricRow } from '../shared/MetricRow';
 
@@ -17,6 +18,7 @@ export function DeviceInlineDetails({
   settings: StoredSettings;
   onOpenDetail: () => void;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const peakKWp = settings.systemConfig.pv.peakPowerKWp;
 
@@ -27,12 +29,12 @@ export function DeviceInlineDetails({
           <MetricRow label={t('devicesAuto.peakPower')} value={`${peakKWp} kWp`} />
           <MetricRow
             label={t('devicesAuto.utilization')}
-            value={`${peakKWp > 0 ? ((data.pvPower / 1000 / peakKWp) * 100).toFixed(0) : 0}%`}
+            value={`${peakKWp > 0 ? num((data.pvPower / 1000 / peakKWp) * 100, 0) : 0}%`}
           />
         </>
       )}
       {deviceId === 'storage' && (
-        <MetricRow label={t('devicesAuto.voltage')} value={`${data.batteryVoltage.toFixed(1)} V`} />
+        <MetricRow label={t('devicesAuto.voltage')} value={`${num(data.batteryVoltage, 1)} V`} />
       )}
       {deviceId === 'ev' && (
         <MetricRow
@@ -47,7 +49,7 @@ export function DeviceInlineDetails({
         (unified.knx?.rooms ?? []).slice(0, 2).map((room) => (
           <div key={room.name} className="flex items-center justify-between text-xs">
             <span className="font-medium text-(--color-text)">{room.name}</span>
-            <span className="text-(--color-muted)">{room.temperature.toFixed(1)} °C</span>
+            <span className="text-(--color-muted)">{num(room.temperature, 1)} °C</span>
           </div>
         ))}
       <button

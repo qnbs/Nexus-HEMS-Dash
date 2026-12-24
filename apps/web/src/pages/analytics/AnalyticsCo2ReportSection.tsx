@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { Car, Plane, TreePine } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { AnalyticsDashboardMetrics } from '../../lib/analytics-derived-metrics';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { Co2KpiTile } from './Co2KpiTile';
 import { Co2ReportHeader } from './Co2ReportHeader';
 
@@ -19,6 +20,7 @@ export const AnalyticsCo2ReportSection = ({
   ubaFactor,
   monthlyCo2,
 }: AnalyticsCo2ReportSectionProps) => {
+  const { num } = useNumberFormat();
   const co2KpiCards = [
     {
       label: t('analytics.co2GridEmissions'),
@@ -66,19 +68,19 @@ export const AnalyticsCo2ReportSection = ({
           <div className="flex items-center gap-1.5">
             <TreePine size={16} className="text-emerald-400" aria-hidden="true" />
             <span className="text-(--color-text) text-xs">
-              <strong>{monthlyCo2.treesEquiv.toFixed(1)}</strong> {t('analytics.co2Trees')}
+              <strong>{num(monthlyCo2.treesEquiv, 1)}</strong> {t('analytics.co2Trees')}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Car size={16} className="text-blue-400" aria-hidden="true" />
             <span className="text-(--color-text) text-xs">
-              <strong>{monthlyCo2.carKmEquiv.toFixed(0)}</strong> {t('analytics.co2CarKm')}
+              <strong>{num(monthlyCo2.carKmEquiv, 0)}</strong> {t('analytics.co2CarKm')}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Plane size={16} className="text-yellow-400" aria-hidden="true" />
             <span className="text-(--color-text) text-xs">
-              <strong>{monthlyCo2.flightsEquiv.toFixed(2)}</strong> {t('analytics.co2Flights')}
+              <strong>{num(monthlyCo2.flightsEquiv, 2)}</strong> {t('analytics.co2Flights')}
             </span>
           </div>
         </div>

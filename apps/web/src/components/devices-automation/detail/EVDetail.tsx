@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { useActionState, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hapticClick, hapticModeChange, hapticSuccess } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { EnergyData, EvMode, EvState, StoredSettings } from '../../../types';
 import { Disclosure } from '../../ui/Disclosure';
 import { MetricRow } from '../shared/MetricRow';
@@ -16,6 +17,7 @@ export function EVDetail({
   settings: StoredSettings;
   sendCommand: SendCommand;
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   const [evState, evAction, isEvPending] = useActionState(
@@ -47,7 +49,7 @@ export function EVDetail({
     <div className="space-y-4">
       <MetricRow
         label={t('devicesAuto.currentPower')}
-        value={`${(data.evPower / 1000).toFixed(2)} kW`}
+        value={`${num(data.evPower / 1000, 2)} kW`}
       />
       <MetricRow
         label={t('devicesAuto.maxPower')}

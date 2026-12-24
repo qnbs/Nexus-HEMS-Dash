@@ -6,6 +6,7 @@ import {
   generatePVForecast,
   mpcOptimizer,
 } from './mpc-optimizer';
+import type { NumberFormat } from './use-number-format';
 
 // ─── MPC-enhanced optimization cache ────────────────────────────────
 
@@ -67,7 +68,7 @@ export function runMpcOptimization(
 /**
  * Get MPC recommendations for the current slot, if available.
  */
-function getMpcRecommendations(): OptimizerRecommendation[] {
+function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] {
   if (!cachedMpcResult) return [];
 
   const recs: OptimizerRecommendation[] = [];
@@ -85,7 +86,7 @@ function getMpcRecommendations(): OptimizerRecommendation[] {
         severity: 'positive',
         titleKey: 'optimizer.mpcBatteryCharge',
         descriptionKey: 'optimizer.mpcChargeDesc',
-        value: `${(currentSlot.batteryPowerW / 1000).toFixed(1)} kW`,
+        value: `${format.num(currentSlot.batteryPowerW / 1000, 1)} kW`,
       });
     }
 
@@ -95,7 +96,7 @@ function getMpcRecommendations(): OptimizerRecommendation[] {
         severity: 'warning',
         titleKey: 'optimizer.mpcBatteryDischarge',
         descriptionKey: 'optimizer.mpcDischargeDesc',
-        value: `${(Math.abs(currentSlot.batteryPowerW) / 1000).toFixed(1)} kW`,
+        value: `${format.num(Math.abs(currentSlot.batteryPowerW) / 1000, 1)} kW`,
       });
     }
 
@@ -117,7 +118,7 @@ function getMpcRecommendations(): OptimizerRecommendation[] {
       severity: 'neutral',
       titleKey: 'optimizer.mpcDayCost',
       descriptionKey: 'optimizer.mpcDayCostDesc',
-      value: `${cachedMpcResult.totalCostEur.toFixed(2)} €`,
+      value: format.money(cachedMpcResult.totalCostEur),
     });
   }
 
@@ -129,6 +130,7 @@ function getMpcRecommendations(): OptimizerRecommendation[] {
 export function buildOptimizerRecommendations(
   energyData: EnergyData,
   settings: StoredSettings,
+  format: NumberFormat,
 ): OptimizerRecommendation[] {
   const recommendations: OptimizerRecommendation[] = [];
   const pvSurplus = Math.max(
@@ -137,7 +139,7 @@ export function buildOptimizerRecommendations(
   );
 
   // MPC-enhanced recommendations (from cached result)
-  const mpcRecs = getMpcRecommendations();
+  const mpcRecs = getMpcRecommendations(format);
   recommendations.push(...mpcRecs);
 
   if (energyData.priceCurrent <= settings.chargeThreshold) {
@@ -146,7 +148,7 @@ export function buildOptimizerRecommendations(
       severity: 'positive',
       titleKey: 'ai.batteryStrategy',
       descriptionKey: 'ai.statusCharge',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: format.price(energyData.priceCurrent),
     });
   }
 
@@ -176,7 +178,7 @@ export function buildOptimizerRecommendations(
       severity: 'critical',
       titleKey: 'ai.nextBestAction',
       descriptionKey: 'ai.statusCaution',
-      value: `${(energyData.gridPower / 1000).toFixed(1)} kW`,
+      value: `${format.num(energyData.gridPower / 1000, 1)} kW`,
     });
   }
 
@@ -186,7 +188,7 @@ export function buildOptimizerRecommendations(
       severity: 'neutral',
       titleKey: 'ai.forecast',
       descriptionKey: 'dashboard.refreshed',
-      value: `${energyData.priceCurrent.toFixed(3)} €/kWh`,
+      value: format.price(energyData.priceCurrent),
     });
   }
 

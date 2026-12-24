@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useActionState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hapticClick, hapticModeChange, hapticSuccess } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStore } from '../../../store';
 import type { CommandType, EvMode, EvState } from '../../../types';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
@@ -14,6 +15,7 @@ export function EVPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { evPower: number; pvPower: number; houseLoad: number };
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const maxEvPowerKW = useAppStore((s) => s.settings.systemConfig.evCharger.maxPowerKW);
 
@@ -42,7 +44,7 @@ export function EVPanel({
           <span className="text-(--color-muted)">
             <Car size={14} className="inline text-violet-400" /> {t('dashboard.evCharging')}
           </span>
-          <span className="font-mono text-violet-400">{(data.evPower / 1000).toFixed(1)} kW</span>
+          <span className="font-mono text-violet-400">{num(data.evPower / 1000, 1)} kW</span>
         </div>
       </ControlPanelSection>
       <ControlPanelDivider />

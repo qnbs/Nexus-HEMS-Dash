@@ -12,11 +12,11 @@ function mockContext(overrides: Partial<CommandContext> = {}): CommandContext {
     locale: 'de',
     theme: 'ocean-dark',
     energy: {
-      pvPower: 5,
+      pvPower: 5000,
       batterySoC: 50,
       batteryPower: 0,
       gridPower: 0,
-      houseLoad: 2,
+      houseLoad: 2000,
       priceCurrent: 0.2,
       evPower: 0,
     },
@@ -68,11 +68,11 @@ describe('getContextualCommandIds', () => {
   it('suggests surplus optimization when PV exceeds load', () => {
     const ctx = mockContext({
       energy: {
-        pvPower: 8,
+        pvPower: 8000,
         batterySoC: 50,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.1,
         evPower: 0,
       },
@@ -83,11 +83,11 @@ describe('getContextualCommandIds', () => {
   it('suggests battery view when SoC is low', () => {
     const ctx = mockContext({
       energy: {
-        pvPower: 1,
+        pvPower: 1000,
         batterySoC: 10,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.1,
         evPower: 0,
       },
@@ -98,11 +98,11 @@ describe('getContextualCommandIds', () => {
   it('suggests tariffs when price exceeds threshold', () => {
     const ctx = mockContext({
       energy: {
-        pvPower: 1,
+        pvPower: 1000,
         batterySoC: 50,
         batteryPower: 0,
         gridPower: 0,
-        houseLoad: 2,
+        houseLoad: 2000,
         priceCurrent: 0.5,
         evPower: 0,
       },

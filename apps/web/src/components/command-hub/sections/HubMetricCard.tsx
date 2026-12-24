@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { formatTariffPrice, tariffFormatLocale } from '../../../lib/format-tariff-price';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { EnergyCard } from '../../ui/EnergyCard';
 import { LiveMetric } from '../../ui/LiveMetric';
 import { formatMetricDetail, type MetricDef } from '../data/metricCards';
@@ -15,36 +15,29 @@ interface HubMetricCardProps {
 /** A single metric tile linking to its detail route. Shared by the primary grid
  *  and the expandable secondary grid so the markup lives in exactly one place. */
 export function HubMetricCard({ card, metrics }: HubMetricCardProps) {
-  const { t, i18n } = useTranslation();
-  const tariffLocale = tariffFormatLocale(i18n.resolvedLanguage ?? i18n.language);
+  const { t } = useTranslation();
+  const format = useNumberFormat();
+  const detail = formatMetricDetail(card, metrics, t, format);
   const isPriceCard = card.id === 'price';
-  const priceDisplay = isPriceCard
-    ? formatTariffPrice(metrics.energyData.priceCurrent, {
-        style: 'compact',
-        locale: tariffLocale,
-        unit: t('units.ctPerKwh'),
-      })
-    : null;
 
   return (
     <Link to={card.link} className="group focus-ring rounded-2xl">
       <EnergyCard
         variant={card.variant}
-        details={
-          card.getDetail(metrics) ? (
-            <p className="text-(--color-muted) text-xs">{formatMetricDetail(card, metrics, t)}</p>
-          ) : undefined
-        }
+        details={detail ? <p className="text-(--color-muted) text-xs">{detail}</p> : undefined}
       >
         <span className="shrink-0">{card.icon}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-(--color-muted) text-[11px] uppercase tracking-wide">
             {t(card.labelKey)}
           </p>
-          {isPriceCard && priceDisplay ? (
+          {isPriceCard ? (
             <LiveMetric
               value={metrics.energyData.priceCurrent * 100}
-              formattedDisplay={priceDisplay}
+              formattedDisplay={{
+                value: format.cents(metrics.energyData.priceCurrent),
+                unit: t('units.ctPerKwh'),
+              }}
               format="custom"
               size="sm"
               precision={1}

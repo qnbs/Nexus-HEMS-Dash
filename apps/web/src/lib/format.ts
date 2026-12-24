@@ -14,10 +14,6 @@ export function formatEnergy(value: number, locale: string) {
   return `${formatNumber(value, locale, 1)} kWh`;
 }
 
-export function formatCurrencyPerKwh(value: number, locale: string) {
-  return `${formatNumber(value, locale, 3)} €/kWh`;
-}
-
 export function formatPercent(value: number, locale: string) {
   return `${formatNumber(value, locale, 1)} %`;
 }

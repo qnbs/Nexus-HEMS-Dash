@@ -11,15 +11,17 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { AnalyticsDashboardMetrics } from './analytics-derived-metrics';
+import type { NumberFormat } from './use-number-format';
 
 export const buildAnalyticsKpiCards = (
   metrics: AnalyticsDashboardMetrics,
   energyData: EnergyData,
   t: TFunction,
+  { money, num, price }: NumberFormat,
 ) => [
   {
     label: t('analytics.savingsToday'),
-    value: `€${metrics.savingsToday.toFixed(2)}`,
+    value: money(metrics.savingsToday),
     icon: <DollarSign size={16} />,
     color: 'text-emerald-400',
     bg: 'bg-emerald-500/10',
@@ -28,7 +30,7 @@ export const buildAnalyticsKpiCards = (
   },
   {
     label: t('forecast.co2Saved'),
-    value: `${metrics.co2Total.toFixed(1)} kg`,
+    value: `${num(metrics.co2Total, 1)} kg`,
     icon: <Leaf size={16} />,
     color: 'text-green-400',
     bg: 'bg-green-500/10',
@@ -37,7 +39,7 @@ export const buildAnalyticsKpiCards = (
   },
   {
     label: t('analytics.selfConsumptionRate'),
-    value: `${metrics.selfRate.toFixed(0)}%`,
+    value: `${num(metrics.selfRate, 0)}%`,
     icon: <Sun size={16} />,
     color: 'text-yellow-400',
     bg: 'bg-yellow-500/10',
@@ -46,7 +48,7 @@ export const buildAnalyticsKpiCards = (
   },
   {
     label: t('analytics.autarky'),
-    value: `${metrics.autarky.toFixed(0)}%`,
+    value: `${num(metrics.autarky, 0)}%`,
     icon: <Shield size={16} />,
     color: 'text-purple-400',
     bg: 'bg-purple-500/10',
@@ -55,25 +57,25 @@ export const buildAnalyticsKpiCards = (
   },
   {
     label: t('analytics.gridImportCost'),
-    value: `€${metrics.gridCost.toFixed(2)}`,
+    value: money(metrics.gridCost),
     icon: <TrendingDown size={16} />,
     color: 'text-orange-400',
     bg: 'bg-orange-500/10',
-    trend: `${(energyData.priceCurrent * 100).toFixed(1)} ct/kWh`,
+    trend: price(energyData.priceCurrent),
     trendUp: false,
   },
   {
     label: t('analytics.feedInRevenueLabel'),
-    value: `€${metrics.feedInRevenue.toFixed(2)}`,
+    value: money(metrics.feedInRevenue),
     icon: <TrendingUp size={16} />,
     color: 'text-cyan-400',
     bg: 'bg-cyan-500/10',
-    trend: '8,11 ct/kWh',
+    trend: price(0.0811),
     trendUp: true,
   },
   {
     label: t('analytics.batteryEfficiency'),
-    value: `${metrics.batteryRoundTrip.toFixed(1)}%`,
+    value: `${num(metrics.batteryRoundTrip, 1)}%`,
     icon: <Battery size={16} />,
     color: 'text-blue-400',
     bg: 'bg-blue-500/10',
@@ -82,11 +84,11 @@ export const buildAnalyticsKpiCards = (
   },
   {
     label: t('analytics.systemEfficiency'),
-    value: `${metrics.systemEfficiency.toFixed(0)}%`,
+    value: `${num(metrics.systemEfficiency, 0)}%`,
     icon: <Gauge size={16} />,
     color: 'text-pink-400',
     bg: 'bg-pink-500/10',
-    trend: `η ${metrics.inverterEfficiency.toFixed(1)}%`,
+    trend: `η ${num(metrics.inverterEfficiency, 1)}%`,
     trendUp: metrics.systemEfficiency > 85,
   },
 ];

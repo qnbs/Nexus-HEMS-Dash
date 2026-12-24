@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatCurrencyPerKwh,
-  formatEnergy,
-  formatNumber,
-  formatPercent,
-  formatPower,
-} from '../lib/format';
+import { formatEnergy, formatNumber, formatPercent, formatPower } from '../lib/format';
 
 describe('Format Utilities', () => {
   describe('formatNumber', () => {
@@ -41,12 +35,6 @@ describe('Format Utilities', () => {
   describe('formatEnergy', () => {
     it('should append kWh unit', () => {
       expect(formatEnergy(12.5, 'en')).toBe('12.5 kWh');
-    });
-  });
-
-  describe('formatCurrencyPerKwh', () => {
-    it('should format with 3 decimal places', () => {
-      expect(formatCurrencyPerKwh(0.225, 'en')).toBe('0.225 €/kWh');
     });
   });
 

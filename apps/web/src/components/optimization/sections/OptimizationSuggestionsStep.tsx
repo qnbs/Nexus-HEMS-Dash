@@ -12,6 +12,7 @@ import {
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import type { PredictiveRecommendation } from '../../../lib/predictive-ai';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { OptimizerRecommendation } from '../../../types';
 
 const SEVERITY_STYLES: Record<
@@ -41,6 +42,7 @@ export function OptimizationSuggestionsStep({
   aiRecommendation,
   recommendations,
 }: SuggestionsStepProps) {
+  const { money } = useNumberFormat();
   const { t } = useTranslation();
   const ActionIcon = aiRecommendation ? (ACTION_ICONS[aiRecommendation.action] ?? Zap) : Zap;
 
@@ -89,7 +91,7 @@ export function OptimizationSuggestionsStep({
             </span>
             <span className="flex items-center gap-1">
               <Leaf size={12} aria-hidden="true" />
-              {t('optimizationWizard.estSavings')}: €{aiRecommendation.estimatedSavings.toFixed(2)}
+              {t('optimizationWizard.estSavings')}: {money(aiRecommendation.estimatedSavings)}
             </span>
           </div>
         </motion.div>

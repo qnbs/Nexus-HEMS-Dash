@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange, hapticSuccess } from '../../../lib/haptics';
 import { SG_READY_POWER_W } from '../../../lib/sg-ready';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { CommandType, HpMode, HpState } from '../../../types';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
 import { SgReadyModeSelector } from '../../ui/SgReadyModeSelector';
@@ -15,6 +16,7 @@ export function HeatPumpPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { heatPumpPower: number };
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
 
   const [hpState, hpAction, isHpPending] = useActionState(
@@ -37,9 +39,7 @@ export function HeatPumpPanel({
           <span className="text-(--color-muted)">
             <Thermometer size={14} className="inline text-orange-400" /> {t('dashboard.heatPump')}
           </span>
-          <span className="font-mono text-orange-400">
-            {(data.heatPumpPower / 1000).toFixed(1)} kW
-          </span>
+          <span className="font-mono text-orange-400">{num(data.heatPumpPower / 1000, 1)} kW</span>
         </div>
       </ControlPanelSection>
       <ControlPanelDivider />

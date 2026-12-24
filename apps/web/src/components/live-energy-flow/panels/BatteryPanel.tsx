@@ -2,6 +2,7 @@ import { batteryDirection } from '@nexus-hems/shared-types';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange } from '../../../lib/haptics';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStore } from '../../../store';
 import type { CommandType } from '../../../types';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
@@ -14,6 +15,7 @@ export function BatteryPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { batteryPower: number; batterySoC: number };
 }) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const maxBatteryChargeRateKW = useAppStore(
     (s) => s.settings.systemConfig.battery.maxChargeRateKW,
@@ -26,12 +28,12 @@ export function BatteryPanel({
           <div className="flex items-center justify-between text-sm">
             <span className="text-(--color-muted)">{t('metrics.battery')}</span>
             <span className="font-mono text-emerald-400">
-              {(Math.abs(data.batteryPower) / 1000).toFixed(1)} kW
+              {num(Math.abs(data.batteryPower) / 1000, 1)} kW
             </span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-(--color-muted)">SoC</span>
-            <span className="font-mono text-emerald-400">{data.batterySoC.toFixed(0)}%</span>
+            <span className="font-mono text-emerald-400">{num(data.batterySoC, 0)}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-(--color-border)">
             <motion.div

@@ -4,16 +4,20 @@ import {
   formatHeaderPower,
   gridPowerTextClass,
 } from '../components/layout/header-kpi-format';
+import { numberFormat } from '../lib/use-number-format';
+
+const { num } = numberFormat('en');
 
 describe('header-kpi-format', () => {
   it('formats sub-kilowatt values in watts', () => {
-    expect(formatHeaderPower(850)).toBe('850 W');
-    expect(formatHeaderPower(-420)).toBe('420 W');
+    expect(formatHeaderPower(850, num)).toBe('850 W');
+    expect(formatHeaderPower(-420, num)).toBe('420 W');
   });
 
   it('formats kilowatt values with one decimal', () => {
-    expect(formatHeaderPower(1420)).toBe('1.4 kW');
-    expect(formatHeaderPower(-7850)).toBe('7.8 kW');
+    expect(formatHeaderPower(1420, num)).toBe('1.4 kW');
+    expect(formatHeaderPower(1420, numberFormat('de').num)).toBe('1,4 kW');
+    expect(formatHeaderPower(-7850, num)).toBe('7.9 kW');
   });
 
   it('maps battery SoC to threshold color classes', () => {

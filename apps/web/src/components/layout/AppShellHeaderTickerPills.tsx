@@ -1,6 +1,6 @@
 import { BatteryMedium, Sun, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatTariffPriceCompact, tariffFormatLocale } from '../../lib/format-tariff-price';
+import { useNumberFormat } from '../../lib/use-number-format';
 import { HeaderKpiPill } from './HeaderKpiPill';
 import { batterySocTextClass, formatHeaderPower, gridPowerTextClass } from './header-kpi-format';
 import { SelfSufficiencyRing } from './SelfSufficiencyRing';
@@ -13,11 +13,12 @@ export interface AppShellHeaderPvPillProps {
 
 /** PV production KPI pill. */
 export function AppShellHeaderPvPill({ pvPower }: AppShellHeaderPvPillProps) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <HeaderKpiPill title={t('header.pvPower')}>
       <Sun className="h-3 w-3 text-amber-400" aria-hidden="true" />
-      <span className="text-(--color-text)">{formatHeaderPower(pvPower)}</span>
+      <span className="text-(--color-text)">{formatHeaderPower(pvPower, num)}</span>
     </HeaderKpiPill>
   );
 }
@@ -47,12 +48,13 @@ export interface AppShellHeaderGridPillProps {
 
 /** Grid import/export KPI pill. */
 export function AppShellHeaderGridPill({ gridPower }: AppShellHeaderGridPillProps) {
+  const { num } = useNumberFormat();
   const { t } = useTranslation();
   const colorClass = gridPowerTextClass(gridPower);
   return (
     <HeaderKpiPill title={gridPower >= 0 ? t('header.gridImport') : t('header.gridExport')}>
       <Zap className={`h-3 w-3 ${colorClass}`} aria-hidden="true" />
-      <span className="text-(--color-text)">{formatHeaderPower(gridPower)}</span>
+      <span className="text-(--color-text)">{formatHeaderPower(gridPower, num)}</span>
       <span className={`text-[10px] ${colorClass}`}>{gridPower >= 0 ? '↓' : '↑'}</span>
     </HeaderKpiPill>
   );
@@ -66,15 +68,11 @@ export interface AppShellHeaderPricePillProps {
 
 /** Mobile-only price KPI pill (cent/kWh). */
 export function AppShellHeaderPricePill({ priceCurrent }: AppShellHeaderPricePillProps) {
-  const { t, i18n } = useTranslation();
-  const formatted = formatTariffPriceCompact(
-    priceCurrent,
-    tariffFormatLocale(i18n.resolvedLanguage ?? i18n.language),
-    t('units.ctPerKwh'),
-  );
+  const { t } = useTranslation();
+  const { price } = useNumberFormat();
   return (
     <HeaderKpiPill title={t('dashboard.currentPrice')} className="md:hidden">
-      <span className="text-(--color-primary)">{formatted}</span>
+      <span className="text-(--color-primary)">{price(priceCurrent)}</span>
     </HeaderKpiPill>
   );
 }

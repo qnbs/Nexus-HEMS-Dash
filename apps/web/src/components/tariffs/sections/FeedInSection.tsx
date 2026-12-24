@@ -1,6 +1,7 @@
 import { Receipt, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 
 export function FeedInSection({
@@ -10,6 +11,7 @@ export function FeedInSection({
   feedInTariff: number;
   pvYieldToday: number;
 }) {
+  const { cents, money, num } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -27,7 +29,7 @@ export function FeedInSection({
           <div>
             <p className="text-(--color-muted) text-sm">{t('tariffs.feedInRate')}</p>
             <p className="font-bold text-2xl text-amber-400">
-              {(feedInTariff * 100).toFixed(1)}{' '}
+              {cents(feedInTariff)}{' '}
               <span className="font-normal text-sm">{t('units.ctPerKwh')}</span>
             </p>
           </div>
@@ -37,15 +39,13 @@ export function FeedInSection({
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-(--color-surface) p-3">
             <p className="text-(--color-muted) text-[10px]">{t('tariffs.feedInToday')}</p>
-            <p className="font-bold text-amber-400 text-lg">
-              €{(pvYieldToday * feedInTariff).toFixed(2)}
-            </p>
-            <p className="text-(--color-muted) text-[10px]">{pvYieldToday.toFixed(1)} kWh</p>
+            <p className="font-bold text-amber-400 text-lg">{money(pvYieldToday * feedInTariff)}</p>
+            <p className="text-(--color-muted) text-[10px]">{num(pvYieldToday, 1)} kWh</p>
           </div>
           <div className="rounded-xl bg-(--color-surface) p-3">
             <p className="text-(--color-muted) text-[10px]">{t('tariffs.feedInMonthly')}</p>
             <p className="font-bold text-amber-400 text-lg">
-              €{(pvYieldToday * feedInTariff * 30 * 0.4).toFixed(2)}
+              {money(pvYieldToday * feedInTariff * 30 * 0.4)}
             </p>
             <p className="text-(--color-muted) text-[10px]">{t('tariffs.estimated')}</p>
           </div>
@@ -54,7 +54,7 @@ export function FeedInSection({
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-center">
           <p className="text-(--color-muted) text-xs">{t('tariffs.feedInAnnual')}</p>
           <p className="font-bold text-amber-400 text-xl">
-            €{(pvYieldToday * feedInTariff * 365 * 0.4).toFixed(0)}
+            {money(pvYieldToday * feedInTariff * 365 * 0.4, 0)}
           </p>
         </div>
       </div>

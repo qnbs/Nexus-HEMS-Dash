@@ -1,11 +1,13 @@
 import { Calendar } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { HEATMAP_DATA } from '../data/heatmap';
 import { getHeatmapBg } from '../utils';
 
 export function PriceHeatmapSection() {
+  const { price } = useNumberFormat();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -52,14 +54,14 @@ export function PriceHeatmapSection() {
                   {row.day} {row.date}
                 </th>
                 {row.hours
-                  .map((price, h) => ({ price, h }))
-                  .map(({ price, h }) => {
-                    const label = `${row.day} ${String(h).padStart(2, '0')}:00 — ${(price * 100).toFixed(1)} ${t('units.ctPerKwh')}`;
+                  .map((eurPerKwh, h) => ({ eurPerKwh, h }))
+                  .map(({ eurPerKwh, h }) => {
+                    const label = `${row.day} ${String(h).padStart(2, '0')}:00 — ${price(eurPerKwh)}`;
                     return (
                       <td
                         key={`${row.date}-${h}`}
                         className="h-5 rounded-sm transition-all hover:scale-110 hover:ring-1 hover:ring-white/30"
-                        style={{ backgroundColor: getHeatmapBg(price) }}
+                        style={{ backgroundColor: getHeatmapBg(eurPerKwh) }}
                         // aria-label is announced by screen readers (title is not);
                         // title is kept for the pointer hover tooltip.
                         aria-label={label}
