@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOptimizationWizard } from '../components/optimization/hooks/useOptimizationWizard';
+import { BATTERY_FORCE_CHARGE_W } from '../lib/battery-control';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -31,10 +32,15 @@ vi.mock('../lib/optimizer', () => ({
 }));
 
 const fetchForecast = vi.hoisted(() => vi.fn(async () => []));
-const genRec = vi.hoisted(() => vi.fn(async () => null));
+const genRec = vi.hoisted(() => vi.fn(async (): Promise<{ action: string } | null> => null));
 vi.mock('../lib/predictive-ai', () => ({
   fetchTariffForecast: fetchForecast,
   generatePredictiveRecommendation: genRec,
+}));
+
+const execute = vi.hoisted(() => vi.fn());
+vi.mock('../core/useSafeCommand', () => ({
+  useSafeCommand: () => ({ execute, ConfirmationDialog: () => null }),
 }));
 
 vi.mock('../components/ui/WizardStepper', () => ({
@@ -89,6 +95,37 @@ describe('useOptimizationWizard', () => {
     expect(result.current.step).toBe(2);
     act(() => result.current.handleBack());
     expect(result.current.step).toBe(1);
+  });
+
+  it.each([
+    ['charge_battery', { type: 'SET_BATTERY_POWER', value: BATTERY_FORCE_CHARGE_W }],
+    ['charge_ev', { type: 'START_CHARGING', value: true }],
+    ['preheat', { type: 'SET_HEAT_PUMP_MODE', value: 3 }],
+  ])('apply sends the suggested action %s through the safe command path', async (action, command) => {
+    genRec.mockResolvedValueOnce({ action });
+    const { result } = renderHook(() => useOptimizationWizard());
+    await act(async () => result.current.handleStart());
+    act(() => result.current.handleNext());
+    act(() => result.current.handleNext());
+    expect(execute).not.toHaveBeenCalled();
+    act(() => result.current.handleNext());
+    expect(execute).toHaveBeenCalledExactlyOnceWith(command);
+    expect(result.current.wizardOpen).toBe(false);
+  });
+
+  it.each([
+    { action: 'wait' },
+    null,
+  ])('sends nothing when there is nothing to do (%o)', async (rec) => {
+    genRec.mockResolvedValueOnce(rec);
+    const { result } = renderHook(() => useOptimizationWizard());
+    await act(async () => result.current.handleStart());
+    expect(result.current.command).toBeNull();
+    act(() => result.current.handleNext());
+    act(() => result.current.handleNext());
+    act(() => result.current.handleNext());
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.current.wizardOpen).toBe(false);
   });
 
   it('handleClose resets the wizard', async () => {

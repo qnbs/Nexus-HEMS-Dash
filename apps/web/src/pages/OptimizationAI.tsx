@@ -33,7 +33,8 @@ export default function OptimizationAI() {
     loading,
     recommendations,
     aiRecommendation,
-    applied,
+    command,
+    ConfirmationDialog,
     wizard,
     chartData,
     hasData,
@@ -102,47 +103,47 @@ export default function OptimizationAI() {
               recommendations={recommendations}
             />
             <OptimizationConfirmStep
-              applied={applied}
+              sendsCommand={command !== null}
               aiRecommendation={aiRecommendation}
               recommendations={recommendations}
             />
           </WizardContent>
 
-          {!applied && (
-            <div className="mt-6 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={wizard.canGoBack(step) ? handleBack : handleClose}
-                className="focus-ring flex items-center gap-1.5 rounded-xl px-4 py-2 font-medium text-(--color-muted) text-sm transition-colors hover:text-(--color-text)"
-              >
-                <ArrowLeft size={16} />
-                {wizard.canGoBack(step)
-                  ? t('optimizationWizard.back')
-                  : t('optimizationWizard.cancel')}
-              </button>
+          <div className="mt-6 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={wizard.canGoBack(step) ? handleBack : handleClose}
+              className="focus-ring flex items-center gap-1.5 rounded-xl px-4 py-2 font-medium text-(--color-muted) text-sm transition-colors hover:text-(--color-text)"
+            >
+              <ArrowLeft size={16} />
+              {wizard.canGoBack(step)
+                ? t('optimizationWizard.back')
+                : t('optimizationWizard.cancel')}
+            </button>
 
-              <button
-                type="button"
-                onClick={handleNext}
-                disabled={loading}
-                className="focus-ring flex items-center gap-1.5 rounded-xl bg-(--color-text) px-5 py-2 font-semibold text-(--color-background) text-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {wizard.isLastStep(step) ? (
-                  <>
-                    <CheckCircle2 size={16} />
-                    {t('optimizationWizard.apply')}
-                  </>
-                ) : (
-                  <>
-                    {t('optimizationWizard.next')}
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={handleNext}
+              disabled={loading}
+              className="focus-ring flex items-center gap-1.5 rounded-xl bg-(--color-text) px-5 py-2 font-semibold text-(--color-background) text-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {wizard.isLastStep(step) ? (
+                <>
+                  <CheckCircle2 size={16} />
+                  {t(command ? 'optimizationWizard.apply' : 'optimizationWizard.finish')}
+                </>
+              ) : (
+                <>
+                  {t('optimizationWizard.next')}
+                  <ArrowRight size={16} />
+                </>
+              )}
+            </button>
+          </div>
         </motion.section>
       )}
+
+      <ConfirmationDialog />
 
       <PageCrossLinks />
 

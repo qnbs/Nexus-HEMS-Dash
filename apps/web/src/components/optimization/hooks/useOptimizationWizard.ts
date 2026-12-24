@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWizard } from '../../../components/ui/WizardStepper';
+import type { AdapterCommand } from '../../../core/adapters/EnergyAdapter';
 import { useEnergyContext } from '../../../core/EnergyContext';
+import { useSafeCommand } from '../../../core/useSafeCommand';
+import { BATTERY_FORCE_CHARGE_W } from '../../../lib/battery-control';
 import { buildOptimizerRecommendations, runMpcOptimization } from '../../../lib/optimizer';
 import {
   fetchTariffForecast,
@@ -23,6 +26,14 @@ export type ForecastPoint = { time: string; price: number; renewable: number };
  */
 const WIZARD_STEP_COUNT = 3;
 
+/** What "Apply" sends for each suggested action. Waiting needs no command. */
+const ACTION_COMMAND: Record<PredictiveRecommendation['action'], AdapterCommand | null> = {
+  charge_battery: { type: 'SET_BATTERY_POWER', value: BATTERY_FORCE_CHARGE_W },
+  charge_ev: { type: 'START_CHARGING', value: true },
+  preheat: { type: 'SET_HEAT_PUMP_MODE', value: 3 },
+  wait: null,
+};
+
 /**
  * All state, side effects, and derived data for the OptimizationAI wizard.
  * The page component is a thin orchestrator that renders the values this hook
@@ -43,14 +54,14 @@ export function useOptimizationWizard() {
   const [forecast, setForecast] = useState<TariffForecast[]>([]);
   const [recommendations, setRecommendations] = useState<OptimizerRecommendation[]>([]);
   const [aiRecommendation, setAiRecommendation] = useState<PredictiveRecommendation | null>(null);
-  const [applied, setApplied] = useState(false);
+  const command = aiRecommendation ? ACTION_COMMAND[aiRecommendation.action] : null;
+  const { execute, ConfirmationDialog } = useSafeCommand();
 
   const wizard = useWizard(WIZARD_STEP_COUNT);
 
   // ── Step 1: Run analysis ───────────────────────────────────────────
   async function runAnalysis() {
     setLoading(true);
-    setApplied(false);
 
     try {
       // Fetch tariff forecast (API key managed via encrypted Dexie store)
@@ -86,9 +97,9 @@ export function useOptimizationWizard() {
 
   function handleNext() {
     if (wizard.isLastStep(step)) {
-      // Apply optimizations (in production this dispatches real adapter commands)
-      setApplied(true);
-      setTimeout(() => setWizardOpen(false), 1800);
+      // The safe command path asks for confirmation and reports the real outcome.
+      if (command) execute(command);
+      handleClose();
       return;
     }
     setStep((s) => Math.min(s + 1, WIZARD_STEP_COUNT - 1));
@@ -122,7 +133,8 @@ export function useOptimizationWizard() {
     loading,
     recommendations,
     aiRecommendation,
-    applied,
+    command,
+    ConfirmationDialog,
     wizard,
     chartData,
     hasData,
