@@ -71,6 +71,9 @@ jobs:
             -t nexus-hems-frontend:${{ github.sha }} \
             -f Dockerfile .
 
+      - name: Verify the nginx configuration in the hardened container
+        run: bash scripts/verify-frontend-container.sh nexus-hems-frontend:${{ github.sha }}
+
       - name: Generate SBOM (syft)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
