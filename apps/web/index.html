@@ -28,8 +28,14 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://qnbs.github.io/Nexus-HEMS-Dash/" />
-    <meta property="og:image" content="https://qnbs.github.io/Nexus-HEMS-Dash/icon-512x512.png" />
-    <meta name="twitter:card" content="summary" />
+    <meta
+      property="og:image"
+      content="https://qnbs.github.io/Nexus-HEMS-Dash/social-preview.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Nexus HEMS logo: a house formed by the letter N" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- Canonical is not a loaded subresource; SRI does not apply to rel=canonical. -->
     <link rel="canonical" href="https://qnbs.github.io/Nexus-HEMS-Dash/" /><!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -140,18 +146,12 @@
     <div id="root">
       <!-- Inline fallback prevents blank white screen while JS loads or during SW update -->
       <div id="app-loading" class="app-loading">
-        <svg
-          width="40"
-          height="40"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#22ff88"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        <svg width="40" height="40" viewBox="0 0 512 512" aria-hidden="true">
+          <path
+            fill="#3be3a4"
+            fill-rule="evenodd"
+            d="M256 70 448 237V448H281L191 358H233L133 258V448H64V237ZM379 220V410L279 310H321L231 220Z"
+          />
         </svg>
         <div class="app-loading-text">Loading Nexus HEMS…</div>
       </div>
@@ -180,7 +180,7 @@
           const recovery = document.createElement('div');
           recovery.className = 'nexus-recovery';
           recovery.innerHTML =
-            '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#22ff88" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' +
+            '<svg width="40" height="40" viewBox="0 0 512 512"><path fill="#3be3a4" fill-rule="evenodd" d="M256 70 448 237V448H281L191 358H233L133 258V448H64V237ZM379 220V410L279 310H321L231 220Z"/></svg>' +
             '<div class="nexus-recovery-title">Nexus HEMS</div>' +
             '<div class="nexus-recovery-message">The app could not be loaded.</div>' +
             '<div class="nexus-recovery-detail">This can happen when the app updates. Clearing the cache usually fixes it.</div>';

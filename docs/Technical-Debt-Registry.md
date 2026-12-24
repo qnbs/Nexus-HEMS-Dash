@@ -925,7 +925,10 @@ advisory database for the specific IDs.
 | `uuid >=11.1.1` | Consolidate on the hardened ESM-native line |
 | `form-data >=4.0.6` | Safe multipart boundary generation |
 | `es-toolkit @^1 → ^1.53.1` | Prevent crafted template options from being compiled into code; reached through `recharts` and commitlint. Stays within 1.x. |
-| `tar ^7.5.24` | Last 7.x patch for archive tooling. Remaining advisories require separate 8.x qualification under #430. |
+| `tar ^8.0.2` | Archive extraction hardening. Only `@capacitor/cli` uses it, to unpack project templates; 7.x gets no more fixes. Drop it with Capacitor 9, which asks for 8.x itself |
+| `glob @^11, @^13 → ^15.0.10` | Pattern handling fixes, also brings `minimatch` 11. Used by the service worker build, Storybook and `rimraf` |
+| `parse5 @^8 → ^8.1.1` | HTML parsing fix; only `jsdom` in tests uses 8.x |
+| `@puppeteer/browsers ^3.3.3` | 3.x no longer needs `extract-zip`, which has no fixed release. Reached through the local Lighthouse command |
 | `js-yaml ^5.6.1` | Bound parser work on crafted maps and collections |
 | `fast-uri @^3 → ^3.1.9` | Harden authority parsing in schema tooling |
 | `compression @^1 → ^1.8.2` | Release resources after premature response close |
