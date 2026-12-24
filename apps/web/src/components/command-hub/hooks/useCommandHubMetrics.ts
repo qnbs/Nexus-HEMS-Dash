@@ -13,7 +13,6 @@ export function useCommandHubMetrics() {
   const pvKW = energyData.pvPower / 1000;
   const houseKW = energyData.houseLoad / 1000;
   const gridKW = energyData.gridPower / 1000;
-  const battKW = energyData.batteryPower / 1000;
   const hpKW = energyData.heatPumpPower / 1000;
   const evKW = energyData.evPower / 1000;
 
@@ -31,7 +30,6 @@ export function useCommandHubMetrics() {
     pvKW,
     houseKW,
     gridKW,
-    battKW,
     hpKW,
     evKW,
     selfSufficiency,

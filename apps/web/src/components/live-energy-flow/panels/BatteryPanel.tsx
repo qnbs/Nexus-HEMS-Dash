@@ -1,9 +1,11 @@
+import { batteryDirection } from '@nexus-hems/shared-types';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange } from '../../../lib/haptics';
 import { useAppStore } from '../../../store';
 import type { CommandType } from '../../../types';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
+import { BATTERY_DIRECTION_LABEL } from '../types';
 
 export function BatteryPanel({
   sendCommand,
@@ -16,7 +18,6 @@ export function BatteryPanel({
   const maxBatteryChargeRateKW = useAppStore(
     (s) => s.settings.systemConfig.battery.maxChargeRateKW,
   );
-  const charging = data.batteryPower < 0;
 
   return (
     <div className="space-y-3">
@@ -41,11 +42,7 @@ export function BatteryPanel({
             />
           </div>
           <p className="text-(--color-muted) text-xs">
-            {charging
-              ? t('metrics.batteryCharging')
-              : data.batteryPower > 0
-                ? t('metrics.batteryDischarging')
-                : t('metrics.batteryIdle')}
+            {t(BATTERY_DIRECTION_LABEL[batteryDirection(data.batteryPower)])}
           </p>
         </div>
       </ControlPanelSection>
@@ -57,7 +54,7 @@ export function BatteryPanel({
             whileTap={{ scale: 0.95 }}
             onClick={() => {
               hapticModeChange();
-              sendCommand('SET_BATTERY_POWER', -(maxBatteryChargeRateKW * 1000));
+              sendCommand('SET_BATTERY_POWER', maxBatteryChargeRateKW * 1000);
             }}
             className="btn-secondary focus-ring flex-1 text-sm"
           >

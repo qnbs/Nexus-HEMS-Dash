@@ -25,7 +25,6 @@ export function DevicePanelContent({ id, props }: { id: PanelId; props: DevicePa
           selfConsumptionRate={props.selfConsumptionRate}
           gridImport={props.gridImport}
           gridExport={props.gridExport}
-          batteryCharging={props.batteryCharging}
           isExporting={props.isExporting}
           locale={props.locale}
         />

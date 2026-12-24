@@ -67,7 +67,6 @@ export function useLiveEnergyFlow() {
     energyData.pvPower > 0 ? (selfConsumption / energyData.pvPower) * 100 : 0;
   const gridImport = energyData.gridPower > 0 ? energyData.gridPower : 0;
   const gridExport = energyData.gridPower < 0 ? Math.abs(energyData.gridPower) : 0;
-  const batteryCharging = energyData.batteryPower < 0;
   const hasData = energyData.pvPower > 0 || energyData.houseLoad > 0 || energyData.gridPower !== 0;
 
   return {
@@ -81,7 +80,6 @@ export function useLiveEnergyFlow() {
     selfConsumptionRate,
     gridImport,
     gridExport,
-    batteryCharging,
     sendCommand,
     ConfirmationDialog,
     containerRef,
