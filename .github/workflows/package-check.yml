@@ -164,7 +164,7 @@ jobs:
           KEY="$(openssl rand -hex 32)"
           docker run -d --name api --network check --read-only --tmpfs /tmp \
             --tmpfs /app/apps/api/data:uid=65532,gid=65532 --security-opt no-new-privileges:true \
-            -e NODE_ENV=production -e ADAPTER_MODE=mock -e WS_ORIGINS=http://localhost:8080 \
+            -e NODE_ENV=production -e ADAPTER_MODE=mock -e WS_ORIGINS=ws://localhost:8080 \
             -e JWT_SECRET="$(openssl rand -hex 32)" -e API_KEYS="$KEY" -e API_KEY_SCOPES="$KEY:read" \
             nexus-server:check
           docker run -d --name web --network check -p 8080:8080 --read-only --tmpfs /tmp \
