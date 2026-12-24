@@ -18,17 +18,38 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** Every light text colour in use, such as `amber-400`. */
+/** The colour laid over the background with the given strength, like `bg-amber-400/20`. */
+function tint(hex: string, background: string, strength: number): string {
+  const mix = [1, 3, 5].map((i) => {
+    const [top, below] = [hex, background].map((c) => Number.parseInt(c.slice(i, i + 2), 16));
+    return Math.round(top! * strength + below! * (1 - strength));
+  });
+  return `#${mix.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Every light text colour in use, such as `amber-400` or `neon-green`. */
 const used = [
   ...new Set(
-    spawnSync('grep', ['-rhoE', 'text-[a-z]+-[34]00', 'src/components', 'src/pages'], {
-      encoding: 'utf8',
-    })
+    spawnSync(
+      'grep',
+      [
+        '-rhoE',
+        'text-([a-z]+-[34]00|neon-green|electric-blue|power-orange)|text-\\(--color-(neon-green|electric-blue|power-orange)\\)',
+        'src/components',
+        'src/pages',
+        'src/lib',
+      ],
+      { encoding: 'utf8' },
+    )
       .stdout.trim()
       .split('\n')
-      .map((name) => name.replace('text-', '')),
+      .map((name) => name.replace(/text-(\(--color-)?|\)/g, '')),
   ),
 ];
+
+it('finds the colours in use', () => {
+  expect(used).toEqual(expect.arrayContaining(['amber-400', 'neon-green', 'electric-blue']));
+});
 
 describe.each(['solar-light', 'minimal-white'] as const)('%s', (theme) => {
   it.each(used)('shows text in %s dark enough to read (4.5:1)', (name) => {
@@ -39,7 +60,9 @@ describe.each(['solar-light', 'minimal-white'] as const)('%s', (theme) => {
       .map(([, , body]) => body?.match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))?.[1])
       .find(Boolean);
     expect(value, `--color-${name} is not set for ${theme}`).toBeDefined();
-    expect(contrast(value!, themeDefinitions[theme].colors.background)).toBeGreaterThan(4.5);
+    const { background } = themeDefinitions[theme].colors;
+    expect(contrast(value!, background)).toBeGreaterThan(4.5);
+    expect(contrast(value!, tint(value!, background, 0.2)), 'on its own tint').toBeGreaterThan(4.5);
   });
 });
 
