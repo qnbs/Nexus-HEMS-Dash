@@ -44,7 +44,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 ### Changed
 
 - **ui** — **Shorter pages on phones:** The hardware catalogue shows 12 devices at first and more on request (24 on larger screens). The tariff page keeps the most important parts open and folds the rest (#526).
-- **ui** — **Prices and numbers:** Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette no longer shows watts as kilowatts, and suggests using a solar surplus only from 500 W (#524).
+- **ui** — **Prices and numbers:** Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette shows 4,200 W as 4.2 kW, no longer as 4,200 kW, and suggests using a solar surplus only from 500 W (#524).
 - **ui** — **Plain confirmations:** The confirmation asks “Charge the battery with 3 kW?” instead of naming an internal command such as SET_BATTERY_POWER (#522).
 - **deps** — React 19.3 (#514).
 - **api** — `/api/health` reports the real adapters, mode and read-only state. Before, a placeholder reported five connected adapters (#499).

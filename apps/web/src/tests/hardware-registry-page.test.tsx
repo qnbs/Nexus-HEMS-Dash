@@ -70,6 +70,9 @@ describe('HardwareRegistryPage', () => {
 
     await user.click(screen.getByRole('radio', { name: /categories.heatpump/ }));
     expect(screen.getAllByRole('article').length).toBeLessThanOrEqual(24);
+
+    await user.click(screen.getAllByRole('radio')[0]!);
+    expect(screen.getAllByRole('article')).toHaveLength(24);
   });
 
   it('starts with 12 devices on a phone', () => {

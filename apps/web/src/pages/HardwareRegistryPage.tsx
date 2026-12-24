@@ -131,8 +131,9 @@ export default function HardwareRegistryPage() {
   // The list grows step by step and starts again whenever the filters change.
   const pageSize = useIsCompactViewport() ? 12 : 24;
   const filterKey = [query, category, manufacturer, protocol].join('|');
-  const [paging, setPaging] = useState({ filterKey: '', shown: 0 });
-  const shown = paging.filterKey === filterKey ? paging.shown : pageSize;
+  const [paging, setPaging] = useState<{ filterKey: string; shown?: number }>({ filterKey });
+  if (paging.filterKey !== filterKey) setPaging({ filterKey });
+  const shown = paging.shown ?? pageSize;
   const visible = filtered.slice(0, shown);
   const remaining = filtered.length - visible.length;
 
