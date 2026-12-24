@@ -5,7 +5,7 @@ import { Disclosure } from '../../ui/Disclosure';
 import { MetricRow } from '../shared/MetricRow';
 
 export function PVDetail({ data, settings }: { data: EnergyData; settings: StoredSettings }) {
-  const { num } = useNumberFormat();
+  const { num, power } = useNumberFormat();
   const { t } = useTranslation();
   const peakKWp = settings.systemConfig.pv.peakPowerKWp;
   const currentKW = data.pvPower / 1000;
@@ -13,7 +13,7 @@ export function PVDetail({ data, settings }: { data: EnergyData; settings: Store
 
   return (
     <div className="space-y-4">
-      <MetricRow label={t('devicesAuto.currentPower')} value={`${num(currentKW, 2)} kW`} />
+      <MetricRow label={t('devicesAuto.currentPower')} value={power(data.pvPower)} />
       <MetricRow label={t('devicesAuto.yieldToday')} value={`${num(data.pvYieldToday, 1)} kWh`} />
       <MetricRow label={t('devicesAuto.peakPower')} value={`${num(peakKWp, 1)} kWp`} />
       <MetricRow label={t('devicesAuto.utilization')} value={`${num(utilizationPct, 0)}%`} />

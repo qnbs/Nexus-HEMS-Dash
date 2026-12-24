@@ -60,7 +60,7 @@ See [main rules and squash merges](docs/runbooks/ruleset-hardening-proposal-1500
 ## Owner setup checklist (one-time, requires repo-owner access)
 
 - [x] **Codecov** GitHub App — `codecov/patch` reports on open PRs (e.g. #344–#346); uploads work via `codecov/codecov-action` in `ci.yml`.
-- [x] **CodeRabbit** GitHub App — `.coderabbit.yaml` + `coderabbit-rereview.yml`; reviews queue on PR push.
+- [x] **CodeRabbit** GitHub App — `.coderabbit.yaml` + `coderabbit-rereview.yml`; one review when a PR opens, another only on request.
 - [x] **CodeAnt.ai** reviews PRs and posts inline findings and a review summary.
 - [x] DeepSource — Docker/Rust/Shell analyzers report on PRs (advisory).
 - [ ] Rotate **`GH_TOKEN`** if release checkout/push fails — PAT used only by `release.yml` semantic-release push (see `docs/Release-GH_TOKEN-Setup.md`). Checkout uses `GITHUB_TOKEN`; an expired PAT must not block fetch after `release.yml` fix (2026-09-01).

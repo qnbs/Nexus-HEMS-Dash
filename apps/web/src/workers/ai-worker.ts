@@ -31,7 +31,7 @@ function computeRecommendations(
   settings: OptimizerSettings,
 ): OptimizerRecommendation[] {
   const recommendations: OptimizerRecommendation[] = [];
-  const { num, price } = numberFormat(settings.language);
+  const { power, price } = numberFormat(settings.language);
   const pvSurplus = Math.max(
     0,
     energyData.pvPower - energyData.houseLoad - energyData.heatPumpPower - energyData.evPower,
@@ -53,7 +53,7 @@ function computeRecommendations(
       severity: 'positive',
       titleKey: 'ai.evStrategy',
       descriptionKey: 'ai.statusOptimal',
-      value: `${Math.round(pvSurplus)} W`,
+      value: power(pvSurplus),
     });
   }
 
@@ -73,7 +73,7 @@ function computeRecommendations(
       severity: 'critical',
       titleKey: 'ai.nextBestAction',
       descriptionKey: 'ai.statusCaution',
-      value: `${num(energyData.gridPower / 1000, 1)} kW`,
+      value: power(energyData.gridPower),
     });
   }
 

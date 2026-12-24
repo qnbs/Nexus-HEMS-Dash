@@ -26,7 +26,6 @@ export function DevicePanelContent({ id, props }: { id: PanelId; props: DevicePa
           gridImport={props.gridImport}
           gridExport={props.gridExport}
           isExporting={props.isExporting}
-          locale={props.locale}
         />
       );
     default:

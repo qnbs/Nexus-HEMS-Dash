@@ -12,7 +12,7 @@ import {
   sankeyNodeLabel,
   sankeyNodeTooltip,
 } from '../lib/sankey-labels';
-import { useNumberFormat } from '../lib/use-number-format';
+import { type NumberFormat, useNumberFormat } from '../lib/use-number-format';
 import type { EnergyData } from '../types';
 import type {
   SankeyGraphResult,
@@ -24,28 +24,33 @@ import type {
  * Builds a concise screen-reader announcement string for the current energy state.
  * Debounced externally — only called when the live region should update.
  */
-function buildAnnouncement(data: EnergyData, t: TFunction<'translation'>): string {
+function buildAnnouncement(
+  data: EnergyData,
+  t: TFunction<'translation'>,
+  { power }: NumberFormat,
+): string {
   const parts: string[] = [];
   if (data.pvPower > 0)
-    parts.push(t('accessibility.sankeyAnnouncePV', { power: Math.round(data.pvPower) }));
+    parts.push(t('accessibility.sankeyAnnouncePV', { power: power(data.pvPower) }));
   if (data.gridPower > 0)
-    parts.push(t('accessibility.sankeyAnnounceGridImport', { power: Math.round(data.gridPower) }));
+    parts.push(t('accessibility.sankeyAnnounceGridImport', { power: power(data.gridPower) }));
   if (data.gridPower < 0)
     parts.push(
-      t('accessibility.sankeyAnnounceGridExport', { power: Math.abs(Math.round(data.gridPower)) }),
+      t('accessibility.sankeyAnnounceGridExport', { power: power(Math.abs(data.gridPower)) }),
     );
   const direction = batteryDirection(data.batteryPower);
-  const batteryW = Math.round(Math.abs(data.batteryPower));
+  const batteryPower = power(Math.abs(data.batteryPower));
   if (direction === 'discharging')
-    parts.push(t('accessibility.sankeyAnnounceBatteryDischarge', { power: batteryW }));
+    parts.push(t('accessibility.sankeyAnnounceBatteryDischarge', { power: batteryPower }));
   if (direction === 'charging')
-    parts.push(t('accessibility.sankeyAnnounceBatteryCharge', { power: batteryW }));
-  parts.push(t('accessibility.sankeyAnnounceLoad', { power: Math.round(data.houseLoad) }));
+    parts.push(t('accessibility.sankeyAnnounceBatteryCharge', { power: batteryPower }));
+  parts.push(t('accessibility.sankeyAnnounceLoad', { power: power(data.houseLoad) }));
   return parts.join('. ');
 }
 
 export function SankeyDiagram({ data }: { data: EnergyData }) {
-  const { num } = useNumberFormat();
+  const format = useNumberFormat();
+  const { num, power } = format;
   const { t, i18n } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
   const workerRef = useRef<Comlink.Remote<SankeyWorkerAPI> | null>(null);
@@ -58,12 +63,12 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
   useEffect(() => {
     if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
     announceTimerRef.current = setTimeout(() => {
-      setLiveAnnouncement(buildAnnouncement(data, t));
+      setLiveAnnouncement(buildAnnouncement(data, t, format));
     }, 5000);
     return () => {
       if (announceTimerRef.current) clearTimeout(announceTimerRef.current);
     };
-  }, [data, t]);
+  }, [data, t, format]);
 
   // Initialise the Web Worker once via Comlink
   useEffect(() => {
@@ -182,7 +187,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
           .style('filter', `drop-shadow(0 0 4px ${d.sourceColor}50)`);
       })
       .append('title')
-      .text((d) => sankeyLinkTooltip(t, d.sourceId, d.targetId, d.value));
+      .text((d) => sankeyLinkTooltip(t, d.sourceId, d.targetId, power(d.value)));
 
     // Draw nodes
     const node = svg
@@ -214,7 +219,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
           .style('filter', `drop-shadow(0 2px 4px ${d.color}30)`);
       })
       .append('title')
-      .text((d) => sankeyNodeTooltip(t, d.id, d.value));
+      .text((d) => sankeyNodeTooltip(t, d.id, power(d.value)));
 
     node
       .append('text')
@@ -222,7 +227,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
       .attr('y', (d) => (d.y1 - d.y0) / 2)
       .attr('dy', '0.35em')
       .attr('text-anchor', (d) => (d.x0 < width / 2 ? 'start' : 'end'))
-      .text((d) => sankeyNodeDisplay(t, d.id, d.value, isMobile))
+      .text((d) => sankeyNodeDisplay(t, d.id, power(d.value), isMobile))
       .attr('fill', 'var(--color-text)')
       .attr('font-size', fontSize)
       .attr('font-family', 'Inter, sans-serif')
@@ -239,7 +244,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
         value: l.value,
       })),
     );
-  }, [graph, data, t, i18n.language]);
+  }, [graph, data, t, i18n.language, power]);
 
   return (
     <>
@@ -256,11 +261,11 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
         <title>{t('sankey.title')}</title>
         <desc>
           {t('sankey.desc', {
-            pvPower: Math.round(data.pvPower),
+            pvPower: power(data.pvPower),
             batterySoC: num(data.batterySoC, 1),
-            houseLoad: Math.round(data.houseLoad),
+            houseLoad: power(data.houseLoad),
             gridDirection: data.gridPower > 0 ? t('sankey.importing') : t('sankey.exporting'),
-            gridPower: Math.abs(Math.round(data.gridPower)),
+            gridPower: power(Math.abs(data.gridPower)),
           })}
         </desc>
       </svg>
@@ -282,7 +287,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
             >
               <td>{sankeyNodeLabel(t, link.sourceId)}</td>
               <td>{sankeyNodeLabel(t, link.targetId)}</td>
-              <td>{Math.round(link.value)}</td>
+              <td data-watts={Math.round(link.value)}>{power(link.value)}</td>
             </tr>
           ))}
         </tbody>

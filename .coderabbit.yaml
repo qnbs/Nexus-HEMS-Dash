@@ -27,6 +27,8 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # One review when the PR opens; ask for another by hand when the work is finished.
+    auto_incremental_review: false
     base_branches:
       - main
       - develop

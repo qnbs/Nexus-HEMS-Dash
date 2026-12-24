@@ -1,15 +1,7 @@
 /**
  * @module header-kpi-format
- * Formatting helpers for compact header KPI pills.
+ * Colour helpers for compact header KPI pills.
  */
-
-import type { NumberFormat } from '../../lib/use-number-format';
-
-/** Format absolute power in W or kW for the mobile header ticker. */
-export function formatHeaderPower(watts: number, num: NumberFormat['num']): string {
-  const abs = Math.abs(watts);
-  return abs >= 1000 ? `${num(abs / 1000, 1)} kW` : `${Math.round(abs)} W`;
-}
 
 /** Tailwind text color class for battery state-of-charge thresholds. */
 export function batterySocTextClass(soc: number): string {

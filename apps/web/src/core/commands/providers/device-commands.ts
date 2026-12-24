@@ -1,6 +1,7 @@
 import { Battery, BatteryCharging, CarFront, Zap } from 'lucide-react';
 import { BATTERY_FORCE_CHARGE_W } from '../../../lib/battery-control';
 import { formatPower } from '../../../lib/format';
+import { numberFormat } from '../../../lib/number-format';
 import { BATTERY_CHARGING_POWER_W, EV_ACTIVE_POWER_W } from '../device-command-thresholds';
 import type { CommandDefinition } from '../types';
 import { navigateAndClose } from './provider-utils';
@@ -43,7 +44,7 @@ export function createDeviceCommands(): CommandDefinition[] {
         metrics: [
           {
             labelKey: 'command.preview.evPower',
-            value: formatPower(ctx.energy.evPower, ctx.locale),
+            value: numberFormat(ctx.locale).power(ctx.energy.evPower),
           },
         ],
         impactKey: 'command.preview.stopChargingImpact',
@@ -111,7 +112,7 @@ export function createDeviceCommands(): CommandDefinition[] {
         metrics: [
           {
             labelKey: 'command.preview.batteryPower',
-            value: formatPower(ctx.energy.batteryPower, ctx.locale),
+            value: numberFormat(ctx.locale).power(ctx.energy.batteryPower),
           },
         ],
         impactKey: 'command.preview.stopBatteryChargeImpact',

@@ -17,7 +17,7 @@ export function EVDetail({
   settings: StoredSettings;
   sendCommand: SendCommand;
 }) {
-  const { num } = useNumberFormat();
+  const { power } = useNumberFormat();
   const { t } = useTranslation();
 
   const [evState, evAction, isEvPending] = useActionState(
@@ -47,10 +47,7 @@ export function EVDetail({
 
   return (
     <div className="space-y-4">
-      <MetricRow
-        label={t('devicesAuto.currentPower')}
-        value={`${num(data.evPower / 1000, 2)} kW`}
-      />
+      <MetricRow label={t('devicesAuto.currentPower')} value={power(data.evPower)} />
       <MetricRow
         label={t('devicesAuto.maxPower')}
         value={`${settings.systemConfig.evCharger.maxPowerKW} kW`}

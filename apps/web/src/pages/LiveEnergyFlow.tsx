@@ -24,7 +24,6 @@ function LiveEnergyFlowComponent() {
         isFullscreen={flow.isFullscreen}
         onToggleFullscreen={flow.toggleFullscreen}
         energyData={flow.energyData}
-        locale={flow.locale}
       />
 
       <DeviceToggleBar

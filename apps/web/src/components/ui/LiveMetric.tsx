@@ -31,7 +31,7 @@ const sizeClass: Record<NonNullable<LiveMetricProps['size']>, string> = {
 };
 
 const defaultPrecision: Record<LiveMetricFormat, number> = {
-  power: 3,
+  power: 2,
   energy: 1,
   percent: 0,
   currency: 3,

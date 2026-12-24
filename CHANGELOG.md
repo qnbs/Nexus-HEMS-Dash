@@ -45,6 +45,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **ui** — **Shorter pages on phones:** The hardware catalogue shows 12 devices at first and more on request (24 on larger screens). The tariff page keeps the most important parts open and folds the rest (#526).
 - **ui** — **Prices and numbers:** Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette shows 4,200 W as 4.2 kW, no longer as 4,200 kW, and suggests using a solar surplus only from 500 W (#524).
+- **ui** — **One unit for power:** Measured power is shown in kW with two decimals everywhere, for example 8.43 kW. Before, the energy flow showed watts and the devices page three decimals.
 - **ui** — **Plain confirmations:** The confirmation asks “Charge the battery with 3 kW?” instead of naming an internal command such as SET_BATTERY_POWER (#522).
 - **deps** — React 19.3 (#514).
 - **api** — `/api/health` reports the real adapters, mode and read-only state. Before, a placeholder reported five connected adapters (#499).
@@ -55,7 +56,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 ### Fixed
 
 - **ui** — **Emergency stop:** The button on the overview opens the emergency stop dialog directly instead of the settings. The texts no longer promise that devices are switched off: the browser disconnects, and the devices keep running with their last setting (#521).
-- **ui** — **Light themes:** Coloured text, the AI suggestions and the history chart are readable in “Solar Light” and “Minimal”, and the page background no longer turns dark at the lower right (#527).
+- **ui** — **Light themes:** Coloured text, links and the active menu entry, prices, the AI suggestions and the history chart are readable in “Solar Light” and “Minimal”, and the page background no longer turns dark at the lower right (#527).
+- **ui** — **Page name on phones:** The header names the hardware catalogue and other sub-pages instead of showing “Overview”.
 - **ui** — **German texts:** Leftovers such as “AI Optimizer”, “Monitoring & Health” and “Hardware Registry” are translated (#524).
 - **ui** — **Adapter list:** The list on the plugin page loads in the demo again. Its eight entries were never published, so they are marked as not available yet and cannot be installed, and the made-up stars and downloads are gone. An adapter marked as verified is refused when its signature is missing (#525).
 - **ui** — **Demo console:** The demo no longer reports errors for a missing server, a blocked duplicate stylesheet and a CSP directive that browsers ignore in a page (#523).

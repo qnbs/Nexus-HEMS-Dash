@@ -1,5 +1,4 @@
 import { Battery, Sparkles, TrendingUp, Zap } from 'lucide-react';
-import { formatPower } from '../../../lib/format';
 import { numberFormat } from '../../../lib/use-number-format';
 import type { CommandDefinition } from '../types';
 import { navigateAndClose } from './provider-utils';
@@ -21,11 +20,11 @@ export function createEnergyCommands(): CommandDefinition[] {
         metrics: [
           {
             labelKey: 'command.preview.pvPower',
-            value: formatPower(ctx.energy.pvPower, ctx.locale),
+            value: numberFormat(ctx.locale).power(ctx.energy.pvPower),
           },
           {
             labelKey: 'command.preview.load',
-            value: formatPower(ctx.energy.houseLoad, ctx.locale),
+            value: numberFormat(ctx.locale).power(ctx.energy.houseLoad),
           },
         ],
       }),
@@ -83,7 +82,7 @@ export function createEnergyCommands(): CommandDefinition[] {
         metrics: [
           {
             labelKey: 'command.preview.gridPower',
-            value: formatPower(ctx.energy.gridPower, ctx.locale),
+            value: numberFormat(ctx.locale).power(ctx.energy.gridPower),
           },
         ],
       }),

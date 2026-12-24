@@ -12,7 +12,7 @@ OpenSSF Scorecard **Token-Permissions** alerts **208, 207, 206, 205, 96, 95** â€
 | Workflow | Trigger modes | Write scopes (job) | Evidence on #434 |
 | --- | --- | --- | --- |
 | `labeler.yml` | `pull_request` (base repo) | `pull-requests: write` on `label` job | Auto-label PR **pass** |
-| `coderabbit-rereview.yml` | `pull_request`, `workflow_run`, `dispatch` | `pull-requests: write` on `request-review` | Request CodeRabbit review **pass** |
+| `coderabbit-rereview.yml` | `dispatch` | `pull-requests: write` on `request-review` | Request CodeRabbit review **pass** |
 | `pr-feedback-summary.yml` | `workflow_run` (after CI) | `pull-requests: write`, `actions: read` on `summarize` | PR feedback summary comment posted |
 | `container-publish.yml` | `push`/`tags`, `dispatch` | `packages`, `id-token`, `attestations` on `publish` | (path-only PR; publish unchanged on PR CI) |
 | `deploy.yml` | `push` `main`, `dispatch` | `actions: write`, `pages: write`, `id-token` on deploy jobs | CI build/deploy jobs **pass** on PR |

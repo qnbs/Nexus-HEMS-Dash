@@ -46,8 +46,10 @@ async function setStoreEnergy(
 
 async function readEvInflowPower(page: import('@playwright/test').Page) {
   const cells = page.locator('table.sr-only tr[data-sankey-target="ev"] td:nth-child(3)');
-  const watts = await cells.allTextContents();
-  return watts.reduce((sum, text) => sum + Number.parseInt(text.trim() || '0', 10), 0);
+  const watts = await cells.evaluateAll((tds) =>
+    tds.map((td) => (td as HTMLElement).dataset.watts),
+  );
+  return watts.reduce((sum, text) => sum + Number(text ?? 0), 0);
 }
 
 async function expectEvInflowPower(page: import('@playwright/test').Page, expectedWatts: number) {

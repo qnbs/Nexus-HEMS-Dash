@@ -15,7 +15,7 @@ export function BatteryPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { batteryPower: number; batterySoC: number };
 }) {
-  const { num } = useNumberFormat();
+  const { num, power } = useNumberFormat();
   const { t } = useTranslation();
   const maxBatteryChargeRateKW = useAppStore(
     (s) => s.settings.systemConfig.battery.maxChargeRateKW,
@@ -27,9 +27,7 @@ export function BatteryPanel({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
             <span className="text-(--color-muted)">{t('metrics.battery')}</span>
-            <span className="font-mono text-emerald-400">
-              {num(Math.abs(data.batteryPower) / 1000, 1)} kW
-            </span>
+            <span className="font-mono text-emerald-400">{power(Math.abs(data.batteryPower))}</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-(--color-muted)">SoC</span>

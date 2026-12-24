@@ -30,6 +30,7 @@ import {
   YAxis,
 } from 'recharts';
 import { sampleIfNeeded } from '../lib/chart-sampling';
+import { useNumberFormat } from '../lib/use-number-format';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -161,8 +162,8 @@ function formatTimestamp(ts: number, range: TimeRange): string {
 }
 
 /** Format a possibly-missing series value for the screen-reader data table. */
-function formatCell(value: number | undefined): string {
-  return typeof value === 'number' ? String(Math.round(value)) : '—';
+function formatCell(value: number | undefined, format: (value: number) => string): string {
+  return typeof value === 'number' ? format(value) : '—';
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +176,7 @@ export interface HistoricalChartProps {
 
 export function HistoricalChart({ className = '' }: HistoricalChartProps) {
   const { t } = useTranslation();
+  const { num, power } = useNumberFormat();
 
   const [range, setRange] = useState<TimeRange>('24h');
   const [granularity, setGranularity] = useState<Granularity>('5m');
@@ -368,7 +370,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
                 tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
                 axisLine={{ stroke: 'var(--color-border)' }}
                 tickLine={false}
-                tickFormatter={(v: number) => `${Math.round(v)}W`}
+                tickFormatter={(v: number) => `${num(v / 1000, 1)} kW`}
                 width={52}
               />
 
@@ -399,7 +401,9 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
                   const numVal = typeof value === 'number' ? value : 0;
                   const strName = typeof name === 'string' ? name : String(name ?? '');
                   return [
-                    `${Math.round(numVal * 10) / 10}${strName === 'batterySoC' ? '%' : 'W'}`,
+                    strName === t('historicalChart.batterySoC')
+                      ? `${num(numVal, 0)} %`
+                      : power(numVal),
                     strName,
                   ] as [string, string];
                 }}
@@ -498,10 +502,10 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
               {sampledData.map((d) => (
                 <tr key={d.timestamp}>
                   <th scope="row">{new Date(d.timestamp).toLocaleString()}</th>
-                  <td>{formatCell(d.pvProduction)}</td>
-                  <td>{formatCell(d.gridImport)}</td>
-                  <td>{formatCell(d.gridExport)}</td>
-                  <td>{formatCell(d.batterySoC)}</td>
+                  <td>{formatCell(d.pvProduction, power)}</td>
+                  <td>{formatCell(d.gridImport, power)}</td>
+                  <td>{formatCell(d.gridExport, power)}</td>
+                  <td>{formatCell(d.batterySoC, (soc) => num(soc, 0))}</td>
                 </tr>
               ))}
             </tbody>

@@ -61,7 +61,7 @@ describe('createDeviceCommands', () => {
     const ctx = mockContext();
     const preview = stopCmd?.preview?.(ctx);
     expect(preview?.titleKey).toBe('command.preview.stopCharging');
-    expect(preview?.metrics?.[0]?.value).toMatch(/3,5 kW|3\.5 kW/);
+    expect(preview?.metrics?.[0]?.value).toMatch(/3,50 kW|3\.50 kW/);
   });
 
   it('maps hardware commands for EV and battery actions', () => {
@@ -117,7 +117,7 @@ describe('createDeviceCommands', () => {
     });
     const preview = stopBatteryCmd?.preview?.(ctx);
     expect(preview?.titleKey).toBe('command.preview.stopBatteryCharge');
-    expect(preview?.metrics?.[0]?.value).toMatch(/2,5 kW|2\.5 kW/);
+    expect(preview?.metrics?.[0]?.value).toMatch(/2,50 kW|2\.50 kW/);
     stopBatteryCmd?.execute(ctx);
     expect(ctx.actions.closePalette).toHaveBeenCalled();
   });

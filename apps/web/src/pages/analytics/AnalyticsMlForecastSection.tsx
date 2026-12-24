@@ -26,7 +26,7 @@ export const AnalyticsMlForecastSection = ({
   forecastLoading,
   onRunForecast,
 }: AnalyticsMlForecastSectionProps) => {
-  const { num } = useNumberFormat();
+  const { num, power } = useNumberFormat();
   return (
     <motion.section
       className="glass-panel space-y-4 rounded-2xl p-5"
@@ -69,7 +69,10 @@ export const AnalyticsMlForecastSection = ({
               MAPE {num(forecastResult.accuracy.mape, 1)}%
             </span>
             <span className="rounded-full bg-yellow-400/15 px-2.5 py-1 font-medium text-[10px] text-yellow-300">
-              RMSE {num(forecastResult.accuracy.rmse, 0)} {forecastResult.unit}
+              RMSE{' '}
+              {forecastResult.unit === 'kW'
+                ? power(forecastResult.accuracy.rmse)
+                : `${num(forecastResult.accuracy.rmse, 2)} ${forecastResult.unit}`}
             </span>
           </div>
 

@@ -15,7 +15,7 @@ export function EVPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { evPower: number; pvPower: number; houseLoad: number };
 }) {
-  const { num } = useNumberFormat();
+  const { power } = useNumberFormat();
   const { t } = useTranslation();
   const maxEvPowerKW = useAppStore((s) => s.settings.systemConfig.evCharger.maxPowerKW);
 
@@ -44,7 +44,7 @@ export function EVPanel({
           <span className="text-(--color-muted)">
             <Car size={14} className="inline text-violet-400" /> {t('dashboard.evCharging')}
           </span>
-          <span className="font-mono text-violet-400">{num(data.evPower / 1000, 1)} kW</span>
+          <span className="font-mono text-violet-400">{power(data.evPower)}</span>
         </div>
       </ControlPanelSection>
       <ControlPanelDivider />

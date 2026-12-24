@@ -39,8 +39,8 @@ describe('suggestions from the day plan', () => {
   }
 
   it.each([
-    ['charging for a positive battery power', plan(2500, 3000), ['mpc-charge: 2,5 kW']],
-    ['discharging for a negative one', plan(-1500, 300), ['mpc-discharge: 1,5 kW']],
+    ['charging for a positive battery power', plan(2500, 3000), ['mpc-charge: 2,50 kW']],
+    ['discharging for a negative one', plan(-1500, 300), ['mpc-discharge: 1,50 kW']],
     ['own use when hardly any grid power is needed', plan(0, 0), ['mpc-self-consumption: 80%']],
     ['the cost of the day', plan(0, 900, 3.4), ['mpc-savings: 3,40 €']],
     ['nothing special for a quiet slot', plan(0, 900), ['balanced: 30,0 ct/kWh']],

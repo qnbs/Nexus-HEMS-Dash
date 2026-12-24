@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useNumberFormat } from '../../../lib/use-number-format';
 import type { TimeSeriesPoint } from '../types';
 
 const TOOLTIP_STYLE = {
@@ -23,6 +24,7 @@ const TOOLTIP_STYLE = {
 
 export function EnergyOverviewChart({ data }: { data: TimeSeriesPoint[] }) {
   const { t } = useTranslation();
+  const { num, power } = useNumberFormat();
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={data} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
@@ -43,8 +45,13 @@ export function EnergyOverviewChart({ data }: { data: TimeSeriesPoint[] }) {
           tick={{ fontSize: 10 }}
           interval="preserveStartEnd"
         />
-        <YAxis stroke="var(--color-muted)" tick={{ fontSize: 10 }} unit=" W" />
-        <Tooltip contentStyle={TOOLTIP_STYLE} />
+        <YAxis
+          stroke="var(--color-muted)"
+          tick={{ fontSize: 10 }}
+          tickFormatter={(watts: number) => num(watts / 1000, 1)}
+          unit=" kW"
+        />
+        <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(watts) => power(Number(watts))} />
         <Legend wrapperStyle={{ fontSize: '12px' }} />
         <Area
           type="monotone"

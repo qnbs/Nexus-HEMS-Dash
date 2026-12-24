@@ -25,7 +25,7 @@ describe('AppShellHeaderPricePill', () => {
 describe('AppShell header KPI pills', () => {
   it('renders PV power using the shared formatter', () => {
     render(<AppShellHeaderPvPill pvPower={1420} />);
-    expect(screen.getByText('1.4 kW')).toBeInTheDocument();
+    expect(screen.getByText('1.42 kW')).toBeInTheDocument();
   });
 
   it('renders battery SoC rounded to whole percent', () => {

@@ -1,7 +1,7 @@
 import { Battery, Car, Gauge, Home, Thermometer } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatPercent, formatPower } from '../../../lib/format';
+import { formatPercent } from '../../../lib/format';
 import { useNumberFormat } from '../../../lib/use-number-format';
 import type { PanelId } from '../types';
 
@@ -33,7 +33,7 @@ export function DeviceToggleBar({
   locale: string;
   selfSufficiency: number;
 }) {
-  const { num } = useNumberFormat();
+  const { num, power } = useNumberFormat();
   const { t } = useTranslation();
 
   const nodeButtons: NodeButton[] = [
@@ -42,21 +42,21 @@ export function DeviceToggleBar({
       icon: Car,
       label: t('control.evTitle'),
       color: 'text-violet-400',
-      value: formatPower(energyData.evPower, locale),
+      value: power(energyData.evPower),
     },
     {
       id: 'heatpump',
       icon: Thermometer,
       label: t('control.hpTitle'),
       color: 'text-orange-400',
-      value: formatPower(energyData.heatPumpPower, locale),
+      value: power(energyData.heatPumpPower),
     },
     {
       id: 'battery',
       icon: Battery,
       label: t('control.batteryTitle'),
       color: 'text-emerald-400',
-      value: `${num(energyData.batterySoC, 0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
+      value: `${num(energyData.batterySoC, 0)}% · ${power(Math.abs(energyData.batteryPower))}`,
     },
     {
       id: 'knx',

@@ -12,12 +12,16 @@ function createNumberFormat(locale: string) {
       });
       formatters.set(key, formatter);
     }
-    return formatter.format(value);
+    const text = formatter.format(value);
+    // No “-0,00” for a small negative value.
+    return /[1-9]/.test(text) ? text : text.replace('-', '');
   };
 
   return {
     /** A number with a fixed count of decimals. */
     num: (value: number, digits: number): string => format(value, digits),
+    /** A measured power. The app shows it in kW with two decimals everywhere. */
+    power: (watts: number): string => `${format(watts / 1000, 2)} kW`,
     /** An amount in euros. */
     money: (euros: number, digits = 2): string =>
       format(euros, digits, { style: 'currency', currency: 'EUR' }),

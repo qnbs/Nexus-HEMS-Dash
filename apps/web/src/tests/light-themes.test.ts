@@ -82,3 +82,39 @@ it('does not fade coloured text, only decorative icons', () => {
     .filter((line) => line && !line.includes('aria-hidden'));
   expect(faded).toEqual([]);
 });
+
+/** The value of a variable in the theme's own block. */
+function variable(theme: string, name: string): string {
+  const own = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].find(
+    ([, selector, body]) =>
+      selector?.includes(`[data-theme='${theme}']`) && body?.includes('--color-background:'),
+  );
+  return own?.[2]?.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1] ?? '';
+}
+
+describe.each(['solar-light', 'minimal-white'] as const)('variables of %s', (theme) => {
+  const background = themeDefinitions[theme].colors.background;
+
+  it.each(['--color-primary', '--color-secondary'])('%s is readable, also on its tint', (name) => {
+    const value = variable(theme, name);
+    expect(contrast(value, background)).toBeGreaterThan(4.5);
+    expect(contrast(value, tint(value, background, 0.2))).toBeGreaterThan(4.5);
+  });
+
+  it.each(['--price-low', '--price-mid', '--price-high'])('%s is readable as text', (name) => {
+    expect(contrast(variable(theme, name), background)).toBeGreaterThan(4.5);
+  });
+
+  it('writes readable text on the primary colour', () => {
+    const onPrimary = variable(theme, '--color-on-primary');
+    expect(contrast(onPrimary, variable(theme, '--color-primary'))).toBeGreaterThan(4.5);
+  });
+
+  it('has the same colours in the theme list', () => {
+    const { primary, secondary } = themeDefinitions[theme].colors;
+    expect([primary, secondary]).toEqual([
+      variable(theme, '--color-primary'),
+      variable(theme, '--color-secondary'),
+    ]);
+  });
+});
