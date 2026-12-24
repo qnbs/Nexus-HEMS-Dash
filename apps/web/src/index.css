@@ -938,13 +938,11 @@ html.reduced-motion .hover-lift:hover,
 html.reduced-motion .hover-scale:hover,
 html.reduced-motion .hover-rotate:hover,
 html.reduced-motion .metric-card:hover,
-html.reduced-motion .energy-card:hover,
 html.reduced-motion .btn-primary:hover,
 html.reduced-motion .btn-secondary:hover,
 html.reduced-motion .btn-primary:active,
 html.reduced-motion .btn-secondary:active {
   transform: none;
-  translate: none;
 }
 
 /* Reduced motion: disable pulsing status indicators */
@@ -1628,6 +1626,10 @@ body {
     0 6px 12px rgba(0, 0, 0, 0.12),
     0 0 0 1px color-mix(in srgb, var(--color-primary) 22%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html.reduced-motion .energy-card:hover {
+  translate: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
