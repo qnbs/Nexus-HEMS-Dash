@@ -87,6 +87,7 @@ export function EnergyTariffSection() {
 }
 
 export function EnergySystemPresetSection() {
+  const { num } = useNumberFormat();
   const { t, settings, isReadOnly, setIfEditable } = useEnergyTabForm();
 
   return (
@@ -113,8 +114,8 @@ export function EnergySystemPresetSection() {
             <span className="font-medium text-sm">{preset.presetName}</span>
             {preset.presetId !== 'custom' && (
               <p className="mt-1 text-(--color-muted) text-xs">
-                {preset.inverter.count}× {preset.inverter.ratedPowerW / 1000} kW ·{' '}
-                {preset.pv.peakPowerKWp} kWp · {preset.battery.capacityKWh} kWh
+                {preset.inverter.count}× {num(preset.inverter.ratedPowerW / 1000, 1)} kW ·{' '}
+                {num(preset.pv.peakPowerKWp, 1)} kWp · {num(preset.battery.capacityKWh, 1)} kWh
               </p>
             )}
           </button>

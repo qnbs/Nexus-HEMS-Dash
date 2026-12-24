@@ -15,7 +15,7 @@ export function PVDetail({ data, settings }: { data: EnergyData; settings: Store
     <div className="space-y-4">
       <MetricRow label={t('devicesAuto.currentPower')} value={`${num(currentKW, 2)} kW`} />
       <MetricRow label={t('devicesAuto.yieldToday')} value={`${num(data.pvYieldToday, 1)} kWh`} />
-      <MetricRow label={t('devicesAuto.peakPower')} value={`${peakKWp} kWp`} />
+      <MetricRow label={t('devicesAuto.peakPower')} value={`${num(peakKWp, 1)} kWp`} />
       <MetricRow label={t('devicesAuto.utilization')} value={`${num(utilizationPct, 0)}%`} />
       <Disclosure variant="nested" title={t('devicesAuto.technicalDetails')} defaultOpen={false}>
         <div className="space-y-3">

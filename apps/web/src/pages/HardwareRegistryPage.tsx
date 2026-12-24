@@ -80,7 +80,7 @@ function DeviceCard({
           {device.ratedPowerW
             ? `${num(device.ratedPowerW / 1000, 1)} kW`
             : device.capacityKWh
-              ? `${device.capacityKWh} kWh`
+              ? `${num(device.capacityKWh, 1)} kWh`
               : t(`hardwareRegistry.categories.${device.category}`)}
         </span>
         <button

@@ -28,7 +28,7 @@ describe('numberFormat', () => {
       encoding: 'utf8',
     })
       .split('\n')
-      .filter((line) => line && !/stories|Number\(|tariffs\/data\/histogram/.test(line));
+      .filter((line) => line && !/stories|Number\(/.test(line));
     expect(hits).toEqual([]);
   });
 });

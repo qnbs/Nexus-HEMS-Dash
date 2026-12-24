@@ -27,6 +27,7 @@ import { AnalyticsPredictiveForecastSection } from './analytics/AnalyticsPredict
  */
 const AnalyticsPageComponent = ({ embedded = false }: { embedded?: boolean }) => {
   const { t } = useTranslation();
+  const format = useNumberFormat();
   const energyData = useAppStoreShallow((s) => s.energyData);
   const metrics = computeAnalyticsDashboardMetrics(energyData, t);
   const currentYear = new Date().getFullYear();
@@ -57,7 +58,7 @@ const AnalyticsPageComponent = ({ embedded = false }: { embedded?: boolean }) =>
 
   const balanceData = generateEnergyBalance(energyData.pvPower, energyData.houseLoad);
   const monthlyData = generateMonthlyComparison(energyData.pvYieldToday);
-  const kpiCards = buildAnalyticsKpiCards(metrics, energyData, t, useNumberFormat());
+  const kpiCards = buildAnalyticsKpiCards(metrics, energyData, t, format);
 
   return (
     <div className="space-y-6">

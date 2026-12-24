@@ -26,7 +26,7 @@ export function DeviceInlineDetails({
     <div className="space-y-3 border-(--color-border) border-t pt-3">
       {deviceId === 'pv' && (
         <>
-          <MetricRow label={t('devicesAuto.peakPower')} value={`${peakKWp} kWp`} />
+          <MetricRow label={t('devicesAuto.peakPower')} value={`${num(peakKWp, 1)} kWp`} />
           <MetricRow
             label={t('devicesAuto.utilization')}
             value={`${peakKWp > 0 ? num((data.pvPower / 1000 / peakKWp) * 100, 0) : 0}%`}

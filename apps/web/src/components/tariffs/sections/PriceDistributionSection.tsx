@@ -36,8 +36,8 @@ export function PriceDistributionSection() {
           <BarChart data={PRICE_BINS}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
             <XAxis
-              dataKey="range"
-              tickFormatter={(value: string) => num(Number(value), 1)}
+              dataKey="fromCents"
+              tickFormatter={(value: number) => num(value, 1)}
               stroke="var(--color-muted)"
               tick={{ fill: 'var(--color-muted)', fontSize: 9 }}
               label={{
@@ -72,8 +72,8 @@ export function PriceDistributionSection() {
             <Bar dataKey="count" radius={[6, 6, 0, 0]}>
               {PRICE_BINS.map((entry) => (
                 <Cell
-                  key={entry.range}
-                  fill={getPriceColor(parseFloat(entry.range) / 100)}
+                  key={entry.fromCents}
+                  fill={getPriceColor(entry.fromCents / 100)}
                   fillOpacity={0.8}
                 />
               ))}
