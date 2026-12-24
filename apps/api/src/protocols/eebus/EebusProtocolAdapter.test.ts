@@ -51,6 +51,7 @@ vi.mock('node:fs', () => ({
   mkdirSync: vi.fn(),
   appendFileSync: vi.fn(),
   readFileSync: vi.fn().mockReturnValue('{}'),
+  statSync: vi.fn(),
 }));
 
 // Return a plausible-looking PEM so loadOrGenerateCert() succeeds without
