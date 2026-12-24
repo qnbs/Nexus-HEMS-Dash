@@ -30,9 +30,9 @@
 
 Nexus-HEMS is a **unified Command Center** that consolidates <!-- ADAPTERS-EN:START -->**13 protocol adapters** (7 core + 6 contrib)<!-- ADAPTERS-EN:END --> into **8 primary routes across 7 navigation sections** — orchestrating photovoltaic generation, battery storage, heat pumps, EV charging, and building automation with dynamic electricity tariffs. Instead of 18+ separate pages, every feature is accessible from a **single streamlined interface** with contextual in-context help and a new-user landing on the Command Hub.
 
-The current shipped release line is **1.12.2** (2026-10-04). See [CHANGELOG.md](CHANGELOG.md) and [docs/Release-History.md](docs/Release-History.md) for the full timeline.
+The current shipped release line is **1.13.0** (2026-12-24). See [CHANGELOG.md](CHANGELOG.md) and [docs/Release-History.md](docs/Release-History.md) for the full timeline.
 
-> **Maintenance status (2026-10-04):** **v1.12.2** aligns the release tag with post-`v1.12.1` security overrides (`tar`/`undici`, #371) and docs truth-sync (#369–#372). Prod `pnpm audit --prod` remains clean. The [live GitHub Pages demo](https://qnbs.github.io/Nexus-HEMS-Dash/) is a **backendless static SPA** when `VITE_BACKEND_WS` is off. See [FEATURE_STATUS.md](FEATURE_STATUS.md) and [`docs/audit/followup-evidence-ledger-2026-10-03.md`](docs/audit/followup-evidence-ledger-2026-10-03.md) for follow-up residuals.
+> **Maintenance status (2026-12-24):** **v1.13.0** is tested only in the simulation, never with real devices; battery commands are blocked for real devices ([release notes](docs/Release-Notes-1.13.0.md)). Prod `pnpm audit --prod` remains clean. The [live GitHub Pages demo](https://qnbs.github.io/Nexus-HEMS-Dash/) is a **backendless static SPA** when `VITE_BACKEND_WS` is off. See [FEATURE_STATUS.md](FEATURE_STATUS.md) and [`docs/audit/followup-evidence-ledger-2026-10-03.md`](docs/audit/followup-evidence-ledger-2026-10-03.md) for follow-up residuals.
 
 > **Tested only in the simulation so far.** Nexus-HEMS has never been tested with real hardware. Battery commands are therefore blocked on real devices.
 
