@@ -66,6 +66,11 @@ explicitly waives it in a PR comment.
 4. If step 1 produced **new** actionable comments on the new SHA → go to step 2.
 5. **Quiescent** when step 4 finds nothing new after a full bot pass on the latest SHA.
 
+**CodeRabbit** does not review later pushes. Request its last review when the PR is finished, and fix
+or decline what it finds. Small fixes from that review need no further request. Waiting long for it is
+fine. Only when it is permanently blocked (for example an exhausted quota or an outage without an end
+in sight) may the PR be merged without it; say so in the PR.
+
 **Never** treat "0 unresolved `reviewThreads`" as done without the outside-diff fetch.
 **Never** merge with open review conversations on GitHub.
 
@@ -133,14 +138,14 @@ Push **before** heavy local verification when cloud CI is the source of truth
 ### Manual triggers (when a bot did not run or review is stale)
 
 **CodeRabbit:** request one review when the PR is finished, not after every push:
-`gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
+`gh pr comment <num> --body "@coderabbitai review"`.
 
-**Maintainer-only** (agents get `403` on `gh pr comment`):
+**From the maintainer's `gh` session** (cloud agent tokens get `403` on `gh pr comment`):
 
 | Platform | Command / action | When to use |
 |----------|------------------|-------------|
 | **CodeRabbit** | `@coderabbitai review` (PR comment) | Once, when the PR is finished |
-| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | The same through the workflow |
+| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | Not enough on its own: CodeRabbit ignores requests from `github-actions` |
 | **CodeRabbit** | `./scripts/request-coderabbit-review.sh <num>` | Local helper (falls back to workflow dispatch) |
 | **CodeRabbit** | `@coderabbitai full review` | Request full re-review of entire diff |
 | **CodeRabbit** | `@coderabbitai help` | List available commands |
@@ -234,9 +239,9 @@ Order: blocking CI first, then DeepSource major/critical, then AI reviewers.
 
 - **Read:** summary comment + inline `coderabbitai` threads **and** outside-diff comments
   (see below).
-- **Fix:** apply when correct and safe; never auto-apply on
-  `apps/api/src/protocols/**`, `command-safety`, auth, or rate limits without human
-  review.
+- **Fix:** apply when correct and safe; fixes that reach real hardware, loosen a safety
+  check or raise a threshold wait for the maintainer (list in `CLAUDE.md`, "Code-Quality
+  Platforms").
 - **Decline:** reply with technical rationale, resolve thread.
 - **Re-trigger:** `@coderabbitai review`, once when the PR is finished.
 - **Runbook:** [coderabbit-integration.md](coderabbit-integration.md)
@@ -306,7 +311,7 @@ Merge to `main` is allowed **only** when **review quiescence** (§1.1) is reache
 
 - [ ] All **required** GitHub checks green on the **latest** commit.
 - [ ] Effective main rules pass the [governance checks](ruleset-hardening-proposal-15007889.md). Investigate every unexplained block before merging.
-- [ ] Every review bot has **finished** on the latest SHA (not "in progress" / "queued").
+- [ ] Every review bot has **finished** on the latest SHA (not "in progress" / "queued"); for CodeRabbit see §1.1.
 - [ ] **Zero** unresolved GitHub review threads (inline), **all severities** including nitpick.
 - [ ] CodeRabbit outside-diff fetch run on latest SHA and **zero** unaddressed items:
       `./scripts/fetch-coderabbit-outside-diff.sh <pr>`
