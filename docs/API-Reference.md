@@ -20,7 +20,7 @@ Health check (no auth required).
   "readOnly": false,
   "walStorageClass": "unknown",
   "timestamp": "2026-12-22T10:00:00.000Z",
-  "version": "1.12.2",
+  "version": "1.13.0",
   "adapters": []
 }
 ```

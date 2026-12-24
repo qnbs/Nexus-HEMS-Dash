@@ -9,7 +9,9 @@ Release notes are maintained here and published via [semantic-release](https://g
 
 ## [Unreleased]
 
-Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
+## [1.13.0] - 2026-12-24
+
+A short version in plain words: [docs/Release-Notes-1.13.0.md](docs/Release-Notes-1.13.0.md).
 
 ### Upgrade notes
 

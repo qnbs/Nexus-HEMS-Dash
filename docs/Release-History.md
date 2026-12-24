@@ -12,6 +12,7 @@ This document records the **canonical release timeline**, known anomalies from t
 
 | Tag | Date (UTC) | Head commit | Highlights |
 |-----|------------|-------------|------------|
+| `v1.13.0` | tag pending | — | Simulation first: moving demo, one battery rule, live battery commands blocked, audit before every live command, readable light themes ([notes](Release-Notes-1.13.0.md)) |
 | `v1.12.2` | 2026-10-04 | `0eb15bc` | Post-tag security: `tar`/`undici` overrides (#371); docs truth-sync #369–#372 (FUP-REL-01) |
 | `v1.12.1` | 2026-10-03 | `c48cd56` | Security patch: dompurify + prod transitive overrides (#366–#367); docs truth-sync (#365) |
 | `v1.12.0` | 2026-10-03 | `698cf42` | Audit waves 0–9 (#363), offline sync slices 2–4 + Stream C (#344–#354), Stream F SG Ready/OpenADR (#355–#356), demo i18n (#353), CI SLSA/Scorecard/quiescence (#347–#351), Renovate action (#361); cut via ADR-015 Option B (#364) |
