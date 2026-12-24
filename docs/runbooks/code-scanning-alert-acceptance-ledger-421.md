@@ -15,7 +15,7 @@ The table below is the state of 2026-12-21. Since then:
 | 247 (network data written to a file) | Fixed by #504. The same finding at the new place, 291 and 294, was dismissed by decision of the owner |
 | 20 (known vulnerabilities) | One advisory left: `zod` 3 in two development tools, no fixed release |
 | 245, 289 | Dismissed as false positives by decision of the owner. #520 names the protecting code and covers it with tests |
-| 180, 181 | From a deleted workflow. A new scan on 2026-12-24 succeeded but did not replace them. Still open, waiting for the owner |
+| 180, 181 | From a deleted workflow. A new scan on 2026-12-24 succeeded but did not replace them. Dismissed by decision of the owner |
 | 7, 16 | Need repository settings and the OpenSSF account of the owner |
 | 17, 265 | Rise by themselves with new reviewed and scanned commits |
 

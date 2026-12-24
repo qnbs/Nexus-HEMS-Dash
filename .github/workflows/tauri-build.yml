@@ -6,7 +6,7 @@ on:
       version:
         description: Release version without leading "v" (for example 1.2.0)
         required: true
-        default: '1.11.0'
+        default: '1.13.0'
   release:
     types: [published]
 
@@ -24,6 +24,8 @@ env:
 
 jobs:
   build-tauri:
+    # A draft that was built by hand keeps the packages that were tested before publishing.
+    if: github.event_name != 'release' || !contains(toJSON(github.event.release.assets.*.name), '.msi')
     permissions:
       contents: write
     strategy:

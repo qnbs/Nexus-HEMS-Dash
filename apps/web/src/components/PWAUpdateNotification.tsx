@@ -16,13 +16,19 @@ import { AlertCircle, CheckCircle2, RefreshCw, WifiOff, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isTauri } from '../lib/tauri';
 
 /** Minimum time between consecutive update checks (10 min) */
 const UPDATE_CHECK_COOLDOWN_MS = 10 * 60 * 1000;
 /** Periodic update check interval (15 min) */
 const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
+/** The desktop app has its files on disk, and its web view does not support service workers. */
 export function PWAUpdateNotification() {
+  return isTauri() ? null : <ServiceWorkerToasts />;
+}
+
+function ServiceWorkerToasts() {
   const { t } = useTranslation();
   const [showOfflineReady, setShowOfflineReady] = useState(false);
   const [showUpdating, setShowUpdating] = useState(false);

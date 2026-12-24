@@ -10,6 +10,8 @@
  * and respects all per-category toggles from StoredSettings.
  */
 
+import { isTauri } from './tauri';
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -45,10 +47,6 @@ interface TauriNotificationModule {
 // Tauri plugin module path — kept as a variable so TypeScript
 // does not attempt to resolve the optional native dependency.
 const TAURI_NOTIFICATION_MODULE = '@tauri-apps/plugin-notification';
-
-function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
 
 // ---------------------------------------------------------------------------
 // Permission

@@ -22,6 +22,9 @@ Triggered automatically when a **GitHub Release is published**, or manually:
 3. Version: current root `package.json` version (without leading `v`, e.g. `1.12.0`)
 4. Wait for linux + macos + windows matrix jobs
 
+Started by hand, it creates a **release draft** with the packages. Start the packages from the draft
+before you publish it. Publishing does not build again when the release already has packages.
+
 **macOS signing:** CI defaults to **ad-hoc signing** (unsigned `.app`/`.dmg`) so builds succeed without Apple Developer secrets. For signed + notarized macOS artifacts, set repository variable `MACOS_CODESIGN_ENABLED=true` and configure `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` secrets.
 
 ## Deploy (GitHub Pages)

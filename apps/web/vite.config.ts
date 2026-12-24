@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
@@ -8,6 +9,11 @@ import { defineConfig, loadEnv, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { buildInfoManifestPlugin } from './vite.build-info-plugin';
 import { stripLocalhostWsOrigins, withoutRuntimeStyles } from './vite.csp';
+
+// `npm_package_version` is missing when the build starts through `pnpm exec`, as for the desktop app.
+const { version: appVersion } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string };
 
 const sonnerStylesPlugin: PluginOption = {
   name: 'nexus-sonner-styles',
@@ -193,7 +199,7 @@ export default defineConfig(({ mode }) => {
     plugins.push(
       buildInfoManifestPlugin({
         basePath: '/Nexus-HEMS-Dash/',
-        appVersion: process.env.npm_package_version || '0.0.0',
+        appVersion,
       }),
       visualizer({
         filename: 'dist/bundle-stats.html',
@@ -211,7 +217,7 @@ export default defineConfig(({ mode }) => {
 
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-      __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '0.0.0'),
+      __APP_VERSION__: JSON.stringify(appVersion),
     },
 
     resolve: {
