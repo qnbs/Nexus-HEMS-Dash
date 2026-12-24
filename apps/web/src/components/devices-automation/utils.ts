@@ -20,9 +20,9 @@ export function getDeviceStatus(
         ? { label: 'devicesAuto.statusProducing', color: 'bg-emerald-500/15 text-emerald-400' }
         : IDLE;
     case 'storage':
-      return data.batteryPower > 10
+      return data.batteryPower < -10
         ? { label: 'devicesAuto.statusCharging', color: 'bg-blue-500/15 text-blue-400' }
-        : data.batteryPower < -10
+        : data.batteryPower > 10
           ? { label: 'devicesAuto.statusDischarging', color: 'bg-amber-500/15 text-amber-400' }
           : { label: 'devicesAuto.statusStandby', color: MUTED };
     case 'ev':
