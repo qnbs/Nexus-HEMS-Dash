@@ -9,29 +9,61 @@ Release notes are maintained here and published via [semantic-release](https://g
 
 ## [Unreleased]
 
+Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
+
+### Upgrade notes
+
+- **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
+- **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **Audit files** — Audit and dead-letter files are now in `NEXUS_HEMS_DATA_DIR`. Files at the old location are not moved. At 10 MB a file is renamed to `.1` and replaces the previous one. A Compose volume that belongs to `root` needs a one-time change of its owner. With the default Helm values the files last as long as the pod (#504).
+- **Commands without an audit** — In live mode every command first writes an `attempted` entry, then its result. If the first entry cannot be written, the command is rejected. `STOP_CHARGING` is always sent.
+- **Repeated commands** — A command with an unclear result blocks its idempotency key for 24 hours instead of 5 minutes, so that a retry cannot switch a device twice (#451, #498).
+- **OCPP** — Every charging station needs its own `chargePointId`. A second connection with the same ID is refused (#493).
+- **Command routing** — If several adapters can run a command, it must name its target with `targetAdapterId`. Without a clear target it is rejected and no longer sent to the first or to all adapters (#485, #486).
+- **Frontend container** — `API_UPSTREAM` sets the host and port of the API; the default is `api:3000`, Helm sets it itself. `/tmp` must be writable. In Helm the container now runs as uid 10101 (#511).
+- **Helm** — With `server.walPersistence.enabled` the chart requires a single API instance and the `Recreate` strategy, otherwise it does not render (#466).
+
+### Known risks
+
+- **No certification** — VDE, IEC and CE are missing. See `docs/Safety-Certification-Notice.md`. Do not control real hardware with this version without your own safety assessment.
+- **Battery direction (#510)** — Charging is a positive value in some places and a negative one in others. With live hardware a charge command can discharge the battery. Do not use battery commands on live hardware until this is resolved.
+- **Data loss in Kubernetes (#452)** — By default the measurement buffer is in an `emptyDir` and is lost with the pod. A persistent volume can be configured, but pod replacement, volume permissions, a full disk and replay after an InfluxDB outage have not been proven on a cluster.
+- **Audit in the browser (#442)** — The browser keeps at most 5,000 command entries and removes older ones without notice. Write errors are only shown in development. The entries on the server are the ones to rely on.
+
 ### Added
 
-- **api** — WAL recovery merges stranded `.recovering` / `.failed-*` snapshots, persists batch cursor in `.recovery-progress.json`, quarantines corrupt NDJSON lines, and runs periodic WAL drain after Influx comes back (#447).
+- **demo** — The public demo shows a moving, simulated energy flow (#500) and is marked as a simulation on the monitoring page (#502).
+- **ui** — One logo for the web app, desktop, phone and link preview, generated from a single file (#509).
+- **ocpp** — Limit for simultaneous charging station connections, and an opt-in listener for security profile 0.
+- **api** — After an InfluxDB outage buffered measurements are recovered, including files left behind by a crash. Corrupt lines are set aside (#447, #450).
 
 ### Changed
 
-- **docs** — Toolchain hub refresh (ADR log 030–031, Deployment Guide WAL tables, Offline-Sync gap matrix, `pnpm check:helm-*` scripts).
-- **docs** — `FEATURE_STATUS.md` offline-sync shipped row matches `docs/Offline-Sync-Design.md` (#465).
-- **docs** — Deployment Guide WAL table (HPA, NetworkPolicy, `walPersistence.enabled`); env WAL class `unknown` default; offline-sync lock caveat (#465 / CodeRabbit).
-- **helm** — `values-edge-live.yaml` disables autoscaling for single-writer WAL profile (#465).
-- **api** — Docker Compose prod sets `NEXUS_HEMS_DATA_DIR=/app/apps/api/data`; Helm server sets `NEXUS_HEMS_DATA_DIR=/data/nexus-hems` with a dedicated `emptyDir` volume (#447).
+- **deps** — React 19.3 (#514).
+- **api** — `/api/health` reports the real adapters, mode and read-only state. Before, a placeholder reported five connected adapters (#499).
+- **api** — `NEXUS_HEMS_DATA_DIR` sets the data directory. Compose uses `/app/apps/api/data`, Helm `/data/nexus-hems` (#447).
+- **web** — The OCPP, evcc, OpenEMS and optional adapters are loaded only when needed (#405, #417).
+- **helm** — `values-edge-live.yaml` runs one API instance with a persistent volume (#452, #465, #466).
 
 ### Fixed
 
-- **helm** — Refs #452: omit server HPA when `walPersistence.enabled`; fail render on RollingUpdate + shared WAL PVC; harden `verify-helm-wal-contract.mjs`; align `values-edge-live.yaml` (autoscaling off, Recreate).
-- **helm** — WAL contract: forbid shared RWO PVC when `replicaCount.server > 1`; add `values-edge-live.yaml`, ADR-031, and `verify-helm-wal-contract.mjs` (#452).
-- **api** — WAL stranded merge uses payload SHA-256 receipts instead of unrelated primary line counts; exclude `*.merge-staged.json` from snapshot glob (#454).
-- **api** — WAL: strict snapshot filename grammar (progress sidecars never merged), Zod validation of NDJSON lines, backlog bytes include snapshots/progress, recovery releases WAL lock during Influx retries with serial flush, optional Helm PVC for durable WAL (#447, #452).
-- **adapter** — Physical-command Redis claim verifies both keys after `EVAL`, never returns `proceed` on stale reads, and Lua compensates partial SET failures (#395).
-- **pwa** — Server-wins conflict resolution marks queued settings as terminal `discarded` (not retryable `failed`); reconcile failure no longer clears conflict on version-only fetch; stale `syncing` reclaim uses per-row CAS (#448).
-- **ci** — `pr-feedback-summary` queues overlapping runs (`queue: max`, `cancel-in-progress: false`) so the four upstream completions are not canceled mid-flight (#443).
+- **ui** — The devices page shows the same battery direction as the energy flow, prices are compared with your own threshold, and forecast names are translated (#512).
+- **ui** — On phones the emergency stop button has a name for screen readers and dialogs no longer run out of the screen (#513).
+- **pwa** — The first visit no longer reloads the page (#503).
+- **pwa** — With less than 20 MiB of free storage only 500 offline snapshots are kept (#494).
+- **pwa** — Offline changes are no longer lost or sent twice after a conflict, an interrupted synchronisation or a server restart (#448, #467).
+- **api** — Recovered measurements are not merged twice after a crash (#454).
+- **adapter** — Two API instances cannot run the same command twice when they share Redis (#395, #451).
 
 ### Security
+
+- **api** — Every command path writes an audit entry, including offline commands that are sent later (#498). In live mode a command that cannot be recorded is rejected, except `STOP_CHARGING`.
+- **api** — Audit and dead-letter files survive a crash while they are shortened, and `/api/health` reports when they cannot be written (#504).
+- **docker** — The frontend container really uses its nginx configuration when its file system is read-only. Before, Helm and Compose delivered the app without CSP and the other security headers, and without access to the API (#511).
+- **web** — Live control stays blocked until the backend has confirmed its mode (FUP-CTRL-01).
+- **ocpp** — A charging station can only answer commands that were sent to it (#484).
+- **deps** — Updates for known vulnerabilities in tar, glob, minimatch, parse5, extract-zip, es-toolkit, vite, nanoid, postcss and others (#385, #468, #474, #507, #508, #514).
+- **ci** — Actions and container images are pinned and checked; the public page and the container image are published from exactly the build that was tested (#392, #412, #423).
 
 ## [1.12.2] - 2026-10-04
 
