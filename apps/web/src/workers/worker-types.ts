@@ -94,29 +94,6 @@ export interface ForecastSummary {
   trend: 'rising' | 'falling' | 'stable';
 }
 
-export interface PredictiveInput {
-  energyData: EnergyDataFull;
-  forecast: Array<{
-    timestamp: number; // Unix ms
-    pricePerKwh: number;
-    renewable: number;
-    co2Intensity: number;
-  }>;
-  chargeThreshold: number;
-}
-
-export interface PredictiveResult {
-  action: 'charge_ev' | 'charge_battery' | 'preheat' | 'wait';
-  confidence: number;
-  reasoning: string;
-  optimalTimeSlot: {
-    start: number; // Unix ms
-    end: number;
-    expectedPrice: number;
-  };
-  estimatedSavings: number;
-}
-
 // ─── Comlink-exposed API surfaces ────────────────────────────────────
 
 export interface SankeyWorkerAPI {
@@ -132,8 +109,6 @@ export interface AIWorkerAPI {
   computePriceHistory(hours: number): PricePoint[];
 
   computeForecast(prices: PricePoint[]): ForecastSummary;
-
-  computePredictive(input: PredictiveInput): PredictiveResult;
 }
 
 // ─── LLM Worker ──────────────────────────────────────────────────────
