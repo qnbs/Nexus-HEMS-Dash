@@ -929,6 +929,8 @@ advisory database for the specific IDs.
 | `glob @^11, @^13 → ^15.0.10` | Pattern handling fixes, also brings `minimatch` 11. Used by the service worker build, Storybook and `rimraf` |
 | `parse5 @^8 → ^8.1.1` | HTML parsing fix; only `jsdom` in tests uses 8.x |
 | `@puppeteer/browsers ^3.3.3` | 3.x no longer needs `extract-zip`, which has no fixed release. Reached through the local Lighthouse command |
+| Peer rule `@puppeteer/browsers>proxy-agent ^6.5.0` | Without it every install that changes the lockfile fails, Dependabot included. The agent is only used to download browsers through a proxy |
+| No override for `zod` 3 (GHSA-mrhx-c7xc-m3w5) | Only `eslint-plugin-react-compiler` and `chromium-bidi` use it, both development tools. The lint plugin does not start with zod 4, and zod 3 has no fixed release |
 | `js-yaml ^5.6.1` | Bound parser work on crafted maps and collections |
 | `fast-uri @^3 → ^3.1.9` | Harden authority parsing in schema tooling |
 | `compression @^1 → ^1.8.2` | Release resources after premature response close |
