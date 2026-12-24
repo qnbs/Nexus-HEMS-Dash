@@ -70,7 +70,7 @@ A short version in plain words: [docs/Release-Notes-1.13.0.md](docs/Release-Note
 - **pwa** — Offline changes are no longer lost or sent twice after a conflict, an interrupted synchronisation or a server restart (#448, #467).
 - **desktop** — The desktop apps start again. Since April 2026 an invalid notification setting closed them right after the start; CI built them but never started them. The new workflow “Package Check” installs and starts every package (#529).
 - **desktop** — The desktop app shows its version instead of “v0.0.0” and no longer reports a failed service worker, which its web view does not support (#530).
-- **ci** — Publishing a release draft no longer rebuilds the desktop packages, so the tested ones stay (#530).
+- **ci** — Publishing a release draft that contains an `.msi` no longer rebuilds the desktop packages, so the tested ones stay (#530).
 - **helm** — A default installation finds its images: they are also published without the leading “v”, as the chart asks for them. Before, `image.*.tag` had to be set by hand (#529).
 - **api** — Recovered measurements are not merged twice after a crash (#454).
 - **adapter** — Two API instances cannot run the same command twice when they share Redis (#395, #451).

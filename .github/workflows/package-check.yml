@@ -95,8 +95,8 @@ jobs:
           export DISPLAY=:99
           Xvfb "$DISPLAY" -screen 0 1280x800x24 &
           sleep 2
-          # Without a graphics card the picture stays black otherwise.
-          WEBKIT_DISABLE_DMABUF_RENDERER=1 nexus-hems-dash &
+          # The runner has no graphics card; draw in software for the picture.
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 nexus-hems-dash &
           APP=$!
           sleep 30
           kill -0 "$APP"
