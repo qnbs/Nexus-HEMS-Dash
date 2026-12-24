@@ -37,6 +37,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Changed
 
+- **deps** — React 19.3 (#514).
 - **api** — `/api/health` reports the real adapters, mode and read-only state. Before, a placeholder reported five connected adapters (#499).
 - **api** — `NEXUS_HEMS_DATA_DIR` sets the data directory. Compose uses `/app/apps/api/data`, Helm `/data/nexus-hems` (#447).
 - **web** — The OCPP, evcc, OpenEMS and optional adapters are loaded only when needed (#405, #417).
@@ -45,7 +46,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 ### Fixed
 
 - **ui** — The devices page shows the same battery direction as the energy flow, prices are compared with your own threshold, and forecast names are translated (#512).
-- **ui** — On phones the emergency stop button has a name for screen readers and dialogs no longer run out of the screen.
+- **ui** — On phones the emergency stop button has a name for screen readers and dialogs no longer run out of the screen (#513).
 - **pwa** — The first visit no longer reloads the page (#503).
 - **pwa** — With less than 20 MiB of free storage only 500 offline snapshots are kept (#494).
 - **pwa** — Offline changes are no longer lost or sent twice after a conflict, an interrupted synchronisation or a server restart (#448, #467).
@@ -58,7 +59,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 - **docker** — The frontend container really uses its nginx configuration when its file system is read-only. Before, Helm and Compose delivered the app without CSP and the other security headers, and without access to the API (#511).
 - **web** — Live control stays blocked until the backend has confirmed its mode (FUP-CTRL-01).
 - **ocpp** — A charging station can only answer commands that were sent to it (#484).
-- **deps** — Updates for known vulnerabilities in tar, glob, minimatch, parse5, extract-zip, es-toolkit, vite, nanoid, postcss and others (#385, #468, #474, #507, #508).
+- **deps** — Updates for known vulnerabilities in tar, glob, minimatch, parse5, extract-zip, es-toolkit, vite, nanoid, postcss and others (#385, #468, #474, #507, #508, #514).
 - **ci** — Actions and container images are pinned and checked; the public page and the container image are published from exactly the build that was tested (#392, #412, #423).
 
 ## [1.12.2] - 2026-10-04

@@ -12,7 +12,7 @@ The table below is the state of 2026-12-21. Since then:
 | --- | --- |
 | 30 Dependabot alerts | Fixed by #507 and #508, none open |
 | 263, 264 (frontend uid and gid) | Fixed by #511, closed with the next scan of `main` |
-| 247, 276 (network data written to a file) | The code moves to one place in #504. The same finding there is 291 (dismissed by the owner) and 294 (waiting for the owner) |
+| 247 (network data written to a file) | The code moves to one place in #504. The same finding there is 291 (dismissed by the owner) and 294 (waiting for the owner) |
 | 20 (known vulnerabilities) | One advisory left: `zod` 3 in two development tools, no fixed release |
 | 245, 289 | The code already checks the address and the upgrade header. Waiting for the owner to dismiss them |
 | 180, 181 | From a deleted workflow, never scanned again. Waiting for the owner to dismiss them |
