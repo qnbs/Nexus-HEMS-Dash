@@ -244,7 +244,7 @@ export function SankeyDiagram({ data }: { data: EnergyData }) {
         value: l.value,
       })),
     );
-  }, [graph, data, t, i18n.language]);
+  }, [graph, data, t, i18n.language, power]);
 
   return (
     <>
