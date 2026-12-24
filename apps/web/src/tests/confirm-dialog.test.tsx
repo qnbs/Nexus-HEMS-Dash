@@ -43,8 +43,8 @@ describe('ConfirmDialog', () => {
         loading
       />,
     );
-    expect(screen.getByText('Processing...')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Processing...' })).toHaveAttribute(
+    expect(screen.getByText('common.processing')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common.processing' })).toHaveAttribute(
       'aria-busy',
       'true',
     );

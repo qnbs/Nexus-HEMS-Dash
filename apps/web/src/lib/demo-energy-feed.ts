@@ -2,8 +2,10 @@ import { useReducedMotion } from 'motion/react';
 import { useEffect } from 'react';
 import { useEnergyStoreBase } from '../core/useEnergyStore';
 import { useAppStore } from '../store';
+import type { EnergyData } from '../types';
 import { resolveConnectionPresentation } from './adapter-mode';
-import { DEMO_START_STEP, getDemoEnergy, hasEnergyFlow } from './demo-data';
+import { applyDemoCommand, setDemoCommandHandler } from './demo-commands';
+import { createControlledDemo, DEMO_START_STEP, getDemoEnergy, hasEnergyFlow } from './demo-data';
 
 /** A simulated day takes 24 minutes. Steps are longer than the 5 s announcement delay of the diagram. */
 const STEP_INTERVAL_MS = 6_000;
@@ -27,19 +29,21 @@ export function startDemoEnergyFeed(moving = true): () => void {
   if (hasEnergyFlow(energyData)) return () => undefined;
 
   let step = DEMO_START_STEP;
-  const show = (): void => {
-    useAppStore.setState({ energyData: getDemoEnergy(step), lastUpdated: Date.now() });
+  let controlled: ReturnType<typeof createControlledDemo> | null = null;
+  const show = (data: EnergyData): void => {
+    useAppStore.setState({ energyData: data, lastUpdated: Date.now() });
   };
   const timer = setInterval(() => {
     if (!moving || document.hidden) return;
     step += 1;
-    show();
+    show(controlled ? controlled.advance() : getDemoEnergy(step));
   }, STEP_INTERVAL_MS);
 
   const stop = (): void => {
     if (!running) return;
     running = false;
     clearInterval(timer);
+    setDemoCommandHandler(null);
     useAppStore.setState({ energyData, lastUpdated, setEnergyData });
   };
 
@@ -50,7 +54,14 @@ export function startDemoEnergyFeed(moving = true): () => void {
       setEnergyData(data);
     },
   });
-  show();
+  setDemoCommandHandler((command) => {
+    const demo = controlled ?? createControlledDemo(step);
+    if (!applyDemoCommand(command, demo.controls)) return false;
+    controlled = demo;
+    show(demo.current());
+    return true;
+  });
+  show(getDemoEnergy(step));
   return stop;
 }
 
