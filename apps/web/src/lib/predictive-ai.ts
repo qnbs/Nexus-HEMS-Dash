@@ -9,7 +9,9 @@ import type { EnergyData, StoredSettings } from '../types';
 export interface PredictiveRecommendation {
   action: 'charge_ev' | 'charge_battery' | 'preheat' | 'wait';
   confidence: number;
-  reasoning: string;
+  /** Ends the translation key `optimizationWizard.reason_…`. */
+  reason: 'observe' | 'cheap' | 'preheat' | 'wait' | 'sun';
+  currentPrice: number;
   optimalTimeSlot: {
     start: Date;
     end: Date;
@@ -59,31 +61,32 @@ export async function generatePredictiveRecommendation(
 
   // Rule-based optimizer (in production, integrate with configured AI provider via callAI)
   let action: PredictiveRecommendation['action'] = 'wait';
-  let reasoning = 'Monitoring tariff trends...';
+  let reason: PredictiveRecommendation['reason'] = 'observe';
   let confidence = 0.6;
 
   if (energyData.priceCurrent < settings.chargeThreshold) {
     action = 'charge_battery';
-    reasoning = `Current price (${currentPrice.toFixed(3)} €/kWh) is below threshold. Excellent charging opportunity.`;
+    reason = 'cheap';
     confidence = 0.92;
   } else if (energyData.batterySoC > 70 && energyData.priceCurrent < 0.18) {
     action = 'preheat';
-    reasoning = 'Battery full, moderate prices. Preheat thermal storage via heat pump.';
+    reason = 'preheat';
     confidence = 0.85;
   } else if (potentialSavings > 2.0) {
     action = 'wait';
-    reasoning = `Wait for optimal slot at ${optimalSlot.timestamp.toLocaleTimeString()} (save €${potentialSavings.toFixed(2)})`;
+    reason = 'wait';
     confidence = 0.88;
   } else if (energyData.pvPower > 3000) {
     action = 'charge_ev';
-    reasoning = 'High PV generation. Charge EV with surplus solar energy.';
+    reason = 'sun';
     confidence = 0.95;
   }
 
   return {
     action,
     confidence,
-    reasoning,
+    reason,
+    currentPrice,
     optimalTimeSlot: {
       start: optimalSlot.timestamp,
       end: new Date(optimalSlot.timestamp.getTime() + 3600000),

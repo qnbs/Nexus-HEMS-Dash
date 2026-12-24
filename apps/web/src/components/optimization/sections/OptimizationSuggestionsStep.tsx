@@ -42,7 +42,7 @@ export function OptimizationSuggestionsStep({
   aiRecommendation,
   recommendations,
 }: SuggestionsStepProps) {
-  const { money } = useNumberFormat();
+  const { money, price } = useNumberFormat();
   const { t } = useTranslation();
   const ActionIcon = aiRecommendation ? (ACTION_ICONS[aiRecommendation.action] ?? Zap) : Zap;
 
@@ -72,7 +72,16 @@ export function OptimizationSuggestionsStep({
               <p className="font-medium text-sm">
                 {t(`optimizationWizard.action_${aiRecommendation.action}`)}
               </p>
-              <p className="text-(--color-muted) text-xs">{aiRecommendation.reasoning}</p>
+              <p className="text-(--color-muted) text-xs">
+                {t(`optimizationWizard.reason_${aiRecommendation.reason}`, {
+                  price: price(aiRecommendation.currentPrice),
+                  time: aiRecommendation.optimalTimeSlot.start.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  savings: money(aiRecommendation.estimatedSavings),
+                })}
+              </p>
             </div>
           </div>
 

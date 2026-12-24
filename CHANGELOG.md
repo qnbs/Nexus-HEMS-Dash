@@ -15,16 +15,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
-- **Shorter pages on phones** — The hardware catalogue shows 12 devices at first and more on request (24 on larger screens). The tariff page keeps the most important parts open and folds the rest.
-- **German texts** — Leftovers such as “AI Optimizer”, “Monitoring & Health” and “Hardware Registry” are translated.
-- **Prices and numbers** — Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette no longer shows watts as kilowatts, and suggests using a solar surplus only from 500 W.
-- **Start for new visitors** — In the simulation, the overview says that all values are made up and suggests three things to try. The note can be closed for good.
-- **Sample plugins** — In the simulation, the plugin page offers two small samples instead of an empty page: the solar share of the demand, and a hint when electricity is cheap. They only read values.
-- **Adapter list** — The list on the plugin page loads in the demo again. Its eight entries were never published, so they are marked as not available yet and cannot be installed, and the made-up stars and downloads are gone. An adapter marked as verified is refused when its signature is missing.
-- **Emergency stop** — The button on the overview opens the emergency stop dialog directly instead of the settings. The texts no longer promise that devices are switched off: the browser disconnects, and the devices keep running with their last setting.
-- **Plain confirmations** — The confirmation asks “Charge the battery with 3 kW?” instead of naming an internal command such as SET_BATTERY_POWER.
 - **One battery rule** — A positive battery power means charging and a negative one discharging, for measured values and commands, in display, demo, energy flow and server. Before, the display and the demo used the opposite sign to the server, and the charge button of the energy flow page sent a discharge command. History saved in the browser needs no conversion: the demo saves none, and the simulated server already used this rule. Values of real devices are shown as the adapter delivers them; their direction is not verified (#510).
-- **Demo console** — The demo no longer reports errors for a missing server, a blocked duplicate stylesheet and a CSP directive that browsers ignore in a page.
 - **Battery commands** — `SET_BATTERY_POWER` and `SET_BATTERY_MODE` are rejected in live mode, in the server and in every web adapter. No device has been tested yet, and with some adapters a charge command would have discharged the battery. The simulation is not affected (#510).
 - **Audit files** — Audit and dead-letter files are now in `NEXUS_HEMS_DATA_DIR`. Files at the old location are not moved. At 10 MB a file is renamed to `.1` and replaces the previous one. A Compose volume that belongs to `root` needs a one-time change of its owner. With the default Helm values the files last as long as the pod (#504).
 - **Commands without an audit** — In live mode every command first writes an `attempted` entry, then its result. If the first entry cannot be written, the command is rejected. `STOP_CHARGING` is always sent.
@@ -43,6 +34,8 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Added
 
+- **ui** — **Start for new visitors:** In the simulation, the overview says that all values are made up and suggests three things to try. The note can be closed for good (#525).
+- **ui** — **Sample plugins:** In the simulation, the plugin page offers two small samples instead of an empty page: the solar share of the demand, and a hint when electricity is cheap. They only read values (#525).
 - **demo** — The public demo shows a moving, simulated energy flow (#500) and is marked as a simulation on the monitoring page (#502).
 - **ui** — One logo for the web app, desktop, phone and link preview, generated from a single file (#509).
 - **ocpp** — Limit for simultaneous charging station connections, and an opt-in listener for security profile 0.
@@ -50,6 +43,9 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Changed
 
+- **ui** — **Shorter pages on phones:** The hardware catalogue shows 12 devices at first and more on request (24 on larger screens). The tariff page keeps the most important parts open and folds the rest (#526).
+- **ui** — **Prices and numbers:** Energy prices are shown in cents everywhere, for example 15,0 ct/kWh. Before, the pages mixed “15,0 ct” and “0.150 €”. In German, numbers have a comma and amounts end with the euro sign. The command palette no longer shows watts as kilowatts, and suggests using a solar surplus only from 500 W (#524).
+- **ui** — **Plain confirmations:** The confirmation asks “Charge the battery with 3 kW?” instead of naming an internal command such as SET_BATTERY_POWER (#522).
 - **deps** — React 19.3 (#514).
 - **api** — `/api/health` reports the real adapters, mode and read-only state. Before, a placeholder reported five connected adapters (#499).
 - **api** — `NEXUS_HEMS_DATA_DIR` sets the data directory. Compose uses `/app/apps/api/data`, Helm `/data/nexus-hems` (#447).
@@ -58,6 +54,11 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Fixed
 
+- **ui** — **Emergency stop:** The button on the overview opens the emergency stop dialog directly instead of the settings. The texts no longer promise that devices are switched off: the browser disconnects, and the devices keep running with their last setting (#521).
+- **ui** — **Light themes:** Coloured text, the AI suggestions and the history chart are readable in “Solar Light” and “Minimal”, and the page background no longer turns dark at the lower right (#527).
+- **ui** — **German texts:** Leftovers such as “AI Optimizer”, “Monitoring & Health” and “Hardware Registry” are translated (#524).
+- **ui** — **Adapter list:** The list on the plugin page loads in the demo again. Its eight entries were never published, so they are marked as not available yet and cannot be installed, and the made-up stars and downloads are gone. An adapter marked as verified is refused when its signature is missing (#525).
+- **ui** — **Demo console:** The demo no longer reports errors for a missing server, a blocked duplicate stylesheet and a CSP directive that browsers ignore in a page (#523).
 - **ui** — The devices page shows the same battery direction as the energy flow, prices are compared with your own threshold, and forecast names are translated (#512).
 - **ui** — On phones the emergency stop button has a name for screen readers and dialogs no longer run out of the screen (#513).
 - **pwa** — The first visit no longer reloads the page (#503).

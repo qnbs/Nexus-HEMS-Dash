@@ -8,10 +8,10 @@ import { useAppStoreShallow } from '../store';
 import type { EnergyDataFull, OptimizerRecommendation } from '../workers/worker-types';
 
 const severityStyles = {
-  positive: 'border-emerald-400/35 bg-emerald-400/10 text-emerald-100',
-  warning: 'border-orange-400/35 bg-orange-400/10 text-orange-50',
-  critical: 'border-red-400/35 bg-red-400/10 text-red-50',
-  neutral: 'border-sky-400/30 bg-sky-400/10 text-sky-50',
+  positive: 'border-emerald-400/35 bg-emerald-400/10 text-(--color-text)',
+  warning: 'border-orange-400/35 bg-orange-400/10 text-(--color-text)',
+  critical: 'border-red-400/35 bg-red-400/10 text-(--color-text)',
+  neutral: 'border-sky-400/30 bg-sky-400/10 text-(--color-text)',
 } as const;
 
 const severityIcons = {
@@ -22,7 +22,8 @@ const severityIcons = {
 } as const;
 
 export function AIOptimizerPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { language } = i18n;
   const energyData = useAppStoreShallow((state) => state.energyData);
   const settings = useAppStoreShallow((state) => state.settings);
   const aiWorker = useAIWorker();
@@ -35,6 +36,7 @@ export function AIOptimizerPanel() {
       .computeRecommendations(input, {
         chargeThreshold: settings.chargeThreshold,
         maxGridImportKw: settings.maxGridImportKw,
+        language,
       })
       .then((recs) => {
         if (!cancelled) setRecommendations(recs);
@@ -42,7 +44,7 @@ export function AIOptimizerPanel() {
     return () => {
       cancelled = true;
     };
-  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw]);
+  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw, language]);
 
   return (
     <div className="glass-panel grid gap-3 p-4 sm:gap-4 sm:p-5">
