@@ -1,12 +1,15 @@
-import { FileBarChart, ShieldAlert, Sparkles } from 'lucide-react';
+import { FileBarChart, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useReadOnlyModeActive } from '../../../lib/use-read-only-mode';
+import { EmergencyStop } from '../../EmergencyStop';
 import { FloatingActionBar } from '../../ui/FloatingActionBar';
 
 /** Persistent quick-actions bar: optimize, export report, emergency stop. */
 export function QuickActionsBar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const isReadOnly = useReadOnlyModeActive();
 
   return (
     <FloatingActionBar
@@ -32,14 +35,7 @@ export function QuickActionsBar() {
             <FileBarChart size={16} aria-hidden="true" />
             <span className="sr-only sm:not-sr-only">{t('command.exportReport')}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="focus-ring inline-flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 font-medium text-red-400 text-sm transition-colors hover:bg-red-500/20"
-          >
-            <ShieldAlert size={16} aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">{t('safety.emergencyStopShort')}</span>
-          </button>
+          <EmergencyStop disabled={isReadOnly} compact />
         </div>
       }
     />
