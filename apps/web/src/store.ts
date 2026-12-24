@@ -38,6 +38,9 @@ export interface AppState {
   /** Runtime read-only flag from `GET /api/health` (not persisted). */
   backendReadOnly: boolean;
   commandPalette: CommandPalettePreferences;
+  /** The note for new visitors was closed. */
+  introDismissed: boolean;
+  dismissIntro: () => void;
   setEnergyData: (data: Partial<EnergyData>) => void;
   setConnected: (status: boolean) => void;
   setAdapterMode: (mode: BackendAdapterMode) => void;
@@ -139,7 +142,8 @@ type PersistedKey =
   | 'themeTransitionKey'
   | 'floorplan'
   | 'settings'
-  | 'commandPalette';
+  | 'commandPalette'
+  | 'introDismissed';
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -160,6 +164,8 @@ export const useAppStore = create<AppState>()(
       adapterMode: 'unknown' as BackendAdapterMode,
       backendReadOnly: false,
       commandPalette: { ...defaultCommandPalette },
+      introDismissed: false,
+      dismissIntro: () => set({ introDismissed: true }),
       setEnergyData: (data) =>
         set((state) => {
           // Skip update if all incoming values match current state
@@ -238,6 +244,7 @@ export const useAppStore = create<AppState>()(
           floorplan: state.floorplan,
           settings: safeSettings as StoredSettings,
           commandPalette: state.commandPalette,
+          introDismissed: state.introDismissed,
         };
       },
       // Deep-merge persisted settings with defaults so newly added keys
