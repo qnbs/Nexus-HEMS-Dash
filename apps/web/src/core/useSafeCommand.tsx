@@ -23,11 +23,12 @@ import { isLiveSafetyMode } from '../lib/adapter-mode';
 import { useAppStore } from '../store';
 import type { AdapterCommand } from './adapters/EnergyAdapter';
 import {
-  describeCommand,
+  commandSeverity,
   logCommandAudit,
   requiresConfirmation,
   validateCommandShape,
 } from './command-safety';
+import { commandSentence } from './command-sentence';
 import {
   type AdapterCommandDispatchResult,
   type AdapterDispatchRejectionReason,
@@ -96,7 +97,7 @@ async function executeCommand(
 }
 
 export function useSafeCommand() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isLive = isLiveSafetyMode(useAppStore((s) => s.adapterMode));
   const [state, setState] = useState<SafeCommandState>({ pending: false, lastError: null });
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -208,19 +209,14 @@ export function useSafeCommand() {
 
   // Build dialog props from pending command
   const dialogVariant: ConfirmVariant = pendingCommand
-    ? describeCommand(pendingCommand).severity
+    ? commandSeverity(pendingCommand.type)
     : 'warning';
 
   const dialogTitle = pendingCommand
     ? t('safety.confirmCommandTitle', 'Gerätebefehl bestätigen')
     : '';
 
-  const dialogBaseMessage = pendingCommand
-    ? t(describeCommand(pendingCommand).labelKey, {
-        type: pendingCommand.type,
-        value: String(pendingCommand.value),
-      })
-    : '';
+  const dialogBaseMessage = pendingCommand ? commandSentence(pendingCommand, t, i18n.language) : '';
 
   // In live mode, prepend an unmissable hardware warning to the confirmation.
   const dialogMessage =
