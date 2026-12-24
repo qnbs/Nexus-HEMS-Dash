@@ -26,8 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { InfluxDB, Point, type WriteApi } from '@influxdata/influxdb-client';
 import {
   type EventBusSubscriber,
@@ -35,10 +34,7 @@ import {
   type UnifiedEnergyDatapoint,
 } from '@nexus-hems/shared-types';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-/** Default matches Docker/Helm volume: `apps/api/data` (see NEXUS_HEMS_DATA_DIR). */
-const DEFAULT_DATA_DIR = join(__dirname, '../../data');
+import { DATA_DIR } from '../runtime-paths.js';
 
 const WAL_FILE = 'wal.ndjson';
 const WAL_FAILED_PREFIX = 'wal.ndjson.failed-';
@@ -121,7 +117,7 @@ export class TimeseriesService implements EventBusSubscriber {
   private failedArchiveSeq = 0;
 
   constructor(deps?: TimeseriesServiceDeps) {
-    this.dataDir = deps?.dataDir ?? getEnv('NEXUS_HEMS_DATA_DIR', DEFAULT_DATA_DIR);
+    this.dataDir = deps?.dataDir ?? DATA_DIR;
     this.walPath = join(this.dataDir, WAL_FILE);
     this.maxWalRecoveryAttempts = deps?.maxWalRecoveryAttempts ?? MAX_RETRY_ATTEMPTS;
     this.walBackgroundIntervalMs = deps?.walBackgroundIntervalMs ?? BACKGROUND_WAL_MS;

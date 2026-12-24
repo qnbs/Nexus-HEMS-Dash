@@ -13,7 +13,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import ModbusRTUDefault from 'modbus-serial';
 import type { ModbusRTU as ModbusRTUType } from 'modbus-serial/ModbusRTU.js';
 
@@ -35,11 +34,9 @@ import {
   recordAdapterPollLatency,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
 const MAX_RECONNECT_DELAY_MS = 60_000;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 // Register types supported by readRegister(). Any type outside this set is
 // logged as a warning and skipped rather than crashing the polling loop.
@@ -255,7 +252,7 @@ export class ModbusAdapter implements IProtocolAdapter {
           this.lastSuccessMs = Date.now();
           this.consecutiveErrors = 0;
         } else {
-          writeToDLQ({
+          writeToProtocolDLQ({
             ts: Date.now(),
             source: `${this.device.host}:${reg.address}`,
             rawPayload: JSON.stringify(candidate),
@@ -274,7 +271,7 @@ export class ModbusAdapter implements IProtocolAdapter {
             /* handled inside connectWithBackoff */
           });
         }
-        writeToDLQ({
+        writeToProtocolDLQ({
           ts: Date.now(),
           source: `${this.device.host}:${reg.address}`,
           rawPayload: '',
@@ -311,25 +308,3 @@ export class ModbusAdapter implements IProtocolAdapter {
 // ---------------------------------------------------------------------------
 // Dead-Letter Queue (shared across instances)
 // ---------------------------------------------------------------------------
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol?: ProtocolType;
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) {
-    dlqLineCount = 0;
-    // In production: rotate to dead-letter.ndjson.old-<timestamp>
-  }
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    // Never let DLQ errors bubble up to the adapter
-  }
-}

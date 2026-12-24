@@ -19,7 +19,6 @@
 
 import { randomInt } from 'node:crypto';
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, STATUS_CODES } from 'node:http';
 import type { WSCommandType } from '@nexus-hems/shared-types';
 import {
@@ -53,7 +52,6 @@ import {
   resolveOcppCsmsMaxSessions,
 } from '../../config/ocpp-csms-sp0-enable.js';
 import { recordAdapterDlq, recordAdapterError } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
@@ -67,6 +65,7 @@ import {
   SET_EV_CURRENT_ERROR,
   SET_EV_POWER_ERROR,
 } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 import { OcppLivenessProbe } from './ocpp-liveness-probe.js';
 
 /** SOC guardrail — blocks V2G discharge below this threshold (ISO 15118-20 §9.8). */
@@ -91,7 +90,6 @@ const ADMISSION_CLOSE_TERMINATE_MS = 5_000;
 const DISCONNECT_CLOSE_TIMEOUT_MS = 5_000;
 /** After forced `terminate()`, the listener must report closed within this time. */
 const DISCONNECT_SERVER_DRAIN_MS = 1_000;
-const MAX_DLQ_LINES = 10_000;
 /** Calls held back per connection while its identity is being checked. */
 const MAX_QUEUED_CALLS = 32;
 
@@ -117,7 +115,6 @@ function closeWithBoundedTeardown(ws: WebSocket, code: number, reason: string): 
   ws.once('close', () => clearTimeout(timer));
   ws.close(code, reason);
 }
-let dlqLineCount = 0;
 
 /** `unknown`: the call may have reached the station, but no answer arrived. */
 type OutboundOutcome = 'accepted' | 'rejected' | 'unknown';
@@ -207,14 +204,6 @@ export interface OcppCsmsProtocolAdapterConfig {
   maxSessions?: number;
   pingIntervalMs?: number;
   livenessProbeTimeoutMs?: number;
-}
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: ProtocolType;
 }
 
 const OCPP_EV_COMMANDS = new Set<WSCommandType>([
@@ -413,7 +402,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
 
   private recordBadFrame(raw: string, error: string): void {
     recordAdapterError(this.id, this.protocol, 'parse');
-    writeToDLQ({
+    writeToProtocolDLQ({
       ts: Date.now(),
       source: 'ocpp-csms-ws',
       rawPayload: raw.slice(0, 512),
@@ -1092,7 +1081,7 @@ export class OcppCsmsProtocolAdapter implements IProtocolAdapter, IProtocolComma
       this.consecutiveErrors = 0;
     } else {
       this.consecutiveErrors++;
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: session.chargePointId,
         rawPayload: JSON.stringify(candidate),
@@ -1136,15 +1125,4 @@ export function createOcppCsmsAdapterFromEnv(
     maxSessions: resolveOcppCsmsMaxSessions(env),
     pingIntervalMs: resolveOcppCsmsPingIntervalMs(env),
   });
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) return;
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    /* best-effort */
-  }
 }

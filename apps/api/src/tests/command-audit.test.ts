@@ -1,16 +1,12 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type CommandAuditEntry,
   readRecentCommandAudit,
   writeCommandAuditEntry,
 } from '../data/command-audit.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-// Mirror the module's resolution: data dir is apps/api/data (../../data from src/data/).
-const AUDIT_PATH = join(__dirname, '../../data/command-audit.ndjson');
+import { COMMAND_AUDIT_PATH } from '../runtime-paths.js';
 
 function makeEntry(overrides: Partial<CommandAuditEntry> = {}): CommandAuditEntry {
   return {
@@ -27,11 +23,11 @@ function makeEntry(overrides: Partial<CommandAuditEntry> = {}): CommandAuditEntr
 
 describe('command-audit NDJSON store', () => {
   beforeEach(() => {
-    if (existsSync(AUDIT_PATH)) rmSync(AUDIT_PATH);
+    if (existsSync(COMMAND_AUDIT_PATH)) rmSync(COMMAND_AUDIT_PATH);
   });
 
   afterEach(() => {
-    if (existsSync(AUDIT_PATH)) rmSync(AUDIT_PATH);
+    if (existsSync(COMMAND_AUDIT_PATH)) rmSync(COMMAND_AUDIT_PATH);
   });
 
   it('returns an empty array when no audit file exists', () => {
@@ -79,8 +75,8 @@ describe('command-audit NDJSON store', () => {
   });
 
   it('tolerates a corrupt line without throwing', () => {
-    mkdirSync(dirname(AUDIT_PATH), { recursive: true });
-    writeFileSync(AUDIT_PATH, 'not-json\n', 'utf8');
+    mkdirSync(dirname(COMMAND_AUDIT_PATH), { recursive: true });
+    writeFileSync(COMMAND_AUDIT_PATH, 'not-json\n', 'utf8');
     // A corrupt file yields [] rather than throwing.
     expect(readRecentCommandAudit()).toEqual([]);
   });

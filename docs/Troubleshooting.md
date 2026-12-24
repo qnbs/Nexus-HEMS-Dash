@@ -280,10 +280,19 @@ docker compose logs api | jq 'select(.level == "error")'
 
 ### Dead Letter Queue
 
-Failed adapter events are written to `apps/api/data/dead-letter.ndjson`:
+Failed adapter events are written to `dead-letter.ndjson` in the runtime directory: `<NEXUS_HEMS_DATA_DIR>/runtime`, or `.runtime/api` in the API's working directory when no data directory is configured.
 
 ```bash
-tail -f apps/api/data/dead-letter.ndjson | jq .
+tail -f apps/api/.runtime/api/dead-letter.ndjson | jq .
+```
+
+### Audit or Dead Letters Are Not Written
+
+`GET /api/health` reports `storage.writable` and `storage.writeErrors`. If `writable` is `false`, the data directory does not belong to the server user (uid 65532 in the containers). Compose volumes created before this check existed can belong to `root`. Change the owner once, then restart the API:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm --no-deps --user 0 --cap-add CHOWN \
+  --entrypoint /nodejs/bin/node api -e "const fs=require('fs'),d='/app/apps/api/data';fs.chownSync(d,65532,65532);for(const f of fs.readdirSync(d,{recursive:true}))fs.chownSync(d+'/'+f,65532,65532)"
 ```
 
 ### Client-Side Logs

@@ -34,7 +34,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import ModbusRTUDefault from 'modbus-serial';
 import type { ModbusRTU as ModbusRTUType } from 'modbus-serial/ModbusRTU.js';
 
@@ -56,13 +55,13 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
   ProtocolCommandResult,
 } from '../protocol-command.js';
 import { HEAT_PUMP_MODE_ERROR, HeatPumpModeValueSchema } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
 // ---------------------------------------------------------------------------
 // Manufacturer register profiles
@@ -233,29 +232,6 @@ export interface HeatPumpAdapterConfig {
 // ---------------------------------------------------------------------------
 // Adapter
 // ---------------------------------------------------------------------------
-
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
-
-function writeToDLQ(entry: {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-}): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) dlqLineCount = 0;
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(
-      DEAD_LETTER_QUEUE_PATH,
-      `${JSON.stringify({ ...entry, protocol: 'heatpump' })}\n`,
-      'utf8',
-    );
-    dlqLineCount++;
-  } catch {
-    /* never propagate */
-  }
-}
 
 export class HeatPumpAdapter implements IProtocolAdapter, IProtocolCommandHandler {
   readonly id: string;
@@ -455,7 +431,13 @@ export class HeatPumpAdapter implements IProtocolAdapter, IProtocolCommandHandle
         this.scheduleReconnect();
       }
 
-      writeToDLQ({ ts: Date.now(), source: this.config.host, rawPayload: '', error: errMsg });
+      writeToProtocolDLQ({
+        ts: Date.now(),
+        source: this.config.host,
+        rawPayload: '',
+        error: errMsg,
+        protocol: this.protocol,
+      });
       recordAdapterDlq(this.id, this.protocol);
     }
   }

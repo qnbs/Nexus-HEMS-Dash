@@ -28,7 +28,6 @@
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, X509Certificate } from 'node:crypto';
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import https from 'node:https';
 import { dirname, resolve } from 'node:path';
@@ -47,19 +46,18 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
 import {
   type EEBUSDeviceEntry,
   listDevices,
   updateDeviceStatus,
 } from '../../services/EEBusTrustStore.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 const MAX_RECONNECT_DELAY_MS = 120_000;
-const MAX_DLQ_LINES = 10_000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const SHIP_HELLO_TIMEOUT_MS = 30_000;
 
@@ -75,7 +73,6 @@ const CA_FILE = process.env.EEBUS_CA_FILE
   ? resolve(process.cwd(), process.env.EEBUS_CA_FILE)
   : null;
 
-let dlqLineCount = 0;
 let _cachedCert: { cert: string; key: string } | null = null;
 
 // ---------------------------------------------------------------------------
@@ -237,25 +234,6 @@ function extractSKI(rawDerCert: Buffer): string {
 // ---------------------------------------------------------------------------
 // Dead-Letter Queue
 // ---------------------------------------------------------------------------
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: string;
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) dlqLineCount = 0;
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    // DLQ errors must never propagate
-  }
-}
 
 // ---------------------------------------------------------------------------
 // EebusDataSession — one persistent SHIP/SPINE session per trusted device
@@ -450,7 +428,7 @@ class EebusDataSession {
       msg = JSON.parse(raw);
     } catch {
       // Binary SHIP framing — not yet supported; log to DLQ
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: this.ski,
         rawPayload: raw.slice(0, 256),
@@ -561,7 +539,7 @@ class EebusDataSession {
     if (result.success) {
       this.emitter.emit('data', result.data);
     } else {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: `eebus-${this.ski}:measurement`,
         rawPayload: JSON.stringify(candidate),

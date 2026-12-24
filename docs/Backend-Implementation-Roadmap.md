@@ -175,7 +175,7 @@ interface TopicPattern {
 
 ### Dead-Letter Queue
 
-Location: `apps/api/data/dead-letter.ndjson`
+Location: `dead-letter.ndjson` in the runtime directory ([ADR-034](adr/ADR-034-durable-audit-storage.md))
 
 Triggers:
 - JSON parse failure

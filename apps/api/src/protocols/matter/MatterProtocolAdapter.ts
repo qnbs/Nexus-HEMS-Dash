@@ -16,9 +16,7 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import {
   type AdapterHealth,
   energyDatapointSchema,
@@ -33,13 +31,14 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { resolveDataFile } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
   ProtocolCommandResult,
 } from '../protocol-command.js';
 import { HeatPumpModeValueSchema } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 import {
   MATTER_CLUSTER,
   type MatterNodeMapping,
@@ -48,8 +47,6 @@ import {
 } from './matter-cluster-map.js';
 
 const CONNECT_TIMEOUT_MS = 15_000;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 interface MatterWSMessage {
   type?: string;
@@ -80,14 +77,6 @@ export interface MatterProtocolAdapterConfig {
   nodeMappings?: MatterNodeMapping[];
   nodeIds?: number[];
   heatPumpNodeId?: number;
-}
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: ProtocolType;
 }
 
 export class MatterProtocolAdapter implements IProtocolAdapter, IProtocolCommandHandler {
@@ -240,7 +229,7 @@ export class MatterProtocolAdapter implements IProtocolAdapter, IProtocolCommand
         } catch (err) {
           recordAdapterError(this.id, this.protocol, 'parse_error');
           this.consecutiveErrors++;
-          writeToDLQ({
+          writeToProtocolDLQ({
             ts: Date.now(),
             source: url,
             rawPayload: String(raw).slice(0, 4096),
@@ -338,7 +327,7 @@ export class MatterProtocolAdapter implements IProtocolAdapter, IProtocolCommand
     });
 
     if (!datapoint.success) {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: `node-${input.nodeId}`,
         rawPayload: String(input.value),
@@ -442,9 +431,7 @@ export function createMatterAdapterFromEnv(
   const host = env.MATTER_BRIDGE_HOST?.trim();
   if (!host) return null;
 
-  const mapPath =
-    env.MATTER_NODE_MAP_PATH?.trim() ||
-    join(dirname(fileURLToPath(import.meta.url)), '../../data/matter-node-map.json');
+  const mapPath = env.MATTER_NODE_MAP_PATH?.trim() || resolveDataFile('matter-node-map.json', env);
 
   const mappings = nodeMappings ?? loadMatterNodeMappings(mapPath);
   if (mappings.length === 0) {
@@ -474,17 +461,4 @@ export function createMatterAdapterFromEnv(
   }
 
   return new MatterProtocolAdapter(adapterConfig);
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) return;
-  setImmediate(() => {
-    try {
-      mkdirSync(API_RUNTIME_DIR, { recursive: true });
-      appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-      dlqLineCount++;
-    } catch {
-      /* best-effort */
-    }
-  });
 }

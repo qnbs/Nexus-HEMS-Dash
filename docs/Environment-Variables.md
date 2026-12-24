@@ -25,7 +25,7 @@ are stored AES-GCM-encrypted in the browser (BYOK, `/settings/ai`).
 | `PORT` | `3000` | — | HTTP/WebSocket listen port. |
 | `LOG_LEVEL` | `info` | — | `error` \| `warn` \| `info` \| `debug`. |
 | `WEB_DIST_PATH` | `../web/dist` | — | Path the API serves the built SPA from. |
-| `NEXUS_API_RUNTIME_DIR` | OS temp | — | Writable dir for runtime state (audit NDJSON, EEBUS trust store). |
+| `NEXUS_API_RUNTIME_DIR` | `<NEXUS_HEMS_DATA_DIR>/runtime` if that is set, else `.runtime/api` in the working directory | — | Writable directory for the adapter dead-letter queue (`dead-letter.ndjson`). |
 | `TRUST_PROXY` | `false` | ⚠️ behind proxy | Trust `X-Forwarded-*` (set when behind nginx/K8s ingress). See `docs/Deployment-Guide.md` §2.1. |
 
 ## Authentication & JWT (API)
@@ -78,7 +78,7 @@ See `docs/Protocol-Adapter-Guide-Backend.md`.
 | `INFLUXDB_TOKEN` | `nexus-hems-influx-token` | ⚠️ live | InfluxDB API token (**change in production**). |
 | `INFLUXDB_ORG` | `nexus-hems` | — | InfluxDB org. |
 | `INFLUXDB_BUCKET` | `nexus-hems` | — | InfluxDB bucket. |
-| `NEXUS_HEMS_DATA_DIR` | `apps/api/data` (resolved from package) | — | Writable directory for the Influx write-ahead log (`wal.ndjson`), quarantine (`wal-corrupt.ndjson`), and recovery sidecars (`.recovering`, `.failed-*`, `.recovery-progress.json`). Production Docker Compose sets `/app/apps/api/data` to match the `api_data` volume. Helm defaults to `/data/nexus-hems` on **`emptyDir`** (WAL is **not** preserved across pod deletion); for durable WAL set `server.walPersistence` (PVC) with **`replicaCount.server: 1`** — [ADR-031](adr/ADR-031-kubernetes-wal-deployment-contract.md), `helm/nexus-hems/values-edge-live.yaml`. |
+| `NEXUS_HEMS_DATA_DIR` | `apps/api/data` (resolved from package) | — | Writable directory for all persistent API files ([ADR-034](adr/ADR-034-durable-audit-storage.md)): command audit (`command-audit.ndjson`), decision audit (`audit.ndjson`), the mapping files `ha-entity-map.json`, `matter-node-map.json` and `z2m-device-map.json`, the Influx write-ahead log (`wal.ndjson`), quarantine (`wal-corrupt.ndjson`), and recovery sidecars (`.recovering`, `.failed-*`, `.recovery-progress.json`). Production Docker Compose sets `/app/apps/api/data` to match the `api_data` volume. Helm defaults to `/data/nexus-hems` on **`emptyDir`** (WAL is **not** preserved across pod deletion); for durable WAL set `server.walPersistence` (PVC) with **`replicaCount.server: 1`** — [ADR-031](adr/ADR-031-kubernetes-wal-deployment-contract.md), `helm/nexus-hems/values-edge-live.yaml`. |
 | `NEXUS_HEMS_WAL_STORAGE_CLASS` | unset → `unknown` | — | Helm sets `ephemeral` (emptyDir) or `pvc` (persistent PVC). Bare-metal / Compose may leave unset (`unknown`). Health maps `ephemeral`/`emptydir` → ephemeral, `pvc`/`persistent` → persistent (`apps/api/src/config/wal-storage.ts`). |
 | `REDIS_URL` | — | — | Optional. Shared Redis for JTI revocation (ADR-003), offline sync (ADR-030), and the EEBUS trust store (`EEBUS_TRUST_BACKEND=redis`). Falls back to in-memory stores when unset. |
 | `REDIS_REQUIRED` | — | — | When `true`, startup fails if `REDIS_URL` is unset or Redis is unreachable (multi-replica / HA sync). |

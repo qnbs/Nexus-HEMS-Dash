@@ -19,9 +19,7 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import {
   type AdapterHealth,
   energyDatapointSchema,
@@ -36,13 +34,14 @@ import {
   recordAdapterError,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
+import { resolveDataFile } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
   ProtocolCommandResult,
 } from '../protocol-command.js';
 import { HeatPumpModeValueSchema, parseOptionalMainsVoltageEnv } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 import { resolveHeatPumpModeServiceCall } from './ha-mqtt-command-mapper.js';
 import {
   type HAEntityMapping,
@@ -60,8 +59,6 @@ const HA_WS_COMMANDS = new Set<WSCommandType>([
 const CONNECT_TIMEOUT_MS = 15_000;
 const CALL_SERVICE_TIMEOUT_MS = 10_000;
 const DEFAULT_MAINS_VOLTAGE = 230;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 interface PendingServiceCall {
   resolve: (success: boolean, error?: string) => void;
@@ -109,14 +106,6 @@ export interface HomeAssistantProtocolAdapterConfig {
   wallboxSwitchEntityId?: string;
   heatPumpModeEntityId?: string;
   mainsVoltage?: number;
-}
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: ProtocolType;
 }
 
 export class HomeAssistantProtocolAdapter implements IProtocolAdapter, IProtocolCommandHandler {
@@ -285,7 +274,7 @@ export class HomeAssistantProtocolAdapter implements IProtocolAdapter, IProtocol
         } catch (err) {
           recordAdapterError(this.id, this.protocol, 'parse_error');
           this.consecutiveErrors++;
-          writeToDLQ({
+          writeToProtocolDLQ({
             ts: Date.now(),
             source: url,
             rawPayload: String(raw).slice(0, 4096),
@@ -362,7 +351,7 @@ export class HomeAssistantProtocolAdapter implements IProtocolAdapter, IProtocol
 
     const value = parseHANumericState(newState.state, unit, resolution.metric, resolution.scale);
     if (value === null) {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: entityId,
         rawPayload: newState.state,
@@ -384,7 +373,7 @@ export class HomeAssistantProtocolAdapter implements IProtocolAdapter, IProtocol
     });
 
     if (!datapoint.success) {
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: entityId,
         rawPayload: newState.state,
@@ -608,9 +597,7 @@ export function createHomeAssistantAdapterFromEnv(
   const token = env.HA_TOKEN?.trim();
   if (!host || !token) return null;
 
-  const mapPath =
-    env.HA_ENTITY_MAP_PATH?.trim() ||
-    join(dirname(fileURLToPath(import.meta.url)), '../../data/ha-entity-map.json');
+  const mapPath = env.HA_ENTITY_MAP_PATH?.trim() || resolveDataFile('ha-entity-map.json', env);
 
   const entityMappingsResolved = entityMappings ?? loadHAEntityMappings(mapPath);
   if (entityMappingsResolved.length === 0) {
@@ -656,17 +643,4 @@ function resolveWallboxSwitchEntity(entityMap: Map<string, HAEntityMapping>): st
     if (entityId.startsWith('switch.')) return entityId;
   }
   return undefined;
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) return;
-  setImmediate(() => {
-    try {
-      mkdirSync(API_RUNTIME_DIR, { recursive: true });
-      appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-      dlqLineCount++;
-    } catch {
-      /* best-effort */
-    }
-  });
 }

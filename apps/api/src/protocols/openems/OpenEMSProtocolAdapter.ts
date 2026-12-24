@@ -19,7 +19,6 @@
  */
 
 import EventEmitter from 'node:events';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import {
   type AdapterHealth,
   type EnergyRole,
@@ -37,7 +36,6 @@ import {
   recordAdapterPollLatency,
   recordAdapterReconnect,
 } from '../../middleware/adapter-metrics.js';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../../runtime-paths.js';
 import type {
   IProtocolCommandHandler,
   ProtocolCommandRequest,
@@ -55,6 +53,7 @@ import {
   SET_EV_CURRENT_ERROR,
   SET_EV_POWER_ERROR,
 } from '../protocol-command.js';
+import { writeToProtocolDLQ } from '../protocol-dlq.js';
 import { isSafeComponentId, sanitizeWritableProperties } from './openems-writable-rules.js';
 
 const OPENEMS_EV_COMMANDS = new Set<WSCommandType>([
@@ -78,8 +77,6 @@ const OPENEMS_COMMANDS = new Set<WSCommandType>([
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const CONNECT_TIMEOUT_MS = 15_000;
 const RPC_TIMEOUT_MS = 10_000;
-const MAX_DLQ_LINES = 10_000;
-let dlqLineCount = 0;
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -125,14 +122,6 @@ export interface OpenEMSProtocolAdapterConfig {
   essControllerId?: string;
   peakShavingControllerId?: string;
   hpSgReadyControllerId?: string;
-}
-
-interface DLQEntry {
-  ts: number;
-  source: string;
-  rawPayload: string;
-  error: string;
-  protocol: ProtocolType;
 }
 
 export class OpenEMSProtocolAdapter implements IProtocolAdapter, IProtocolCommandHandler {
@@ -319,7 +308,7 @@ export class OpenEMSProtocolAdapter implements IProtocolAdapter, IProtocolComman
       }
     } catch (err) {
       recordAdapterError(this.id, this.protocol, 'parse');
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: 'openems-ws',
         rawPayload: raw.slice(0, 512),
@@ -352,7 +341,7 @@ export class OpenEMSProtocolAdapter implements IProtocolAdapter, IProtocolComman
     } catch (err) {
       this.consecutiveErrors++;
       recordAdapterError(this.id, this.protocol, 'subscribe');
-      writeToDLQ({
+      writeToProtocolDLQ({
         ts: Date.now(),
         source: 'subscribeChannels',
         rawPayload: '',
@@ -399,7 +388,7 @@ export class OpenEMSProtocolAdapter implements IProtocolAdapter, IProtocolComman
         this.emitter.emit('data', parsed.data);
         this.lastSuccessMs = timestamp;
       } else {
-        writeToDLQ({
+        writeToProtocolDLQ({
           ts: Date.now(),
           source: mapping.address,
           rawPayload: JSON.stringify(candidate),
@@ -638,15 +627,4 @@ export function createOpenEMSAdapterFromEnv(
     hpSgReadyControllerId: env.OPENEMS_HP_SGREADY_CTRL_ID?.trim() || 'ctrlIoHeatPumpSgReady0',
     ...(pollMs !== undefined && Number.isFinite(pollMs) ? { pollIntervalMs: pollMs } : {}),
   });
-}
-
-function writeToDLQ(entry: DLQEntry): void {
-  if (dlqLineCount >= MAX_DLQ_LINES) return;
-  try {
-    mkdirSync(API_RUNTIME_DIR, { recursive: true });
-    appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    dlqLineCount++;
-  } catch {
-    /* best-effort */
-  }
 }

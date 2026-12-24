@@ -131,6 +131,9 @@ jobs:
             -t nexus-hems-backend:${{ github.sha }} \
             -f Dockerfile.server .
 
+      - name: Verify that the command audit survives a container replacement
+        run: bash scripts/verify-container-audit.sh "nexus-hems-backend:${GITHUB_SHA}"
+
       - name: Generate SBOM (syft)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:

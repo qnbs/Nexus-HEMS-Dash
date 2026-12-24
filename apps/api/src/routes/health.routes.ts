@@ -14,6 +14,7 @@ import { resolveBuildMetadata } from '../config/build-info.js';
 import { isReadOnlyMode } from '../config/read-only-mode.js';
 import { resolveWalStorageClass } from '../config/wal-storage.js';
 import { getAdapterHealthSummary } from '../protocols/index.js';
+import { getStorageHealth } from '../services/storage-health.js';
 
 /** Factory for unauthenticated `/api/health` routes. */
 export function createHealthRoutes(): Router {
@@ -34,6 +35,7 @@ export function createHealthRoutes(): Router {
       mode: health.mode,
       readOnly: isReadOnlyMode(),
       walStorageClass,
+      storage: getStorageHealth(),
       ...(walStorageClass === 'ephemeral'
         ? { walDurabilityNotice: 'WAL data is not durable across Pod recreation (emptyDir).' }
         : {}),

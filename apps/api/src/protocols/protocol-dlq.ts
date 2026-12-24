@@ -3,9 +3,9 @@
  * All adapters append to DEAD_LETTER_QUEUE_PATH — enforce one global line cap.
  */
 
-import { appendFileSync, mkdirSync } from 'node:fs';
 import type { ProtocolType } from '@nexus-hems/shared-types';
-import { API_RUNTIME_DIR, DEAD_LETTER_QUEUE_PATH } from '../runtime-paths.js';
+import { appendDurableLine } from '../data/durable-log.js';
+import { DEAD_LETTER_QUEUE_PATH } from '../runtime-paths.js';
 
 export const MAX_PROTOCOL_DLQ_LINES = 10_000;
 
@@ -20,14 +20,15 @@ export interface ProtocolDlqEntry {
 }
 
 export function writeToProtocolDLQ(entry: ProtocolDlqEntry): void {
-  if (protocolDlqLineCount >= MAX_PROTOCOL_DLQ_LINES) return;
-  protocolDlqLineCount++;
   setImmediate(() => {
-    try {
-      mkdirSync(API_RUNTIME_DIR, { recursive: true });
-      appendFileSync(DEAD_LETTER_QUEUE_PATH, `${JSON.stringify(entry)}\n`, 'utf8');
-    } catch {
-      /* best-effort */
+    if (protocolDlqLineCount >= MAX_PROTOCOL_DLQ_LINES) return;
+    // Only written lines count, so a storage failure does not use up the cap.
+    if (!appendDurableLine('dead_letter', DEAD_LETTER_QUEUE_PATH, entry)) return;
+    protocolDlqLineCount++;
+    if (protocolDlqLineCount === MAX_PROTOCOL_DLQ_LINES) {
+      console.warn(
+        '[ProtocolDLQ] Line cap reached; further dead letters are dropped until restart',
+      );
     }
   });
 }
