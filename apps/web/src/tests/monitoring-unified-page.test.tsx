@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEnergyStoreBase } from '../core/useEnergyStore';
 import MonitoringUnified from '../pages/Monitoring';
 
 vi.mock('react-i18next', () => ({
@@ -42,6 +43,7 @@ vi.mock('../pages/MonitoringPage', () => ({
 
 const storeState = vi.hoisted(() => ({
   connected: true,
+  adapterMode: 'live',
   debugMode: false,
   updateSettings: vi.fn<(data: { debugMode?: boolean }) => void>(),
 }));
@@ -50,20 +52,36 @@ vi.mock('../store', () => ({
   useAppStoreShallow: (
     selector: (state: {
       connected: boolean;
+      adapterMode: string;
       settings: { debugMode: boolean };
       updateSettings: (data: { debugMode?: boolean }) => void;
     }) => unknown,
   ) =>
     selector({
       connected: storeState.connected,
+      adapterMode: storeState.adapterMode,
       settings: { debugMode: storeState.debugMode },
       updateSettings: storeState.updateSettings,
     }),
 }));
 
+const defaultAdapters = useEnergyStoreBase.getState().adapters;
+
+/** Enables only the given adapters, with the given connection state. */
+function setAdapters(online: Record<string, boolean>): void {
+  const adapters = { ...defaultAdapters };
+  for (const [id, entry] of Object.entries(defaultAdapters)) {
+    const status = online[id] ? 'connected' : 'disconnected';
+    adapters[id] = { ...entry, enabled: id in online, status };
+  }
+  useEnergyStoreBase.setState({ adapters });
+}
+
 describe('Monitoring unified page', () => {
   beforeEach(() => {
+    setAdapters({ 'victron-mqtt': true, knx: true });
     storeState.connected = true;
+    storeState.adapterMode = 'live';
     storeState.debugMode = false;
     storeState.updateSettings.mockClear();
     panelControl.shouldThrow = false;
@@ -86,11 +104,59 @@ describe('Monitoring unified page', () => {
     expect(screen.getByText('monitoringUnified.systemDegraded')).toBeInTheDocument();
   });
 
+  it('reports the simulation instead of a fault in demo mode', () => {
+    storeState.connected = false;
+    storeState.adapterMode = 'mock';
+    render(<MonitoringUnified />);
+
+    expect(screen.getByText('monitoringUnified.systemSimulation')).toBeInTheDocument();
+    expect(screen.getAllByText('mode.simulationBadge').length).toBeGreaterThan(0);
+    expect(screen.queryByText('monitoringUnified.systemDegraded')).not.toBeInTheDocument();
+    expect(screen.queryByText('common.disconnected')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+\/\d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('monitoringUnified.protocolKnx')).not.toBeInTheDocument();
+  });
+
+  it('reports a lost adapter although another one is connected', () => {
+    setAdapters({ 'victron-mqtt': true, knx: false });
+    render(<MonitoringUnified />);
+
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('header.degradedAdapters');
+    expect(screen.queryByText('common.connected')).not.toBeInTheDocument();
+    expect(screen.getByText('monitoringUnified.systemDegraded')).toBeInTheDocument();
+    expect(screen.getByText('monitoringUnified.protocolKnx')).toBeInTheDocument();
+    expect(screen.queryByText('monitoringUnified.protocolOcpp')).not.toBeInTheDocument();
+  });
+
+  it('marks the adapter card as critical when nothing is connected', () => {
+    setAdapters({});
+    storeState.connected = false;
+    render(<MonitoringUnified />);
+
+    const card = screen.getByText('0/0').closest('.glass-panel');
+    expect(card?.querySelector('.energy-pulse')).toBeInTheDocument();
+  });
+
+  it('claims no adapters when only the backend connection is up', () => {
+    setAdapters({});
+    vi.stubEnv('VITE_BACKEND_WS', 'true');
+    useEnergyStoreBase.setState({ serverWsConnected: true });
+    storeState.connected = false;
+    render(<MonitoringUnified />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('common.connected');
+    expect(screen.getByText('monitoringUnified.systemHealthy')).toBeInTheDocument();
+    expect(screen.getByText('0/0')).toBeInTheDocument();
+    useEnergyStoreBase.setState({ serverWsConnected: false });
+    vi.unstubAllEnvs();
+  });
+
   it('shows summary cards while power user mode is off', () => {
     render(<MonitoringUnified />);
 
     expect(screen.getByText('monitoringUnified.adaptersOnline')).toBeInTheDocument();
-    expect(screen.getByText('5/5')).toBeInTheDocument();
+    expect(screen.getByText('2/2')).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(screen.queryByTestId('monitoring-detail-panel')).not.toBeInTheDocument();
   });

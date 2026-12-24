@@ -11,17 +11,25 @@ All schemas are defined with Zod in `packages/shared-types/src/protocol.ts` (imp
 
 Health check (no auth required).
 
-**Response** `200 OK`
+**Response** `200 OK`, or `503` when live mode has no adapter or an unhealthy one
 
 ```json
 {
-  "status": "ok",
-  "uptime": 3600,
-  "adapters": [{ "id": "victron-mqtt", "status": "connected" }]
+  "status": "healthy",
+  "mode": "mock",
+  "readOnly": false,
+  "walStorageClass": "unknown",
+  "timestamp": "2026-12-22T10:00:00.000Z",
+  "version": "1.12.2",
+  "adapters": []
 }
 ```
 
 > JWT metadata fields (`kid`, `rotationDueIn`) were removed from the health response to prevent information disclosure (security remediation MED-05).
+
+### `GET /api/health/live`
+
+Liveness check (no auth required). Returns `200 { "status": "ok" }` while the process answers, whatever the adapter state.
 
 ### `POST /api/auth/token`
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  claimHttpIdempotency,
   clearIdempotencyCacheForTests,
   clearWsIdempotencyCacheForTests,
   getIdempotencyRecord,
@@ -19,6 +20,12 @@ describe('idempotency-cache', () => {
     const hit = await getIdempotencyRecord('key-1');
     expect(hit?.statusCode).toBe(200);
     expect(hit?.body).toEqual({ ok: true });
+  });
+
+  it('tells a repeat from a key conflict while the first request is still running', async () => {
+    expect((await claimHttpIdempotency('key-2', 'body-a')).kind).toBe('proceed');
+    expect((await claimHttpIdempotency('key-2', 'body-a')).kind).toBe('in_flight');
+    expect((await claimHttpIdempotency('key-2', 'body-b')).kind).toBe('conflict');
   });
 
   it('tracks WS idempotency keys to prevent double execution', async () => {

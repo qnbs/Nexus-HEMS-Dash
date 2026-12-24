@@ -11,16 +11,20 @@ import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
 import { isReadOnlyMode } from '../config/read-only-mode.js';
 import { isProductionRuntime } from '../config/runtime-env.js';
 import { logger } from '../core/logger.js';
-import { type CommandOutcome, writeCommandAuditEntry } from '../data/command-audit.js';
+import type { CommandOutcome } from '../data/command-audit.js';
 import { applyMockCommandMutation } from '../data/mock-command-mutation.js';
 import { mockData, updateMockData } from '../data/mock-data.js';
 import { type AuthenticatedClient, authenticateWS, type JWTScope } from '../middleware/auth.js';
 import { setMetric, updateServerMetrics, wsMessageCount } from '../middleware/metrics.js';
-import { dispatchProtocolCommand } from '../protocols/ProtocolCommandRouter.js';
 import {
   type ProtocolCommandRequest,
   resolveProtocolDispatchOutcome,
 } from '../protocols/protocol-command.js';
+import {
+  type CommandAuditOrigin,
+  dispatchAuditedCommand,
+  recordCommandAudit,
+} from '../services/audited-command-dispatch.js';
 import type { LiveEnergyAggregator } from '../services/LiveEnergyAggregator.js';
 import {
   beginPhysicalCommandReplay,
@@ -66,7 +70,22 @@ export function validateWSCommand(
 // HIGH-06/HIGH-07: Per-IP connection limiting now lives in ./ws-conn-limit.ts so
 // the OCPP/EEBUS proxy paths share the same cap. See that module for rationale.
 
-/** Audit a command outcome to the append-only NDJSON log. Never throws. */
+/** On this path the client's idempotency key is also the command id. */
+function auditOrigin(
+  wsAuthMap: WeakMap<WebSocket, AuthenticatedClient>,
+  ws: WebSocket,
+  idempotencyKey?: string,
+): CommandAuditOrigin {
+  const client = wsAuthMap.get(ws);
+  return {
+    clientId: client?.clientId ?? 'anonymous',
+    scope: client?.scope ?? 'read',
+    commandId: idempotencyKey,
+    idempotencyKey,
+  };
+}
+
+/** Audit a command that is not dispatched to an adapter. Never throws. */
 function auditCommand(
   wsAuthMap: WeakMap<WebSocket, AuthenticatedClient>,
   ws: WebSocket,
@@ -74,19 +93,16 @@ function auditCommand(
   value: number | string | boolean | null,
   outcome: CommandOutcome,
   reason?: string,
-  targetAdapterId?: string,
+  target: Pick<WSCommand, 'targetAdapterId' | 'chargePointId' | 'idempotencyKey'> = {},
 ): void {
-  const client = wsAuthMap.get(ws);
-  writeCommandAuditEntry({
-    ts: Date.now(),
-    clientId: client?.clientId ?? 'anonymous',
-    scope: client?.scope ?? 'read',
+  recordCommandAudit({
+    ...auditOrigin(wsAuthMap, ws, target.idempotencyKey?.trim() || undefined),
     commandType,
     value,
     outcome,
     reason,
-    ...(targetAdapterId ? { targetAdapterId } : {}),
-    mode: getEffectiveAdapterMode(),
+    targetAdapterId: target.targetAdapterId,
+    chargePointId: target.chargePointId,
   });
 }
 
@@ -338,28 +354,26 @@ async function handleWsPhysicalCommandLedger(
   ws: WebSocket,
   wsAuthMap: WeakMap<WebSocket, AuthenticatedClient>,
   liveAggregator: LiveEnergyAggregator | undefined,
-  params: {
-    idempotencyKey: string;
-    cmdType: string;
-    commandValue: number | string | boolean;
-    targetAdapterId?: string;
-  },
+  cmd: WSCommand,
+  idempotencyKey: string,
 ): Promise<boolean> {
-  const { idempotencyKey, cmdType, commandValue, targetAdapterId } = params;
   const physicalBegin = await beginPhysicalCommandReplay({
     commandId: idempotencyKey,
     idempotencyKey,
+  }).catch((error: unknown) => {
+    logger.error('WebSocket command not sent: command ledger failed', { error: String(error) });
+    return { kind: 'failed' as const };
   });
+  if (physicalBegin.kind === 'failed') {
+    const reason = 'Not sent: command ledger failed';
+    auditCommand(wsAuthMap, ws, cmd.type, cmd.value, 'rejected_dispatch', reason, cmd);
+    safeSend(ws, { type: 'ERROR', error: 'Command not sent: the command ledger failed' });
+    return true;
+  }
+  const auditDuplicate = (reason: string): void =>
+    auditCommand(wsAuthMap, ws, cmd.type, cmd.value, 'duplicate', reason, cmd);
   if (physicalBegin.kind === 'unknown') {
-    auditCommand(
-      wsAuthMap,
-      ws,
-      cmdType,
-      commandValue,
-      'rejected_dispatch',
-      'Physical command outcome unknown — replay blocked',
-      targetAdapterId,
-    );
+    auditDuplicate('Outcome of the first attempt is unknown; repeat blocked');
     safeSend(ws, {
       type: 'ERROR',
       error: 'Hardware command outcome unknown — do not retry without operator review',
@@ -368,6 +382,7 @@ async function handleWsPhysicalCommandLedger(
     return true;
   }
   if (physicalBegin.kind === 'replay') {
+    auditDuplicate('Command already completed; stored result returned');
     if (physicalBegin.statusCode >= 400) {
       const replayBody =
         physicalBegin.body && typeof physicalBegin.body === 'object'
@@ -389,6 +404,7 @@ async function handleWsPhysicalCommandLedger(
     return true;
   }
   if (physicalBegin.kind === 'in_flight') {
+    auditDuplicate('Command dispatch already in progress');
     safeSend(ws, { type: 'ERROR', error: 'Physical command dispatch in progress' });
     return true;
   }
@@ -404,8 +420,35 @@ function buildLiveProtocolCommand(cmd: WSCommand): ProtocolCommandRequest {
   };
 }
 
-/** @internal Exported for unit tests (energy-ws.test.ts). */
-export async function handleWsCommand(
+/**
+ * Runs one command and never rejects: the socket handler does not wait for it, so an unhandled
+ * rejection would end the server.
+ * @internal Exported for unit tests (energy-ws.test.ts).
+ */
+export async function handleWsCommand(...args: Parameters<typeof runWsCommand>): Promise<void> {
+  try {
+    await runWsCommand(...args);
+  } catch (error) {
+    logger.error('WebSocket command failed unexpectedly', { error: String(error) });
+    safeSend(args[0], { type: 'ERROR', error: 'Command failed unexpectedly' });
+  }
+}
+
+/** The command may have reached the device, so a repeat with the same key must stay blocked. */
+async function reportLostResult(ws: WebSocket, key: string, error: unknown): Promise<void> {
+  logger.error('Result of a WebSocket command was lost', { error: String(error) });
+  await markPhysicalCommandUnknown(key, key, 409, { outcome: 'unknown' }).catch((reason) => {
+    // The pending claim lives as long as an unknown one and blocks the repeat as well.
+    logger.error('Command could not be marked as unknown', { error: String(reason) });
+  });
+  safeSend(ws, {
+    type: 'ERROR',
+    error: 'Hardware command outcome unknown — do not retry without operator review',
+    outcome: 'unknown',
+  });
+}
+
+async function runWsCommand(
   ws: WebSocket,
   parsed: unknown,
   wsSubscriptions: WeakMap<WebSocket, Set<string>>,
@@ -430,17 +473,8 @@ export async function handleWsCommand(
 
   // CRIT-02: Enforce scope-based command authorization
   const cmd = validation.command;
-  const targetAdapterId = cmd.targetAdapterId;
   if (!checkScopeAuthorization(ws, cmd.type, wsAuthMap)) {
-    auditCommand(
-      wsAuthMap,
-      ws,
-      cmd.type,
-      cmd.value,
-      'rejected_scope',
-      'insufficient scope',
-      targetAdapterId,
-    );
+    auditCommand(wsAuthMap, ws, cmd.type, cmd.value, 'rejected_scope', 'insufficient scope', cmd);
     return;
   }
 
@@ -453,7 +487,7 @@ export async function handleWsCommand(
       cmd.value,
       'rejected_readonly',
       'READ_ONLY_MODE=true blocks all control commands',
-      targetAdapterId,
+      cmd,
     );
     safeSend(ws, {
       type: 'ERROR',
@@ -467,12 +501,13 @@ export async function handleWsCommand(
   const idempotencyKey = cmd.idempotencyKey?.trim();
 
   if (idempotencyKey) {
-    const ledgerHandled = await handleWsPhysicalCommandLedger(ws, wsAuthMap, liveAggregator, {
+    const ledgerHandled = await handleWsPhysicalCommandLedger(
+      ws,
+      wsAuthMap,
+      liveAggregator,
+      cmd,
       idempotencyKey,
-      cmdType: cmd.type,
-      commandValue,
-      ...(targetAdapterId ? { targetAdapterId } : {}),
-    });
+    );
     if (ledgerHandled) return;
   }
 
@@ -485,7 +520,7 @@ export async function handleWsCommand(
         commandValue,
         'rejected_validation',
         'idempotencyKey required for live hardware commands',
-        targetAdapterId,
+        cmd,
       );
       safeSend(ws, {
         type: 'ERROR',
@@ -500,14 +535,14 @@ export async function handleWsCommand(
       wss,
       liveAggregator,
       idempotencyKey,
-    );
+    ).catch((error: unknown) => reportLostResult(ws, idempotencyKey, error));
     return;
   }
 
   const mockCmd =
     typeof commandValue === 'number' ? { type: cmd.type, value: commandValue } : { type: cmd.type };
   applyMockCommandMutation(mockCmd);
-  auditCommand(wsAuthMap, ws, cmd.type, commandValue, 'accepted', undefined, targetAdapterId);
+  auditCommand(wsAuthMap, ws, cmd.type, commandValue, 'accepted', undefined, cmd);
   if (
     !(await runIdempotentLedgerTransition(ws, idempotencyKey, (key) =>
       completePhysicalCommandReplay(key, key, 'succeeded', 200, { accepted: true }),
@@ -536,9 +571,8 @@ async function dispatchLiveCommand(
   liveAggregator?: LiveEnergyAggregator,
   idempotencyKey?: string,
 ): Promise<void> {
-  const result = await dispatchProtocolCommand(command);
+  const result = await dispatchAuditedCommand(command, auditOrigin(wsAuthMap, ws, idempotencyKey));
   const dispatchOutcome = resolveProtocolDispatchOutcome(result);
-  const resolvedTargetId = result.adapterId ?? command.targetAdapterId;
 
   if (dispatchOutcome === 'unknown' && idempotencyKey) {
     if (
@@ -548,15 +582,6 @@ async function dispatchLiveCommand(
     ) {
       return;
     }
-    auditCommand(
-      wsAuthMap,
-      ws,
-      command.type,
-      command.value,
-      'rejected_dispatch',
-      result.error ?? 'Hardware outcome unknown after dispatch',
-      resolvedTargetId,
-    );
     safeSend(ws, {
       type: 'ERROR',
       error:
@@ -576,15 +601,6 @@ async function dispatchLiveCommand(
     ) {
       return;
     }
-    auditCommand(
-      wsAuthMap,
-      ws,
-      command.type,
-      command.value,
-      'rejected_validation',
-      result.error ?? 'No live adapter handles this command',
-      resolvedTargetId,
-    );
     safeSend(ws, {
       type: 'ERROR',
       error: result.error ?? 'No live adapter handles this command',
@@ -602,20 +618,10 @@ async function dispatchLiveCommand(
     ) {
       return;
     }
-    auditCommand(
-      wsAuthMap,
-      ws,
-      command.type,
-      command.value,
-      'rejected_dispatch',
-      result.error ?? 'Command failed',
-      resolvedTargetId,
-    );
     safeSend(ws, { type: 'ERROR', error: result.error ?? 'Command failed' });
     return;
   }
 
-  auditCommand(wsAuthMap, ws, command.type, command.value, 'accepted', undefined, resolvedTargetId);
   if (
     !(await runIdempotentLedgerTransition(ws, idempotencyKey, (key) =>
       completePhysicalCommandReplay(key, key, 'succeeded', 200, { accepted: true }),

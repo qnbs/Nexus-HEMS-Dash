@@ -51,31 +51,99 @@ export class NexusDatabase extends Dexie {
 
 export const db = new NexusDatabase();
 
+/** Default retention limit for cached energy snapshots. */
+export const DEFAULT_MAX_ENERGY_SNAPSHOTS = 1000;
+
+/** Aggressive retention limit when browser free storage drops below {@link LOW_FREE_STORAGE_BYTES}. */
+export const LOW_STORAGE_MAX_ENERGY_SNAPSHOTS = 500;
+
+/** Free-storage threshold (20 MiB) below which aggressive snapshot trimming activates. */
+export const LOW_FREE_STORAGE_BYTES = 20 * 1024 * 1024;
+
 /**
- * Cache current energy data snapshot
+ * Resolve the maximum number of energy snapshots to retain based on browser storage headroom.
+ * Falls back to {@link DEFAULT_MAX_ENERGY_SNAPSHOTS} when storage usage is unavailable.
  */
-export async function cacheEnergySnapshot(data: unknown): Promise<void> {
-  try {
-    const snapshot: CachedEnergySnapshot = {
-      timestamp: Date.now(),
-      data: JSON.stringify(data),
-      createdAt: Date.now(),
-    };
+export function resolveMaxEnergySnapshots(usage: BrowserStorageUsage | null): number {
+  if (!usage) return DEFAULT_MAX_ENERGY_SNAPSHOTS;
+  const freeBytes = usage.quota - usage.usage;
+  return freeBytes < LOW_FREE_STORAGE_BYTES
+    ? LOW_STORAGE_MAX_ENERGY_SNAPSHOTS
+    : DEFAULT_MAX_ENERGY_SNAPSHOTS;
+}
 
-    await db.energySnapshots.add(snapshot);
-
-    // Keep only last 1000 snapshots
-    const count = await db.energySnapshots.count();
-    if (count > 1000) {
-      const oldestIds = await db.energySnapshots
-        .orderBy('timestamp')
-        .limit(count - 1000)
-        .primaryKeys();
-      await db.energySnapshots.bulkDelete(oldestIds);
-    }
-  } catch (error) {
-    console.error('Failed to cache energy snapshot:', error);
+/**
+ * Detect IndexedDB QuotaExceededError directly or wrapped by Dexie (`inner`).
+ */
+export function isQuotaExceededError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { name?: unknown; inner?: unknown };
+  if (err.name === 'QuotaExceededError') return true;
+  if (err.inner && typeof err.inner === 'object') {
+    return (err.inner as { name?: unknown }).name === 'QuotaExceededError';
   }
+  return false;
+}
+
+/**
+ * Trim oldest energySnapshots so at most `maxEntries` remain.
+ * Never touches unrelated tables (userPreferences, sankeySnapshots, tariffData).
+ */
+async function trimEnergySnapshotsToLimit(maxEntries: number): Promise<number> {
+  const count = await db.energySnapshots.count();
+  if (count <= maxEntries) return 0;
+  const oldestIds = await db.energySnapshots
+    .orderBy('timestamp')
+    .limit(count - maxEntries)
+    .primaryKeys();
+  if (oldestIds.length === 0) return 0;
+  await db.energySnapshots.bulkDelete(oldestIds);
+  return oldestIds.length;
+}
+
+let energySnapshotWriteQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Cache current energy data snapshot.
+ * Serializes concurrent writes and recovers safely from QuotaExceededError
+ * by evicting only the oldest energy snapshots before a single retry.
+ */
+export function cacheEnergySnapshot(data: unknown): Promise<void> {
+  const run = async (): Promise<void> => {
+    try {
+      const now = Date.now();
+      const snapshot: CachedEnergySnapshot = {
+        timestamp: now,
+        data: JSON.stringify(data),
+        createdAt: now,
+      };
+
+      // Trim aggressively on quota-constrained origins (e.g. mobile < 20 MiB free).
+      const storageUsage = await getBrowserStorageUsage();
+      const maxSnapshots = resolveMaxEnergySnapshots(storageUsage);
+
+      try {
+        await db.energySnapshots.add(snapshot);
+      } catch (addError) {
+        if (!isQuotaExceededError(addError)) {
+          throw addError;
+        }
+        // Evict oldest energy snapshots first without touching unrelated tables.
+        const count = await db.energySnapshots.count();
+        const target = count > maxSnapshots ? Math.max(0, maxSnapshots - 1) : Math.floor(count / 2);
+        await trimEnergySnapshotsToLimit(target);
+        await db.energySnapshots.add(snapshot);
+      }
+
+      await trimEnergySnapshotsToLimit(maxSnapshots);
+    } catch (error) {
+      console.error('Failed to cache energy snapshot:', error);
+    }
+  };
+
+  const next = energySnapshotWriteQueue.then(run, run);
+  energySnapshotWriteQueue = next;
+  return next;
 }
 
 /**
