@@ -27,7 +27,7 @@ export const SettingsPageHeader = ({
         <SettingsIcon className="text-(--color-primary)" size={22} />
       </motion.div>
       <div>
-        <h1 className="fluid-text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
+        <h2 className="fluid-text-2xl font-semibold tracking-tight">{t('settings.title')}</h2>
         <p className="text-(--color-muted) text-sm">
           {t('settings.subtitle', 'Configure your HEMS dashboard')}
         </p>
