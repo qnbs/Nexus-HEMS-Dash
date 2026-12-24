@@ -44,6 +44,10 @@ RUN apk update && apk upgrade --no-cache && rm -rf /var/cache/apk/*
 # Security: nginx-unprivileged already creates a non-root 'nginx' user (uid 101).
 # No need to create a separate app user.
 
+# nginx writes its configuration at startup, and the root is read-only in production. The directory
+# is therefore on the writable /tmp. This also removes the default site of the base image.
+RUN rm -r /etc/nginx/conf.d && ln -s /tmp/nginx-conf.d /etc/nginx/conf.d
+
 # Copy custom nginx config template
 COPY --chown=nginx:nginx apps/web/nginx.conf /etc/nginx/templates/nexus-hems.conf.template
 
@@ -59,6 +63,8 @@ COPY --chown=nginx:nginx --from=build /app/apps/web/dist /usr/share/nginx/html
 # at startup — WS_ORIGINS env var is injected into the CSP connect-src header.
 # Default: WS_ORIGINS="wss://localhost:8081" (safe fallback for dev/compose; override in prod)
 ENV WS_ORIGINS="wss://localhost:8081"
+# Address of the API for /api, /ws and /metrics. Compose uses the service name `api`.
+ENV API_UPSTREAM="api:3000"
 
 # Security headers are in nginx.conf
 # Health check for orchestration

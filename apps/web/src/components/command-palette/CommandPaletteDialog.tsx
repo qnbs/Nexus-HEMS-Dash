@@ -55,7 +55,7 @@ export function CommandPaletteDialog({
         key="cmd-palette-dialog"
         ref={dialogRef}
         {...motionProps}
-        className="fixed top-[10%] left-1/2 z-modal mx-4 flex w-full max-w-3xl -translate-x-1/2 overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-surface) shadow-2xl backdrop-blur-3xl sm:top-1/4 sm:mx-0"
+        className="fixed top-[10%] left-1/2 z-modal flex w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 overflow-hidden rounded-2xl border border-(--color-border) bg-(--color-surface) shadow-2xl backdrop-blur-3xl sm:top-1/4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="cmd-palette-title"
