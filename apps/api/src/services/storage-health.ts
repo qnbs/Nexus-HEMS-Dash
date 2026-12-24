@@ -31,12 +31,11 @@ function canWrite(directory: string): boolean {
 
 /** Existing files can have other permissions than their directory. Opening changes nothing. */
 function canAppend(path: string): boolean {
-  if (!existsSync(path)) return true;
   try {
-    closeSync(openSync(path, 'a'));
+    closeSync(openSync(path, 'r+'));
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT';
   }
 }
 

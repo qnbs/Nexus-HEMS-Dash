@@ -47,9 +47,9 @@ export function appendDurableLine(store: DurableStore, path: string, value: unkn
     mkdirSync(dirname(path), { recursive: true });
     const size = rotateWhenFull(path);
     // A crash or a full disk can leave half a line, which must not swallow the next one.
-    const separator = size > 0 && !complete.has(path) ? '\n' : '';
+    if (size > 0 && !complete.has(path)) appendFileSync(path, '\n');
     complete.delete(path);
-    appendFileSync(path, `${separator}${JSON.stringify(value)}\n`, 'utf8');
+    appendFileSync(path, `${JSON.stringify(value)}\n`, 'utf8');
     complete.add(path);
     failing.delete(store);
     return true;
