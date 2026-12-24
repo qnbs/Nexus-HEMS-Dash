@@ -1,5 +1,6 @@
 export const de = {
   common: {
+    processing: 'Wird ausgeführt…',
     appName: 'Nexus-HEMS Dash',
     tagline: 'Echtzeit-Orchestrierung für PV, Speicher, Wärme und Mobilität',
     connected: 'Verbunden',

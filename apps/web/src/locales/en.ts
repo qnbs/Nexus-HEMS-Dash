@@ -1,5 +1,6 @@
 export const en = {
   common: {
+    processing: 'Processing…',
     appName: 'Nexus-HEMS Dash',
     tagline: 'Real-time orchestration for PV, storage, heat and mobility',
     connected: 'Connected',
