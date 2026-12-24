@@ -1,8 +1,8 @@
 # Release History — Nexus-HEMS-Dash
 
-**Last curated:** 2026-10-04  
-**Current release (tag):** `v1.12.2` @ `0eb15bc`  
-**Policy:** Manual-only semantic-release (ADR-015 amended 2026-07-03); this release cut via manual version sync + tag (Option B)
+**Last curated:** 2026-12-24  
+**Current release (tag):** `v1.13.0` @ `1ddd7b7`  
+**Policy:** Manual-only semantic-release (ADR-015 amended 2026-07-03); this release was cut from a tested draft (see below)
 
 This document records the **canonical release timeline**, known anomalies from the automatic-release period, and how to cut future releases correctly.
 
@@ -12,7 +12,7 @@ This document records the **canonical release timeline**, known anomalies from t
 
 | Tag | Date (UTC) | Head commit | Highlights |
 |-----|------------|-------------|------------|
-| `v1.13.0` | tag pending | — | Simulation first: moving demo, one battery rule, live battery commands blocked, audit before every live command, readable light themes ([notes](Release-Notes-1.13.0.md)) |
+| `v1.13.0` | 2026-12-24 | `1ddd7b7` | Simulation first: moving demo, one battery rule, live battery commands blocked, audit before every live command, readable light themes ([notes](Release-Notes-1.13.0.md)) |
 | `v1.12.2` | 2026-10-04 | `0eb15bc` | Post-tag security: `tar`/`undici` overrides (#371); docs truth-sync #369–#372 (FUP-REL-01) |
 | `v1.12.1` | 2026-10-03 | `c48cd56` | Security patch: dompurify + prod transitive overrides (#366–#367); docs truth-sync (#365) |
 | `v1.12.0` | 2026-10-03 | `698cf42` | Audit waves 0–9 (#363), offline sync slices 2–4 + Stream C (#344–#354), Stream F SG Ready/OpenADR (#355–#356), demo i18n (#353), CI SLSA/Scorecard/quiescence (#347–#351), Renovate action (#361); cut via ADR-015 Option B (#364) |
@@ -76,6 +76,14 @@ Manual **Release** dispatch (`workflow_dispatch`, run `33544392686`) failed at *
 4. Downstream: `tauri-build.yml` + `container-publish.yml` trigger on the published release.
 
 > **Note (2026-10-03):** `v1.12.0` was cut via ADR-015 **Option B** (PR #364 + `git tag` + `gh release create`) because cloud agent tokens cannot dispatch `release.yml` (`403`). `v1.11.1` used the same manual tag procedure for a different reason (manifest already at `1.11.1`). For the next release, prefer workflow dispatch when `GH_TOKEN` is valid, or repeat Option B.
+
+### Tested draft (used for `v1.13.0`)
+
+1. Merge the version sync and the dated changelog.
+2. Run **Tauri Desktop Build** by hand on `main` with the version. It creates a draft with the packages.
+3. Start the packages from the draft on Linux, macOS and Windows.
+4. Set the release notes and publish the draft. This creates the tag and starts `container-publish.yml`;
+   the desktop packages are not built again.
 
 ### Fallback — fully manual tags
 

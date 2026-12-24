@@ -3,7 +3,7 @@
 > **Tested only in the simulation so far**, never with real hardware. See the [safety notice](Safety-Certification-Notice.md).
 
 Central index for the project's documentation. Start here to find the right doc
-by task. The shipped release line is **v1.12.2** (2026-10-04); see [Release-History.md](Release-History.md).
+by task. The shipped release line is **v1.13.0** (2026-12-24); see [Release-History.md](Release-History.md).
 
 > **New here?** Read the root [`README.md`](../README.md) for the project overview,
 > then [`CLAUDE.md`](../CLAUDE.md) for the engineering rules, and

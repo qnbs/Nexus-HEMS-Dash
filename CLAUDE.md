@@ -8,7 +8,7 @@ Nexus-HEMS Dashboard is a production-grade, real-time Home Energy Management Sys
 
 **Safety note:** This system controls safety-critical electrical hardware. No regulatory certification (VDE, IEC, CE) has been obtained. See `docs/Safety-Certification-Notice.md` before connecting to live hardware. Always use `ADAPTER_MODE=mock` for development; switch to `live` only after reviewing the pre-deployment checklist in that document.
 
-The current shipped release line is **1.12.2**. Releases are **manual-only** (ADR-015 amended 2026-07-03). See [CHANGELOG.md](CHANGELOG.md), [docs/Release-History.md](docs/Release-History.md), and [docs/Technical-Debt-Registry.md](docs/Technical-Debt-Registry.md).
+The current shipped release line is **1.13.0**. Releases are **manual-only** (ADR-015 amended 2026-07-03). See [CHANGELOG.md](CHANGELOG.md), [docs/Release-History.md](docs/Release-History.md), and [docs/Technical-Debt-Registry.md](docs/Technical-Debt-Registry.md).
 
 > ## ⚠️ Hardware Profile & Cloud-First CI Policy (read before running anything)
 >

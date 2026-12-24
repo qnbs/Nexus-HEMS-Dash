@@ -1,7 +1,7 @@
 # Safety & Certification Notice — Nexus-HEMS-Dash
 
 **Last updated:** 2026-12-24
-**Applies to:** All versions (current release line **1.12.2**)
+**Applies to:** All versions (current release line **1.13.0**)
 
 > **Tested only in the simulation so far.** No version has been tested with real hardware. That an adapter is listed as implemented means that its code exists and passes tests with simulated devices.
 >
