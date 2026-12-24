@@ -252,29 +252,8 @@ export async function logCommandAudit(entry: Omit<CommandAuditEntry, 'id'>): Pro
 }
 
 /**
- * Get human-readable description of a command for the confirmation dialog.
+ * How strongly the confirmation dialog warns. Its wording is in `command-sentence.ts`.
  */
-export function describeCommand(command: AdapterCommand): {
-  labelKey: string;
-  severity: 'danger' | 'warning';
-} {
-  switch (command.type) {
-    case 'SET_BATTERY_POWER':
-    case 'SET_BATTERY_MODE':
-      return { labelKey: 'safety.confirmBattery', severity: 'warning' };
-    case 'SET_V2X_DISCHARGE':
-      return { labelKey: 'safety.confirmV2X', severity: 'danger' };
-    case 'SET_GRID_LIMIT':
-      return { labelKey: 'safety.confirmGridLimit', severity: 'danger' };
-    case 'SET_EV_POWER':
-    case 'SET_EV_CURRENT':
-    case 'START_CHARGING':
-    case 'STOP_CHARGING':
-      return { labelKey: 'safety.confirmEV', severity: 'warning' };
-    case 'SET_HEAT_PUMP_MODE':
-    case 'SET_HEAT_PUMP_POWER':
-      return { labelKey: 'safety.confirmHeatPump', severity: 'warning' };
-    default:
-      return { labelKey: 'safety.confirmGeneric', severity: 'warning' };
-  }
+export function commandSeverity(type: AdapterCommandType): 'danger' | 'warning' {
+  return type === 'SET_V2X_DISCHARGE' || type === 'SET_GRID_LIMIT' ? 'danger' : 'warning';
 }
