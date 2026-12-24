@@ -57,8 +57,8 @@ describe('Demo Data', () => {
   it('balances every step of the simulated day', () => {
     for (let step = 0; step < 240; step += 1) {
       const d = getDemoEnergy(step);
-      expect(d.pvPower + d.batteryPower + d.gridPower).toBe(
-        d.houseLoad + d.heatPumpPower + d.evPower,
+      expect(d.pvPower + d.gridPower).toBe(
+        d.houseLoad + d.heatPumpPower + d.evPower + d.batteryPower,
       );
       expect(d.batterySoC).toBeGreaterThanOrEqual(10);
       expect(d.batterySoC).toBeLessThanOrEqual(100);
@@ -75,7 +75,7 @@ describe('Demo Data', () => {
 
   it('starts with sun, a charging car, a filling battery and export', () => {
     expect(DEMO_ENERGY_DATA.evPower).toBeGreaterThan(3_000);
-    expect(DEMO_ENERGY_DATA.batteryPower).toBeLessThan(0);
+    expect(DEMO_ENERGY_DATA.batteryPower).toBeGreaterThan(0);
     expect(DEMO_ENERGY_DATA.gridPower).toBeLessThan(0);
   });
 

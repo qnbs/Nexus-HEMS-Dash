@@ -1,3 +1,4 @@
+import { batteryDirection } from '@nexus-hems/shared-types';
 import { ArrowUpDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { hapticModeChange, hapticSuccess } from '../../../lib/haptics';
@@ -12,7 +13,7 @@ export function BatteryQuickAction({
   sendCommand: SendCommand;
 }) {
   const { t } = useTranslation();
-  const isCharging = data.batteryPower > 10;
+  const isCharging = batteryDirection(data.batteryPower) === 'charging';
 
   return (
     <button

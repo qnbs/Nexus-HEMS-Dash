@@ -1,3 +1,4 @@
+import { batteryDirection } from '@nexus-hems/shared-types';
 import { Activity, Battery, Car, Home, Leaf, Sun, Thermometer, Zap } from 'lucide-react';
 import type { CommandHubMetrics } from '../hooks/useCommandHubMetrics';
 
@@ -12,6 +13,12 @@ export interface MetricDef {
   variant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
   getDetail: (d: CommandHubMetrics) => string;
 }
+
+const BATTERY_DETAIL = {
+  charging: 'batteryCharging',
+  discharging: 'batteryDischarging',
+  idle: 'batteryIdle',
+};
 
 const METRIC_DETAIL_KEYS = new Set([
   'import',
@@ -59,8 +66,7 @@ export const metricCards: MetricDef[] = [
     format: 'percent',
     link: '/energy-flow',
     variant: 'success',
-    getDetail: (d) =>
-      d.battKW < -0.05 ? 'batteryCharging' : d.battKW > 0.05 ? 'batteryDischarging' : 'batteryIdle',
+    getDetail: (d) => BATTERY_DETAIL[batteryDirection(d.energyData.batteryPower)],
   },
   {
     id: 'house',
