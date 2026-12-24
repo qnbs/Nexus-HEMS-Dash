@@ -168,7 +168,6 @@ export async function syncPendingForecasts(influxConfig: InfluxConfig): Promise<
       metric: record.metric as keyof EnergyData,
       model: record.model as ForecastResult['model'],
       points: record.points,
-      label: record.metric,
       unit: '',
       accuracy: record.accuracy,
       training: { samplesUsed: 0, timeSpanHours: 0, seasonalPeriod: 0 },

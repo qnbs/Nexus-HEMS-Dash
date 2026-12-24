@@ -16,4 +16,12 @@ describe('logo', () => {
   it('is the same in the maskable icon', () => {
     expect(read('public/icon-maskable.svg')).toContain(`d="${mark}"`);
   });
+
+  it('is valid XML, because browsers show a broken image otherwise', () => {
+    for (const file of ['public/icon.svg', 'public/icon-maskable.svg']) {
+      const parsed = new DOMParser().parseFromString(read(file), 'image/svg+xml');
+      expect(parsed.querySelector('parsererror')?.textContent, file).toBeUndefined();
+      expect(parsed.documentElement.localName).toBe('svg');
+    }
+  });
 });
