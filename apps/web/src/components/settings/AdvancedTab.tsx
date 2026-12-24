@@ -355,14 +355,9 @@ export function AdvancedTab() {
                 <OctagonX size={20} className="text-red-400" />
               </div>
               <div className="min-w-0">
-                <p className="font-medium text-red-400 text-sm">
-                  {t('safety.emergencyStop', 'Notaus – Alle Geräte sofort abschalten')}
-                </p>
+                <p className="font-medium text-red-400 text-sm">{t('safety.emergencyStop')}</p>
                 <p className="mt-1 text-(--color-muted) text-xs">
-                  {t(
-                    'safety.emergencyStopSettingsHint',
-                    'Instantly disconnects all adapters and opens all circuit breakers. §14a EnWG compliant.',
-                  )}
+                  {t('safety.emergencyStopSettingsHint')}
                 </p>
               </div>
             </div>

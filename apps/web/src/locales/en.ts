@@ -2430,17 +2430,17 @@ export const en = {
     settingsUnknown: 'Unknown — backend health endpoint not reachable',
   },
   safety: {
-    emergencyStop: 'Emergency Stop — Shut down all devices immediately',
+    emergencyStop: 'Emergency stop: disconnect all devices now',
     emergencyStopShort: 'E-STOP',
     emergencyStopSettingsHint:
-      'Instantly disconnects all adapters and opens all circuit breakers. §14a EnWG compliant.',
-    emergencyStopTitle: 'EMERGENCY STOP — Shut down all devices?',
+      'Ends control from this browser at once. Devices keep running with their last setting.',
+    emergencyStopTitle: 'EMERGENCY STOP: disconnect all devices?',
     emergencyStopDesc:
-      'All adapters will be disconnected immediately. Battery, EV charging, heat pump and KNX actuators will be shut down. Only grid supply remains active. This action cannot be undone automatically.',
+      'This browser disconnects from all devices at once and sends no more commands. The devices keep running with their last setting. In danger, switch them off at the device or at the fuse box.',
     confirmEmergencyStop: 'CONFIRM EMERGENCY STOP',
     emergencyActive: 'EMERGENCY STOP ACTIVE',
     emergencyActiveDesc:
-      'All devices have been disconnected. The system is in safe state. Only grid supply is active.',
+      'This browser is disconnected from all devices. They keep running with their last setting. In danger, switch them off at the device or at the fuse box.',
     resetSystem: 'Reset system & restart',
     confirmCommandTitle: 'Confirm device command',
     executeCommand: 'Execute command',

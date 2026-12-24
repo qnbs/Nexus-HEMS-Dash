@@ -40,7 +40,11 @@ vi.mock('../core/useEnergyStore', () => ({
   },
 }));
 
+import { MemoryRouter } from 'react-router-dom';
+import { QuickActionsBar } from '../components/command-hub/sections/QuickActionsBar';
 import { EmergencyStop } from '../components/EmergencyStop';
+import { de } from '../locales/de';
+import { en } from '../locales/en';
 
 describe('EmergencyStop', () => {
   beforeEach(() => {
@@ -85,5 +89,36 @@ describe('EmergencyStop', () => {
       'Emergency stop activated',
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('safety.emergencyActive');
+  });
+
+  it('opens the dialog directly from the overview and covers the whole page when active', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <QuickActionsBar />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'safety.emergencyStop' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('safety.emergencyStopTitle');
+    expect(destroyMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'safety.confirmEmergencyStop' }));
+    // Inside the moving action bar, a fixed overlay would only cover the bar.
+    expect((await screen.findByRole('alert')).parentElement).toBe(document.body);
+  });
+
+  it('does not promise that devices are switched off', () => {
+    for (const { safety } of [en, de]) {
+      const texts = [
+        safety.emergencyStop,
+        safety.emergencyStopTitle,
+        safety.emergencyStopDesc,
+        safety.emergencyActiveDesc,
+        safety.emergencyStopSettingsHint,
+      ].join(' ');
+      expect(texts).not.toMatch(/shut down|abschalten|abgeschaltet|safe state|sicheren Zustand/i);
+      expect(safety.emergencyStopDesc).toMatch(/keep running|laufen .*weiter/);
+    }
   });
 });

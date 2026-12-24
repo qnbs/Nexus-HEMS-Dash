@@ -3,18 +3,17 @@
  *
  * When pressed, immediately:
  *   1. Destroys all active adapters
- *   2. Triggers grid-only mode (all loads off except essential)
- *   3. Opens all circuit breakers
- *   4. Logs the emergency stop event to IndexedDB
- *   5. Shows a full-screen confirmation overlay
+ *   2. Opens all circuit breakers
+ *   3. Logs the emergency stop event to IndexedDB
+ *   4. Shows a full-screen confirmation overlay
  *
- * Positioned as a fixed button accessible from any page.
- * §14a EnWG conformance: provides manual override for all controllable consumers.
+ * It ends control from this browser. It sends no command, so devices keep their last setting.
  */
 
 import * as Dialog from '@radix-ui/react-dialog';
 import { OctagonX, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { logCommandAudit } from '../core/command-safety';
 import type { AdapterId } from '../core/useEnergyStore';
@@ -24,9 +23,18 @@ import { metricsCollector } from '../lib/metrics';
 interface EmergencyStopProps {
   circuitBreakers?: Map<string, { forceOpen: () => void }>;
   disabled?: boolean;
+  /** Smaller button for the action bar. A phone shows only its icon. */
+  compact?: boolean;
 }
 
-export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencyStopProps) {
+const TRIGGER =
+  'focus-ring group flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-600 font-bold text-sm text-white transition-all hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50';
+
+export function EmergencyStop({
+  circuitBreakers,
+  disabled = false,
+  compact = false,
+}: EmergencyStopProps) {
   const { t } = useTranslation();
   const [isActive, setIsActive] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -85,16 +93,18 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
       <button
         onClick={() => setShowConfirm(true)}
         disabled={disabled}
-        className="focus-ring group flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-600 px-4 py-2 font-bold text-sm text-white shadow-lg shadow-red-600/40 transition-all hover:scale-105 hover:bg-red-500 hover:shadow-red-500/50 hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-        aria-label={t('safety.emergencyStop', 'Notaus – Alle Geräte sofort abschalten')}
-        title={t('safety.emergencyStop', 'Notaus – Alle Geräte sofort abschalten')}
+        className={`${TRIGGER} ${compact ? 'px-3 py-2' : 'px-4 py-2 shadow-lg shadow-red-600/40 hover:scale-105 active:scale-95 disabled:hover:scale-100'}`}
+        aria-label={t('safety.emergencyStop')}
+        title={t('safety.emergencyStop')}
         type="button"
       >
         <OctagonX
           className="h-5 w-5 text-white transition-transform group-hover:rotate-12"
           aria-hidden="true"
         />
-        {t('safety.emergencyStopShort', 'NOTAUS')}
+        <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>
+          {t('safety.emergencyStopShort')}
+        </span>
       </button>
 
       {/* Confirmation Dialog */}
@@ -112,16 +122,13 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
               </div>
               <div className="flex-1">
                 <Dialog.Title id="emergency-stop-title" className="font-bold text-lg text-red-100">
-                  {t('safety.emergencyStopTitle', 'NOTAUS — Alle Geräte abschalten?')}
+                  {t('safety.emergencyStopTitle')}
                 </Dialog.Title>
                 <Dialog.Description
                   className="mt-2 text-red-200/80 text-sm"
                   id="emergency-stop-desc"
                 >
-                  {t(
-                    'safety.emergencyStopDesc',
-                    'Alle Adapter werden sofort getrennt. Batterie, EV-Ladung, Wärmepumpe und KNX-Aktoren werden abgeschaltet. Nur Netzbezug bleibt aktiv. Dieser Vorgang kann nicht automatisch rückgängig gemacht werden.',
-                  )}
+                  {t('safety.emergencyStopDesc')}
                 </Dialog.Description>
               </div>
             </div>
@@ -132,7 +139,7 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
                   className="focus-ring rounded-xl px-4 py-2 font-medium text-red-200 text-sm transition-colors hover:bg-red-900/50"
                   type="button"
                 >
-                  {t('common.cancel', 'Abbrechen')}
+                  {t('common.cancel')}
                 </button>
               </Dialog.Close>
               <button
@@ -140,7 +147,7 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
                 className="focus-ring animate-pulse rounded-xl bg-red-600 px-6 py-2 font-bold text-sm text-white shadow-lg shadow-red-600/50 transition-all hover:bg-red-500"
                 type="button"
               >
-                {t('safety.confirmEmergencyStop', 'NOTAUS BESTÄTIGEN')}
+                {t('safety.confirmEmergencyStop')}
               </button>
             </div>
           </Dialog.Content>
@@ -148,36 +155,31 @@ export function EmergencyStop({ circuitBreakers, disabled = false }: EmergencySt
       </Dialog.Root>
 
       {/* Active Emergency Stop Overlay */}
-      {isActive && (
-        <div
-          className="fixed inset-0 z-priority flex items-center justify-center bg-red-950/95 backdrop-blur-md"
-          role="alert"
-          aria-live="assertive"
-        >
-          <div className="flex max-w-lg flex-col items-center gap-6 p-8 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-red-500 bg-red-600/20">
-              <ShieldAlert className="h-14 w-14 text-red-400" aria-hidden="true" />
+      {isActive &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-priority flex items-center justify-center bg-red-950/95 backdrop-blur-md"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div className="flex max-w-lg flex-col items-center gap-6 p-8 text-center">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-red-500 bg-red-600/20">
+                <ShieldAlert className="h-14 w-14 text-red-400" aria-hidden="true" />
+              </div>
+              <h1 className="font-bold text-3xl text-red-100">{t('safety.emergencyActive')}</h1>
+              <p className="text-red-200/80">{t('safety.emergencyActiveDesc')}</p>
+              <button
+                onClick={resetSystem}
+                className="focus-ring mt-4 flex items-center gap-2 rounded-xl border border-red-500/50 bg-red-900/50 px-6 py-3 font-medium text-red-100 transition-colors hover:bg-red-800/50"
+                type="button"
+              >
+                <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                {t('safety.resetSystem')}
+              </button>
             </div>
-            <h1 className="font-bold text-3xl text-red-100">
-              {t('safety.emergencyActive', 'NOTAUS AKTIV')}
-            </h1>
-            <p className="text-red-200/80">
-              {t(
-                'safety.emergencyActiveDesc',
-                'Alle Geräte wurden getrennt. Das System befindet sich im sicheren Zustand. Nur Netzbezug ist aktiv.',
-              )}
-            </p>
-            <button
-              onClick={resetSystem}
-              className="focus-ring mt-4 flex items-center gap-2 rounded-xl border border-red-500/50 bg-red-900/50 px-6 py-3 font-medium text-red-100 transition-colors hover:bg-red-800/50"
-              type="button"
-            >
-              <RotateCcw className="h-5 w-5" aria-hidden="true" />
-              {t('safety.resetSystem', 'System zurücksetzen & neu starten')}
-            </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
