@@ -79,6 +79,10 @@ function InstallButton({ entry }: { entry: MarketplaceEntry }) {
     await adapterMarketplace.install(entry);
   };
 
+  if (entry.available === false) {
+    return <span className="text-(--color-muted) text-sm">{t('marketplace.notAvailable')}</span>;
+  }
+
   if (installed || progress.status === 'done') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 font-medium text-(--badge-ok-fg) text-sm">

@@ -3081,6 +3081,7 @@ export const de = {
     tabsLabel: 'Plugin-Ansichten',
   },
   marketplace: {
+    notAvailable: 'Noch nicht verfügbar',
     browseTitle: 'Adapter durchsuchen',
     searchPlaceholder: 'Adapter suchen…',
     description: 'Beschreibung',

@@ -7,7 +7,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
-import { SimulationIntro } from '../components/command-hub';
+import { SimulationIntro } from '../components/command-hub/sections/SimulationIntro';
 import { useAppStore } from '../store';
 
 const renderIntro = () =>

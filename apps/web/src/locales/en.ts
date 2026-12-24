@@ -3059,6 +3059,7 @@ export const en = {
     tabsLabel: 'Plugin views',
   },
   marketplace: {
+    notAvailable: 'Not available yet',
     browseTitle: 'Browse Adapters',
     searchPlaceholder: 'Search adapters…',
     description: 'Description',
