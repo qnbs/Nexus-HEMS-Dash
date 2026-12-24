@@ -1,6 +1,6 @@
 # Feature Status — Nexus-HEMS-Dash
 
-**Version:** 1.12.2 release line (tag pending); `main` tracks current development  
+**Version:** 1.13.0 release line (tag pending); `main` tracks current development  
 **Last updated:** 2026-11-09 (offline-sync matrix truth-sync, #465)  
 **Purpose:** Single source of truth for what is actually implemented, partial, or planned. Use this file to keep README/marketing claims synchronized with the codebase.
 
