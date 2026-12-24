@@ -74,7 +74,7 @@ Do not embed German (or other) inline `t('key', 'fallback')` strings in componen
 | Language | TypeScript ~5.8.3 (strict), ESM only (`"type": "module"`). |
 | Runtime | Node.js 24 LTS production baseline; minimum `>=22.22.1`. |
 | Package manager | pnpm 10.34.10 via Corepack. |
-| Frontend framework | React 19.2.7, React Router DOM v7, TanStack Query v5, Zustand 5. |
+| Frontend framework | React 19, React Router DOM v7, TanStack Query v5, Zustand 5. |
 | Build tool | Vite 8 (Rolldown), `vite-plugin-pwa`, React Compiler via `@rolldown/plugin-babel`. |
 | Styling | Tailwind CSS v4 (`@import 'tailwindcss'` in `apps/web/src/index.css`), design tokens in `apps/web/src/design-tokens.ts`. |
 | Charts / viz | D3 + `d3-sankey`, Recharts, Motion (Framer Motion successor). |
@@ -137,7 +137,7 @@ All commands run from the repository root unless noted.
 | `pnpm lint:fix` | Biome check --write + ESLint --fix. |
 | `pnpm format` | Turbo format --write. |
 | `pnpm format:check` | Biome format read-only over `apps/` and `packages/`. |
-| `pnpm verify:basis` | `turbo type-check lint test:run` (full local gate). |
+| `pnpm verify:basis` | `turbo type-check lint test:run` (full gate with all tests; leave it to CI). |
 | `pnpm check:adapters` | README adapter-count drift guard (F-04). |
 | `pnpm check:invariants` | `register.csv` schema + evidence paths (#449). |
 | `pnpm check:helm-trusted` / `pnpm check:helm-wal` | Helm render contracts (#424, #452; needs `helm` 3.x). |
@@ -266,12 +266,12 @@ Two Zustand stores, deliberately separated:
 | Type | Tool | Config | Notes |
 |---|---|---|---|
 | Unit / integration | Vitest v4 | `apps/web/vitest.config.ts` (jsdom, globals, React Compiler), `apps/api/vitest.config.ts` (Node env) | Web tests in `src/tests/*.test.{ts,tsx}`; API tests co-located or in `src/tests/`. |
-| Coverage | `@vitest/coverage-v8` | Web: statements 78%, branches 71.9%, functions 70%, lines 80%. API: statements 55%, branches 46%, functions 62%, lines 55%. | Web coverage is enforced in CI via `check-coverage-baseline.mjs`; API coverage thresholds are in config but ratcheting is tracked separately. |
+| Coverage | `@vitest/coverage-v8` | Web: statements 78%, branches 72%, functions 70%, lines 80%. API: statements 55%, branches 46%, functions 62%, lines 55%. | Web coverage is enforced in CI via `check-coverage-baseline.mjs`; API coverage thresholds are in config but ratcheting is tracked separately. |
 | E2E | Playwright | `apps/web/playwright.config.ts` | Local Chromium only; CI runs Chromium. Firefox requires a separate run. Base URL `http://127.0.0.1:4173/Nexus-HEMS-Dash/`. Service workers blocked; reduced motion. |
 | a11y | `@axe-core/playwright` | `tests/e2e/accessibility.spec.ts` | WCAG 2.2 AA scans. |
 | Fuzz / property-based | `fast-check` | `apps/web/src/tests/security-fuzz.test.ts` | Runs with `pnpm test:fuzz`. |
 | Lighthouse | Lighthouse CI | `apps/web/lighthouserc.json` | Performance ≥ 85%, accessibility ≥ 90%, best-practices ≥ 90%, SEO ≥ 92%; FCP ≤ 3000 ms, LCP ≤ 4000 ms, TBT ≤ 400 ms, CLS ≤ 0.1. |
-| Bundle size | `@size-limit/file` | `apps/web/package.json` `"size-limit"` | Framework 85 kB, App Entry 95 kB, Adapters 85 kB, D3 30 kB, Recharts 110 kB, Motion 45 kB, Icons 20 kB, Total JS 1171 kB, Total CSS 25 kB — all gzipped. |
+| Bundle size | `@size-limit/file` | `apps/web/package.json` `"size-limit"` | Gzipped budgets per chunk and in total; the current limits are only in that `size-limit` block. |
 
 ### E2E conventions
 
@@ -375,7 +375,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 
 | Layer | Tools | Authority |
 |---|---|---|
-| **1. Deterministic gates** | `ci.yml` (lint, type-check, unit tests, coverage baseline, build, size-limit, E2E, fuzz), `security-full.yml` (CodeQL, Semgrep, Gitleaks, anti-trojan-source, dependency audit), Helm lint | **Blocking** |
+| **1. Deterministic gates** | `ci.yml` (lint, type-check, unit tests, coverage baseline, build, size-limit, E2E, fuzz), `codeql.yml` (CodeQL), `security-full.yml` (Semgrep, Gitleaks, anti-trojan-source, dependency audit), Helm lint | **Blocking** |
 | **2. Structured signals** | DeepSource, Codecov | Advisory |
 | **3. AI contextual review** | CodeRabbit (`.coderabbit.yaml`), CodeAnt.ai (`.codeant/`) | Advisory |
 
@@ -384,15 +384,15 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | `ci.yml` | push/PR `main`, `develop` | Primary gate: lint/type-check, unit tests + coverage baseline, build + SLSA attestation + size-limit, E2E, fuzz, security audit, rollup `ci-passed`. |
-| `security-full.yml` | push/PR `main`, weekly | CodeQL, Semgrep, Gitleaks, anti-trojan-source, dependency audit, license + full dev-dep audit on schedule. |
+| `security-full.yml` | push/PR `main`, weekly, manual | Semgrep, Gitleaks, anti-trojan-source, dependency audit, license + full dev-dep audit on schedule. |
 | `sbom-scan.yml` | push `main`, PR, daily, manual | Syft SBOMs + critical Grype scans for frontend/backend/source. Retain SARIF for 30 days, including failures. |
 | `container-publish.yml` | push `main`, tags `v*`, manual | Build images, Grype gate, push to GHCR, cosign keyless sign + SLSA provenance. |
 | `deploy.yml` | push `main`, manual (`DEPLOY`) | GitHub Pages live demo with deployment pruning. |
 | `release.yml` | manual (`RELEASE`) only | semantic-release; versions synced across manifests. |
 | `tauri-build.yml` | manual, release published | Cross-platform desktop binaries. |
-| `lighthouse.yml` | PR, manual | Lighthouse CI budgets. |
-| `chromatic.yml` | PR, manual | Storybook visual regression. |
-| `scorecard.yml` | weekly | OpenSSF Scorecard. |
+| `lighthouse.yml` | push/PR `main` | Lighthouse CI budgets. |
+| `chromatic.yml` | push/PR `main` | Storybook visual regression. |
+| `scorecard.yml` | push/PR `main`, weekly, manual | OpenSSF Scorecard. |
 | [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
 | `coderabbit-rereview.yml` | Manual | Requests one CodeRabbit review at the end of a PR. |
 | `claude-review.yml` | manual (`pr`) from `main` | Advisory read-only Claude review of one PR head ([runbook](docs/runbooks/claude-review.md)). |

@@ -12,7 +12,7 @@ The current shipped release line is **1.13.0**. Releases are **manual-only** (AD
 
 > ## ⚠️ Hardware Profile & Cloud-First CI Policy (read before running anything)
 >
-> **The maintainer's local machine is a low-end / RAM-constrained workstation.** Heavy or parallel work locally causes OOM kills, system lag, and stalled shells. This policy is non-negotiable; treat any deviation as a bug to fix.
+> **The maintainer's local machine is a low-end / RAM-constrained workstation.** Heavy or parallel work locally causes OOM kills, system lag, and stalled shells. Follow this policy in every session.
 >
 > ### Hard rules (DO)
 > 1. **Run local checks one at a time, sequentially.** No parallel `Bash` tool calls when the commands are heavyweight (linters, vitest, type-check, build, install, Playwright). One foreground command finishes before the next starts.
@@ -30,7 +30,7 @@ The current shipped release line is **1.13.0**. Releases are **manual-only** (AD
 > - Re-running the same heavy check after a small fix when CI will catch it on the next push.
 >
 > ### When in doubt
-> Push the change, watch CI with `GH_PAGER=cat PAGER=cat gh run list --branch main --limit 5`, and iterate from CI logs. Cloud CPU/RAM is cheaper than the maintainer's machine, and CI runs everything on the project's actual baseline (Node 24 LTS, full deps).
+> Push the change, watch CI with `GH_PAGER=cat PAGER=cat gh run list --branch <your-branch> --limit 5`, and iterate from CI logs. Cloud CPU/RAM is cheaper than the maintainer's machine, and CI runs everything on the project's actual baseline (Node 24 LTS, full deps).
 
 ## Commands
 
@@ -150,12 +150,11 @@ Conventional Commits enforced by commitlint. Types: `feat, fix, docs, style, ref
 
 ## Workflow for Every Change
 
-1. Read relevant files before modifying: affected components, adapter interfaces, both Zustand stores.
-2. Implement changes following all rules above.
-3. Add/update i18n keys in both `apps/web/src/locales/en.ts` and `apps/web/src/locales/de.ts`.
-4. Verify with staged, non-parallel checks: `time pnpm type-check` → `pnpm lint` → targeted tests. For docs/config-only changes, prefer targeted Markdown/diff checks plus CI instead of exhausting local hardware.
-5. **Before merge:** reach **review quiescence** on the PR — every actionable bot/human comment (including nitpicks and CodeRabbit outside-diff items) fixed or declined; loop until no new actionable comments on the latest SHA. Canonical process: `docs/runbooks/pr-review-correction-loop.md`.
-6. **Merge by hand, never with GitHub auto-merge:** `./scripts/check-merge-ready.sh <pr> <sha>` must report `READY`; then squash with `--match-head-commit`. Procedure: `.agents/skills/hems-pr-governance/SKILL.md`.
+1. If the change touches shared state or adapter data, check both Zustand stores and the adapter interface.
+2. Add/update i18n keys in both `apps/web/src/locales/en.ts` and `apps/web/src/locales/de.ts`.
+3. Verify with staged, non-parallel checks: `time pnpm type-check` → `pnpm lint` → targeted tests. For docs/config-only changes, prefer targeted Markdown/diff checks plus CI instead of exhausting local hardware.
+4. **Before merge:** reach **review quiescence** on the PR — every actionable bot/human comment (including nitpicks and CodeRabbit outside-diff items) fixed or declined; loop until no new actionable comments on the latest SHA. Canonical process: `docs/runbooks/pr-review-correction-loop.md`.
+5. **Merge by hand, never with GitHub auto-merge:** `./scripts/check-merge-ready.sh <pr> <sha>` must report `READY`; then squash with `--match-head-commit`. Procedure: `.agents/skills/hems-pr-governance/SKILL.md`.
 
 When CI is the source of truth, push focused commits and monitor GitHub Actions with non-interactive `gh` commands (`GH_PAGER=cat PAGER=cat gh run view ...`). Avoid terminal UI commands such as `gh run watch` in this workspace because they can leave control sequences in the shell.
 
@@ -166,7 +165,7 @@ When CI is the source of truth, push focused commits and monitor GitHub Actions 
 - [`docs/README.md`](docs/README.md) — **documentation hub**: index of all docs by task + the canonical status legend; start here
 - [`docs/Environment-Variables.md`](docs/Environment-Variables.md) — every env var (scope · default · required); pairs with `.env.example`
 - [`docs/Developer-Scripts-Reference.md`](docs/Developer-Scripts-Reference.md) — what each npm/pnpm script does
-- `AGENTS.md` — Cursor Cloud agent VM specifics (complements this file)
+- `AGENTS.md` — project orientation for all coding agents, plus Cursor Cloud rules (§14)
 - `FEATURE_STATUS.md` — shipped vs partial vs planned feature matrix
 - `docs/Technical-Debt-Registry.md` — canonical debt/backlog tracker
 - `docs/Release-History.md` — canonical tag timeline + manual-release procedure (ADR-015)
