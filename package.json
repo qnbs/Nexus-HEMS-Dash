@@ -61,7 +61,8 @@
       "allowedVersions": {
         "vite-plugin-pwa>vite": "^8.0.0",
         "@storybook/react>react": "^19.0.0",
-        "@storybook/react>react-dom": "^19.0.0"
+        "@storybook/react>react-dom": "^19.0.0",
+        "@puppeteer/browsers>proxy-agent": "^6.5.0"
       }
     },
     "overrides": {
@@ -97,7 +98,6 @@
       "picomatch@^2.0.0": "2.3.2",
       "picomatch@^4.0.0": "4.0.4",
       "proxy-addr": ">=2.0.8",
-      "@nexus-hems/api>zod": ">=4.6.6",
       "@lhci/cli>tmp": ">=0.2.6",
       "external-editor>tmp": ">=0.2.6",
       "yaml@^1.0.0": "1.10.3",
@@ -163,7 +163,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.6",
-    "@babel/eslint-parser": "^7.29.7",
+    "@babel/eslint-parser": "^7.29.20",
     "@babel/preset-react": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",
     "@biomejs/biome": "2.5.2",
