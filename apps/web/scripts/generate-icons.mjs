@@ -15,14 +15,13 @@ const tauriDir = join(web, 'src-tauri/icons');
 const androidDir = join(tauriDir, 'android');
 
 const source = readFileSync(join(publicDir, 'icon.svg'), 'utf8');
-const attribute = (id, name) => {
-  const value = source.match(new RegExp(`id="${id}"[^>]*? ${name}="([^"]+)"`))?.[1];
-  if (!value) throw new Error(`icon.svg: #${id} has no ${name}`);
-  return value;
-};
-const tile = attribute('tile', 'fill');
-const radius = Number(attribute('tile', 'rx'));
-const mark = `<path fill="${attribute('mark', 'fill')}" fill-rule="evenodd" d="${attribute('mark', 'd')}"/>`;
+const [, tileRadius, tile] =
+  source.match(/<rect id="tile" [^>]*?rx="(\d+)" fill="(#[\da-f]{6})"/) ?? [];
+const [, markColor, markPath] =
+  source.match(/<path id="mark" fill="(#[\da-f]{6})"[^>]*? d="([^"]+)"/) ?? [];
+if (!tile || !markPath) throw new Error('icon.svg: #tile or #mark has an unexpected form');
+const radius = Number(tileRadius);
+const mark = `<path fill="${markColor}" fill-rule="evenodd" d="${markPath}"/>`;
 
 const svg = (content, width = 512, height = 512) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${content}</svg>`;
