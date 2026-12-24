@@ -36,4 +36,7 @@ status() { curl -sS -o /dev/null -w '%{http_code}' "$base$1"; }
 [[ $(status /tariffs) == 200 ]] || fail "a page address does not return the app"
 [[ $(status /api/health) == 502 ]] || fail "/api is not passed on to the API: $(status /api/health)"
 [[ $(status /ws) == 400 ]] || fail "/ws accepts requests that are not WebSocket: $(status /ws)"
+upgrade() { curl -sS -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H "Upgrade: $1" "$base/ws"; }
+[[ $(upgrade h2c) == 400 ]] || fail "/ws passes an h2c upgrade on: $(upgrade h2c)"
+[[ $(upgrade websocket) == 502 ]] || fail "/ws is not passed on to the API: $(upgrade websocket)"
 echo "OK  the image serves our nginx configuration as uid $uid with a read-only root"
