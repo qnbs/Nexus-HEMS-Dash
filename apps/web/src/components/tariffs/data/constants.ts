@@ -9,7 +9,6 @@ export const HOURS_48 = Array.from({ length: 48 }, (_, i) => {
   return {
     hour: `${String(d.getHours()).padStart(2, '0')}:00`,
     day: d.getDate(),
-    dayLabel: d.toLocaleDateString('de-DE', { weekday: 'short' }),
     isToday: d.getDate() === NOW.getDate(),
   };
 });
@@ -28,7 +27,6 @@ export const PRICE_TIMELINE: PriceSlot[] = HOURS_48.map((slot, i) => {
   const renewable = 35 + pvForecast * 3 + Math.sin(i / 5) * 10;
   return {
     time: slot.hour,
-    label: `${slot.dayLabel} ${slot.hour}`,
     price: Math.round(price * 1000) / 1000,
     pvForecast: Math.round(pvForecast * 10) / 10,
     renewable: Math.round(Math.min(100, Math.max(0, renewable))),

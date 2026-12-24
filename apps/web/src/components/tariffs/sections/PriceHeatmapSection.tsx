@@ -1,13 +1,14 @@
 import { Calendar } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { useNumberFormat } from '../../../lib/use-number-format';
+import { useAppLocale, useNumberFormat } from '../../../lib/use-number-format';
 import { sectionAnim } from '../constants';
 import { HEATMAP_DATA } from '../data/heatmap';
 import { getHeatmapBg } from '../utils';
 
 export function PriceHeatmapSection() {
   const { price } = useNumberFormat();
+  const locale = useAppLocale();
   const { t } = useTranslation();
   return (
     <motion.section
@@ -45,13 +46,20 @@ export function PriceHeatmapSection() {
             </tr>
           </thead>
           <tbody>
-            {HEATMAP_DATA.map((row) => (
+            {HEATMAP_DATA.map((row) => ({
+              ...row,
+              day: new Date(row.date).toLocaleDateString(locale, { weekday: 'short' }),
+            })).map((row) => (
               <tr key={row.date}>
                 <th
                   scope="row"
                   className="w-16 pr-2 text-right align-middle font-normal text-(--color-muted) text-[10px]"
                 >
-                  {row.day} {row.date}
+                  {row.day}{' '}
+                  {new Date(row.date).toLocaleDateString(locale, {
+                    day: '2-digit',
+                    month: '2-digit',
+                  })}
                 </th>
                 {row.hours
                   .map((eurPerKwh, h) => ({ eurPerKwh, h }))
