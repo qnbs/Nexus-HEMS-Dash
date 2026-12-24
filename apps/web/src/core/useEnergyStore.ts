@@ -35,7 +35,6 @@ import {
   isLiveSafetyMode,
 } from '../lib/adapter-mode';
 import { persistSnapshot } from '../lib/db';
-import { isDemoCommandHandlerActive, runDemoCommand } from '../lib/demo-commands';
 import { logger } from '../lib/logger';
 import { queryClient } from '../lib/query-client';
 import { useAppStore } from '../store';
@@ -52,7 +51,7 @@ import type {
 } from './adapters/EnergyAdapter';
 import { ModbusSunSpecAdapter } from './adapters/ModbusSunSpecAdapter';
 import type { CircuitState } from './circuit-breaker';
-import { logCommandAudit, validateCommand } from './command-safety';
+import { logCommandAudit } from './command-safety';
 import { unregisterCommandProvider } from './commands/command-registry';
 import { mapServerEnergyDataToUnified } from './server-energy-mapping';
 import { useAdapterWorker } from './useAdapterWorker';
@@ -729,26 +728,6 @@ export function resolveUniqueAdapterTarget(commandType: AdapterCommandType): Ada
   return soleCapable && soleCapable[1].adapter.id === soleCapable[0] ? soleCapable[0] : undefined;
 }
 
-/** Hands a command to the simulated devices, with the same validation and audit trail as an adapter. */
-function dispatchToDemo(command: AdapterCommand): AdapterCommandDispatchResult {
-  const validation = validateCommand(command);
-  if (!validation.valid || !runDemoCommand(command)) {
-    const error = validation.error ?? `The demo does not simulate command "${command.type}"`;
-    const rejected = rejectAdapterDispatch(command, 'no_capable_adapter', error);
-    // An invalid command shows its own message, not "no adapter supports it".
-    return validation.valid ? rejected : { accepted: false, error };
-  }
-  void logCommandAudit({
-    timestamp: Date.now(),
-    commandType: command.type,
-    value: command.value,
-    targetDeviceId: command.targetDeviceId,
-    status: 'executed',
-    adapterId: 'demo',
-  });
-  return { accepted: true };
-}
-
 /**
  * dispatchAdapterCommand — Fail-closed single-target browser command dispatcher (CID-003).
  *
@@ -784,13 +763,6 @@ export async function dispatchAdapterCommand(
       : resolveImplicitAdapterTarget(command, adapters);
 
   if (!resolution.ok) {
-    if (
-      resolution.reason === 'no_connected_adapter' &&
-      isDemoCommandHandlerActive() &&
-      !isLiveSafetyMode(getRuntimeBackendAdapterMode())
-    ) {
-      return dispatchToDemo(command);
-    }
     return rejectAdapterDispatch(
       command,
       resolution.reason,

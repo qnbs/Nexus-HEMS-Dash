@@ -29,68 +29,46 @@ function houseLoadAt(hour: number): number {
   return Math.round(560 + activity + 50 * Math.sin(hour * 11));
 }
 
-/** Fixed set points from commands, in watts. A missing value leaves the device in automatic mode. */
-export interface DemoControls {
-  /** Positive = charging, negative = discharging. */
-  batteryPower?: number;
-  evPower?: number;
-  heatPumpPower?: number;
-}
-
-/** Power of every device at one step. The grid covers what is left, so each step is balanced. */
-function powerFlowAt(hour: number, storedWh: number, controls: DemoControls) {
-  const pvPower = pvPowerAt(hour);
-  const houseLoad = houseLoadAt(hour);
-  const heatPumpPower =
-    controls.heatPumpPower ??
-    (between(hour, 5, 7.5) || between(hour, 11.5, 14.5) || between(hour, 17.5, 21)
-      ? Math.round(1_150 + 60 * Math.sin(hour * 6))
-      : 0);
-  const evPower =
-    controls.evPower ?? (between(hour, 10, 14.5) ? Math.round(3_650 + 40 * Math.sin(hour * 9)) : 0);
-
-  const surplus = pvPower - houseLoad - heatPumpPower - evPower;
-  // Like most home batteries: charge from surplus, discharge only for the house.
-  const wanted =
-    controls.batteryPower ??
-    (surplus > 0
-      ? Math.min(surplus, BATTERY_MAX_W)
-      : -Math.min(Math.max(0, houseLoad - pvPower), BATTERY_MAX_W));
-  const batteryPower =
-    wanted > 0
-      ? Math.floor(Math.min(wanted, (BATTERY_WH - storedWh) / STEP_HOURS))
-      : -Math.floor(Math.min(-wanted, Math.max(0, storedWh - BATTERY_MIN_WH) / STEP_HOURS));
-
-  return {
-    pvPower,
-    houseLoad,
-    heatPumpPower,
-    evPower,
-    batteryPower: batteryPower || 0,
-    gridPower: batteryPower - surplus,
-  };
-}
-
-function batteryStateAt(storedWh: number) {
-  const batterySoC = Math.round((storedWh / BATTERY_WH) * 1_000) / 10;
-  return { batterySoC, batteryVoltage: Math.round((48 + batterySoC * 0.06) * 10) / 10 };
-}
-
 function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
   let storedWh = startWh;
   let yieldWh = 0;
   const steps = Array.from({ length: STEPS_PER_DAY }, (_, step): EnergyData => {
     const hour = step * STEP_HOURS;
     const tariffHour = Math.floor(hour);
-    const flow = powerFlowAt(hour, storedWh, {});
-    const { pvPower } = flow;
-    storedWh += flow.batteryPower * STEP_HOURS;
+    const pvPower = pvPowerAt(hour);
+    const houseLoad = houseLoadAt(hour);
+    const heatPumpPower =
+      between(hour, 5, 7.5) || between(hour, 11.5, 14.5) || between(hour, 17.5, 21)
+        ? Math.round(1_150 + 60 * Math.sin(hour * 6))
+        : 0;
+    const evPower = between(hour, 10, 14.5) ? Math.round(3_650 + 40 * Math.sin(hour * 9)) : 0;
+
+    const surplus = pvPower - houseLoad - heatPumpPower - evPower;
+    // Like most home batteries: charge from surplus, discharge only for the house.
+    const batteryPower =
+      surplus > 0
+        ? Math.floor(Math.min(surplus, BATTERY_MAX_W, (BATTERY_WH - storedWh) / STEP_HOURS))
+        : -Math.floor(
+            Math.min(
+              Math.max(0, houseLoad - pvPower),
+              BATTERY_MAX_W,
+              Math.max(0, storedWh - BATTERY_MIN_WH) / STEP_HOURS,
+            ),
+          );
+    storedWh += batteryPower * STEP_HOURS;
     yieldWh += pvPower * STEP_HOURS;
+    const batterySoC = Math.round((storedWh / BATTERY_WH) * 1_000) / 10;
 
     return {
-      ...flow,
-      ...batteryStateAt(storedWh),
+      pvPower,
+      houseLoad,
+      heatPumpPower,
+      evPower,
+      batteryPower: batteryPower || 0,
+      gridPower: batteryPower - surplus,
+      batterySoC,
       gridVoltage: Math.round((230 + pvPower / 3_500 + 0.6 * Math.sin(hour * 7)) * 10) / 10,
+      batteryVoltage: Math.round((48 + batterySoC * 0.06) * 10) / 10,
       pvYieldToday: Math.round(yieldWh / 100) / 10,
       priceCurrent:
         Math.round(
@@ -111,27 +89,6 @@ const DEMO_DAY = simulateDay(simulateDay(BATTERY_WH / 2).endWh).steps;
 /** Simulated values for a step; steps continue into the next day. */
 export function getDemoEnergy(step: number): EnergyData {
   return DEMO_DAY[Math.trunc(step) % STEPS_PER_DAY] ?? DEMO_ENERGY_DATA;
-}
-
-/** The simulated plant from a given step on, with set points that differ from the prepared day. */
-export function createControlledDemo(startStep: number) {
-  let step = startStep;
-  let storedWh = (getDemoEnergy(startStep).batterySoC / 100) * BATTERY_WH;
-  const controls: DemoControls = {};
-  const current = (): EnergyData => ({
-    ...getDemoEnergy(step),
-    ...powerFlowAt((step % STEPS_PER_DAY) * STEP_HOURS, storedWh, controls),
-    ...batteryStateAt(storedWh),
-  });
-  return {
-    controls,
-    current,
-    advance(): EnergyData {
-      storedWh += current().batteryPower * STEP_HOURS;
-      step += 1;
-      return current();
-    },
-  };
 }
 
 export const DEMO_ENERGY_DATA: EnergyData = DEMO_DAY[DEMO_START_STEP] as EnergyData;
