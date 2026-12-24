@@ -10,6 +10,9 @@
  *   - VITE_E2E_TESTING=true is recommended so the build matches CI conditions.
  *   - CI=true enables headless-shell Chromium selection.
  *
+ * `--demo` checks the GitHub Pages build in `dist-pages/` instead. It must show the simulated
+ * energy flow without any backend.
+ *
  * `vite preview` is the only server strategy: it respects the production base
  * path from vite.config.ts and is always available via the workspace devDeps, so
  * there is no hand-rolled static file server (which would be a path-traversal
@@ -24,6 +27,8 @@ import { chromium } from '@playwright/test';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(__dirname, '..');
+const isDemo = process.argv.includes('--demo');
+const outDir = isDemo ? 'dist-pages' : 'dist';
 const basePath = '/Nexus-HEMS-Dash/';
 const host = '127.0.0.1';
 const port = 4174;
@@ -46,6 +51,64 @@ async function waitForServer(target, timeoutMs = 60_000) {
   throw new Error(`Preview server did not become ready within ${timeoutMs}ms`);
 }
 
+/**
+ * The public demo must show the simulated energy flow, and its values must change.
+ */
+async function assertMovingEnergyFlow(page) {
+  const readFlow = () =>
+    page.locator('table.sr-only tr[data-sankey-source]').allTextContents().then(String);
+  const waitForFlow = async (isExpected, failure) => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const flow = await readFlow();
+      if (isExpected(flow)) return flow;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(failure);
+  };
+  const first = await waitForFlow((flow) => flow !== '', 'The demo shows no energy flow');
+  await waitForFlow((flow) => flow !== '' && flow !== first, 'The energy flow does not change');
+}
+
+/**
+ * Static checks of the CSP in the built HTML shell.
+ */
+async function assertProductionCsp() {
+  // P2 / ADR-024: the production HTML shell must not ship dev-only localhost
+  // WebSocket origins in its CSP connect-src (they are inert but unnecessary
+  // attack surface for the hosted bundle). Fail fast before the browser run.
+  const indexHtml = await readFile(path.join(webRoot, outDir, 'index.html'), 'utf8');
+  const connectSrc = indexHtml.match(/connect-src[^;]*/)?.[0] ?? '';
+  if (/localhost|127\.0\.0\.1/.test(connectSrc)) {
+    throw new Error(
+      `Production index.html CSP connect-src contains localhost origins:\n${connectSrc}`,
+    );
+  }
+
+  const styleSrc = indexHtml.match(/style-src[^;]*/)?.[0] ?? '';
+  if (/unsafe-inline/.test(styleSrc)) {
+    throw new Error(
+      `Production index.html CSP style-src must not contain unsafe-inline (AUD-02):\n${styleSrc}`,
+    );
+  }
+  if (!/'nonce-/.test(styleSrc)) {
+    throw new Error(
+      `Production index.html CSP style-src must include a build nonce (AUD-02):\n${styleSrc}`,
+    );
+  }
+
+  // AUD-02 phase 2: Tauri desktop CSP must be nonce-aligned after sync-tauri-csp.
+  const { buildTauriProductionCsp, extractCspNonceFromIndexHtml, isTauriProductionCsp } =
+    await import('../tauri-csp.ts');
+  const nonce = extractCspNonceFromIndexHtml(indexHtml);
+  if (!nonce) {
+    throw new Error('Production index.html missing CSP nonce for Tauri CSP sync (AUD-02)');
+  }
+  const tauriCsp = buildTauriProductionCsp(nonce);
+  if (!isTauriProductionCsp(tauriCsp)) {
+    throw new Error(`Tauri production CSP validation failed (AUD-02):\n${tauriCsp}`);
+  }
+}
+
 async function main() {
   let server;
   let browser;
@@ -55,47 +118,17 @@ async function main() {
   let serverOutput = '';
 
   try {
-    // P2 / ADR-024: the production HTML shell must not ship dev-only localhost
-    // WebSocket origins in its CSP connect-src (they are inert but unnecessary
-    // attack surface for the hosted bundle). Fail fast before the browser run.
-    const indexHtml = await readFile(path.join(webRoot, 'dist', 'index.html'), 'utf8');
-    const connectSrc = indexHtml.match(/connect-src[^;]*/)?.[0] ?? '';
-    if (/localhost|127\.0\.0\.1/.test(connectSrc)) {
-      throw new Error(
-        `Production index.html CSP connect-src contains localhost origins:\n${connectSrc}`,
-      );
-    }
-
-    const styleSrc = indexHtml.match(/style-src[^;]*/)?.[0] ?? '';
-    if (/unsafe-inline/.test(styleSrc)) {
-      throw new Error(
-        `Production index.html CSP style-src must not contain unsafe-inline (AUD-02):\n${styleSrc}`,
-      );
-    }
-    if (!/'nonce-/.test(styleSrc)) {
-      throw new Error(
-        `Production index.html CSP style-src must include a build nonce (AUD-02):\n${styleSrc}`,
-      );
-    }
-
-    // AUD-02 phase 2: Tauri desktop CSP must be nonce-aligned after sync-tauri-csp.
-    const { buildTauriProductionCsp, extractCspNonceFromIndexHtml, isTauriProductionCsp } =
-      await import('../tauri-csp.ts');
-    const nonce = extractCspNonceFromIndexHtml(indexHtml);
-    if (!nonce) {
-      throw new Error('Production index.html missing CSP nonce for Tauri CSP sync (AUD-02)');
-    }
-    const tauriCsp = buildTauriProductionCsp(nonce);
-    if (!isTauriProductionCsp(tauriCsp)) {
-      throw new Error(`Tauri production CSP validation failed (AUD-02):\n${tauriCsp}`);
-    }
+    await assertProductionCsp();
 
     // vite preview respects the production base path baked into the build.
     // Bind explicitly to the IPv4 host we poll — vite's default `localhost`
     // can resolve to ::1 on CI runners, which an IPv4 fetch never reaches.
     server = spawn(
       'pnpm',
-      ['exec', 'vite', 'preview', '--host', host, '--port', String(port), '--strictPort'],
+      [
+        ...['exec', 'vite', 'preview', '--outDir', outDir],
+        ...['--host', host, '--port', String(port), '--strictPort'],
+      ],
       {
         cwd: webRoot,
         stdio: 'pipe',
@@ -150,6 +183,8 @@ async function main() {
       throw new Error('React did not mount: #root is empty after networkidle');
     }
 
+    if (isDemo) await assertMovingEnergyFlow(page);
+
     if (fatalErrors.length > 0) {
       throw new Error(`Uncaught runtime errors detected:\n${fatalErrors.join('\n')}`);
     }
@@ -161,7 +196,7 @@ async function main() {
       for (const e of consoleErrors) console.log(`   - ${e}`);
     }
 
-    console.log('✅ Production build smoke test passed');
+    console.log(`✅ Production build smoke test passed (${outDir})`);
   } finally {
     if (browser) await browser.close();
     if (server && typeof server.kill === 'function') {

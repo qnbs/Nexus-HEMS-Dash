@@ -75,6 +75,7 @@
 | Prometheus monitoring | ✅ | `apps/api/src/middleware/metrics.ts`, `routes/metrics.routes.ts`; per-backend-adapter series via `adapter-metrics.ts` (MED-18) |
 | Adapter health endpoint | ✅ | `GET /api/health` returns mode, overall status, and per-adapter state (`apps/api/src/routes/health.routes.ts`) |
 | Live/Mock mode safety indicator | ✅ | Header simulation badge + `resolveConnectionPresentation()` labels static GitHub Pages deploys **Simulation** (not false **Disconnected**); counts `serverWsConnected` as **Live** when `VITE_BACKEND_WS` is on; live banner + read-only banner when applicable (`apps/web/src/lib/adapter-mode.ts`, `AppShell.tsx`) |
+| Simulated energy flow in demo mode | ✅ | Without a live backend a simulated day (24 minutes) feeds all pages (`demo-energy-feed.ts`); balanced in every step; controllers pause meanwhile; still picture with reduced motion |
 | GitHub Pages static demo honesty | ✅ | `AppShell.tsx` header KPI ticker and `EnergyContext` routed charts call `getDisplayData()` only when `resolveConnectionPresentation()` is **simulation**; live+disconnected shows raw store values (`apps/web/src/lib/demo-data.ts`) |
 | Opt-in backend WebSocket consumer | ✅ | `VITE_BACKEND_WS` flag mounts `useServerWebSocket` (ADR-025); maps server `EnergyData` → `UnifiedEnergyModel`; Monitoring shows `serverWsConnected` pill |
 | Built-in adapters disabled by default | ✅ | `isBuiltinAdapterEnabledByDefault()` returns `false`; user enables adapters in Settings (`apps/web/src/lib/adapter-mode.ts`) |
@@ -94,7 +95,7 @@
 | Helmet CSP (dev + prod) | ✅ | `apps/api/src/middleware/security.ts` |
 | CORS origin filtering (localhost removed in prod) | ✅ | `configureCors()` in `apps/api/src/middleware/security.ts` |
 | Rate limiting (HTTP + WS) | ✅ | Express rate-limit + WS command rate limiter |
-| Server-side command audit log | ✅ | `apps/api/src/data/command-audit.ts` — every WS command (accepted / rejected-validation / rejected-scope / rejected-ratelimit) appended to NDJSON with clientId, scope, and effective mode; `GET /api/v1/command-audit` (admin scope) |
+| Server-side command audit log | ✅ | `apps/api/src/data/command-audit.ts` — every WS and REST replay command (accepted / rejected-validation / rejected-scope / rejected-ratelimit) appended to NDJSON with clientId, scope, and effective mode; `GET /api/v1/command-audit` (admin scope) |
 | Trust proxy config | ✅ | `TRUST_PROXY` env via `resolveTrustProxy()` (`apps/api/src/config/trust-proxy.ts`); documented in Deployment Guide (MED-10) |
 | BYOK AI vault (AES-GCM 256) | ✅ | `apps/web/src/lib/ai-keys.ts` |
 | PII sanitization | ✅ | `@nexus-hems/shared-types/src/sanitize-text.ts` |

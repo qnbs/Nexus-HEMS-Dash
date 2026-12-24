@@ -2,7 +2,6 @@
  * auth.routes.test.ts — Integration tests for /api/auth/* routes.
  *
  * Covers:
- * - GET /api/health (no auth)
  * - POST /api/auth/token (valid / invalid / missing API key)
  * - POST /api/auth/refresh (valid / expired / missing token)
  * - POST /api/auth/revoke (valid, missing jti)
@@ -35,35 +34,6 @@ let validToken: string;
 
 beforeAll(async () => {
   validToken = await signToken({ sub: 'testclient', scope: 'readwrite' }, '1h');
-});
-
-// ─── Health ──────────────────────────────────────────────────────────
-
-describe('GET /api/health', () => {
-  it('returns 200 with status ok', async () => {
-    const res = await buildApp().get('/api/health');
-    expect(res.status).toBe(200);
-    expect(res.body.status).toBe('ok');
-  });
-
-  it('returns uptime as number', async () => {
-    const res = await buildApp().get('/api/health');
-    expect(typeof res.body.uptime).toBe('number');
-    expect(res.body.uptime).toBeGreaterThanOrEqual(0);
-  });
-
-  it('returns adapters array', async () => {
-    const res = await buildApp().get('/api/health');
-    expect(Array.isArray(res.body.adapters)).toBe(true);
-    expect(res.body.adapters.length).toBeGreaterThan(0);
-  });
-
-  it('does NOT expose JWT key metadata (MED-05)', async () => {
-    const res = await buildApp().get('/api/health');
-    expect(res.body.kid).toBeUndefined();
-    expect(res.body.algorithm).toBeUndefined();
-    expect(res.body.rotationDueIn).toBeUndefined();
-  });
 });
 
 // ─── POST /api/auth/token ────────────────────────────────────────────

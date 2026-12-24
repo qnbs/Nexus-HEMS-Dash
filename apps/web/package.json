@@ -23,9 +23,12 @@
     "test:a11y": "playwright test tests/e2e/accessibility.spec.ts",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build --output-dir storybook-static",
+    "icons": "node scripts/generate-icons.mjs",
     "lighthouse": "lhci autorun",
     "size": "size-limit",
     "smoke:prod": "node scripts/smoke-prod-build.mjs",
+    "build:demo": "vite build --outDir dist-pages",
+    "smoke:demo": "node scripts/smoke-prod-build.mjs --demo",
     "capture:operators": "node scripts/capture-operator-screenshots.mjs",
     "cap:sync": "npx cap sync",
     "cap:build": "pnpm build && npx cap sync"

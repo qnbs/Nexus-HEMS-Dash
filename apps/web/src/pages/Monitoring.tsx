@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   Eye,
+  FlaskConical,
   Lock,
   Server,
   ShieldAlert,
@@ -13,28 +14,85 @@ import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { PageHeader } from '../components/layout/PageHeader';
+import {
+  type ConnectionHealth,
+  useConnectionHealth,
+} from '../components/monitoring/hooks/useConnectionHealth';
 import { Disclosure } from '../components/ui/Disclosure';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageCrossLinks } from '../components/ui/PageCrossLinks';
 import { TabSkeleton } from '../components/ui/Skeleton';
 import { useEnergyStore } from '../core/useEnergyStore';
-import { isBackendWsEnabled } from '../lib/adapter-mode';
+import { type ConnectionPresentation, isBackendWsEnabled } from '../lib/adapter-mode';
 import { useAppStoreShallow } from '../store';
 
 // ─── Lazy-load the full monitoring panel ─────────────────────────────
 const MonitoringPage = lazy(() => import('./MonitoringPage'));
 
+/** `degraded`: connected, but an adapter or the backend link is missing. */
+type PageStatus = ConnectionPresentation | 'degraded';
+
+function getPageStatus({ presentation, isDegraded }: ConnectionHealth): PageStatus {
+  return presentation === 'connected' && isDegraded ? 'degraded' : presentation;
+}
+
+const DANGER_TONE = {
+  badge: 'bg-(--state-danger-bg)/15 text-(--state-danger-fg)',
+  box: 'bg-(--state-danger-bg)/15',
+  icon: 'text-(--state-danger-fg)',
+  dot: 'bg-(--state-danger-fg)',
+  headline: 'monitoringUnified.systemDegraded',
+};
+
+const STATUS_TONE: Record<
+  PageStatus,
+  { badge: string; box: string; icon: string; dot: string; label: string; headline: string }
+> = {
+  connected: {
+    badge: 'bg-(--state-success-bg)/15 text-(--state-success-fg)',
+    box: 'bg-(--state-success-bg)/15',
+    icon: 'text-(--state-success-fg)',
+    dot: 'bg-(--state-success-fg)',
+    label: 'common.connected',
+    headline: 'monitoringUnified.systemHealthy',
+  },
+  simulation: {
+    badge: 'bg-(--state-info-bg)/15 text-(--state-info-fg)',
+    box: 'bg-(--state-info-bg)/15',
+    icon: 'text-(--state-info-fg)',
+    dot: 'bg-(--state-info-fg)',
+    label: 'mode.simulationBadge',
+    headline: 'monitoringUnified.systemSimulation',
+  },
+  degraded: { ...DANGER_TONE, label: 'header.degradedAdapters' },
+  disconnected: { ...DANGER_TONE, label: 'common.disconnected' },
+};
+
+const STATUS_ICON = {
+  connected: ShieldCheck,
+  simulation: FlaskConical,
+  degraded: ShieldAlert,
+  disconnected: ShieldAlert,
+} satisfies Record<PageStatus, typeof ShieldCheck>;
+
+const PROTOCOL_LABELS: Record<string, string> = {
+  'victron-mqtt': 'monitoringUnified.protocolMqtt',
+  knx: 'monitoringUnified.protocolKnx',
+  'ocpp-21': 'monitoringUnified.protocolOcpp',
+  eebus: 'monitoringUnified.protocolEebus',
+};
+
 // ─── Unified Monitoring & Health Page ────────────────────────────────
 
 function MonitoringUnifiedComponent() {
   const { t } = useTranslation();
-  const { connected, debugMode, updateSettings } = useAppStoreShallow((s) => ({
-    connected: s.connected,
+  const { debugMode, updateSettings } = useAppStoreShallow((s) => ({
     debugMode: s.settings.debugMode ?? false,
     updateSettings: s.updateSettings,
   }));
   // Opt-in backend WebSocket link state (only meaningful when VITE_BACKEND_WS is on).
   const serverWsConnected = useEnergyStore((s) => s.serverWsConnected);
+  const health = useConnectionHealth();
   // Power User Mode is a single source of truth backed by settings.debugMode, so the
   // toggle persists and stays in sync with the Advanced settings tab (no local desync).
   const powerUserMode = debugMode;
@@ -46,14 +104,14 @@ function MonitoringUnifiedComponent() {
         title={t('monitoringUnified.title')}
         subtitle={t('monitoringUnified.subtitle')}
         icon={<Eye size={22} aria-hidden="true" />}
-        actions={<HeaderConnectionStatus connected={connected} />}
+        actions={<HeaderConnectionStatus health={health} />}
       />
 
-      <SystemStatusBanner connected={connected} serverWsConnected={serverWsConnected} />
+      <SystemStatusBanner health={health} serverWsConnected={serverWsConnected} />
 
       <PowerUserToggle powerUserMode={powerUserMode} onChange={setPowerUserMode} />
 
-      {!powerUserMode && <SummaryCards connected={connected} />}
+      {!powerUserMode && <SummaryCards health={health} />}
 
       {/* ─── Full Monitoring Panel (power user mode) ───────────────── */}
       <AnimatePresence>
@@ -112,59 +170,46 @@ function MonitoringUnifiedComponent() {
 
 // ─── Sub-components ──────────────────────────────────────────────────
 
-function HeaderConnectionStatus({ connected }: { connected: boolean }) {
+function HeaderConnectionStatus({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
+  const tone = STATUS_TONE[getPageStatus(health)];
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" role="status" aria-live="polite" aria-atomic="true">
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-[10px] uppercase tracking-wider ${
-          connected
-            ? 'bg-(--state-success-bg)/15 text-(--state-success-fg)'
-            : 'bg-(--state-danger-bg)/15 text-(--state-danger-fg)'
-        }`}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-[10px] uppercase tracking-wider ${tone.badge}`}
       >
-        <span
-          className={`energy-pulse h-1.5 w-1.5 rounded-full ${connected ? 'bg-(--state-success-fg)' : 'bg-(--state-danger-fg)'}`}
-        />
-        {connected ? t('common.connected') : t('common.disconnected')}
+        <span className={`energy-pulse h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+        {t(tone.label)}
       </span>
     </div>
   );
 }
 
-function StatusBadgeIcon({ connected }: { connected: boolean }) {
-  const wrapper = 'flex h-12 w-12 items-center justify-center rounded-2xl';
-  return connected ? (
-    <div className={`${wrapper} bg-(--state-success-bg)/15`}>
-      <ShieldCheck size={24} className="text-(--state-success-fg)" />
-    </div>
-  ) : (
-    <div className={`${wrapper} bg-(--state-danger-bg)/15`}>
-      <ShieldAlert size={24} className="text-(--state-danger-fg)" />
-    </div>
-  );
-}
-
-function SystemStatusHeadline({ connected }: { connected: boolean }) {
+function SystemStatusHeadline({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
+  const status = getPageStatus(health);
+  const tone = STATUS_TONE[status];
+  const Icon = STATUS_ICON[status];
   return (
     <div className="flex items-center gap-3">
-      <StatusBadgeIcon connected={connected} />
+      <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone.box}`}>
+        <Icon size={24} className={tone.icon} aria-hidden="true" />
+      </div>
       <div>
-        <h2 className="font-medium text-(--color-text) text-lg">
-          {connected ? t('monitoringUnified.systemHealthy') : t('monitoringUnified.systemDegraded')}
-        </h2>
-        <p className="text-(--color-muted) text-xs">{t('monitoringUnified.statusHint')}</p>
+        <h2 className="font-medium text-(--color-text) text-lg">{t(tone.headline)}</h2>
+        <p className="text-(--color-muted) text-xs">
+          {t(status === 'simulation' ? 'mode.simulationTitle' : 'monitoringUnified.statusHint')}
+        </p>
       </div>
     </div>
   );
 }
 
 function SystemStatusBanner({
-  connected,
+  health,
   serverWsConnected,
 }: {
-  connected: boolean;
+  health: ConnectionHealth;
   serverWsConnected: boolean;
 }) {
   const { t } = useTranslation();
@@ -176,13 +221,13 @@ function SystemStatusBanner({
       transition={{ duration: 0.4 }}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <SystemStatusHeadline connected={connected} />
+        <SystemStatusHeadline health={health} />
 
         <div className="flex flex-wrap gap-2">
-          <StatusPill label={t('monitoringUnified.protocolMqtt')} ok={connected} />
-          <StatusPill label={t('monitoringUnified.protocolKnx')} ok />
-          <StatusPill label={t('monitoringUnified.protocolOcpp')} ok />
-          <StatusPill label={t('monitoringUnified.protocolEebus')} ok />
+          {health.adapters.map(({ id, name, online }) => {
+            const labelKey = PROTOCOL_LABELS[id];
+            return <StatusPill key={id} label={labelKey ? t(labelKey) : name} ok={online} />;
+          })}
           {isBackendWsEnabled() && (
             <StatusPill label={t('monitoringUnified.backendWs')} ok={serverWsConnected} />
           )}
@@ -262,8 +307,14 @@ function PowerUserToggle({
   );
 }
 
-function SummaryCards({ connected }: { connected: boolean }) {
+function SummaryCards({ health }: { health: ConnectionHealth }) {
   const { t } = useTranslation();
+  const isSimulation = health.presentation === 'simulation';
+  const total = health.adapters.length;
+  const online = health.adapters.filter((adapter) => adapter.online).length;
+  const hasLostAdapters = health.presentation === 'disconnected' || online < total;
+  const adapterStatus = hasLostAdapters ? 'crit' : total === 0 ? 'info' : 'ok';
+  const AdapterIcon = isSimulation ? FlaskConical : Wifi;
   return (
     <motion.div
       className="grid grid-cols-2 gap-3 sm:grid-cols-4"
@@ -272,10 +323,16 @@ function SummaryCards({ connected }: { connected: boolean }) {
       transition={{ duration: 0.3, delay: 0.15 }}
     >
       <SummaryCard
-        icon={<Wifi size={18} className="text-(--state-success-fg)" />}
+        icon={
+          <AdapterIcon
+            size={18}
+            className={STATUS_TONE[getPageStatus(health)].icon}
+            aria-hidden="true"
+          />
+        }
         label={t('monitoringUnified.adaptersOnline')}
-        value={connected ? '5/5' : '0/5'}
-        status={connected ? 'ok' : 'crit'}
+        value={isSimulation ? t('mode.simulationBadge') : `${online}/${total}`}
+        status={adapterStatus}
       />
       <SummaryCard
         icon={<Activity size={18} className="text-blue-400" />}
@@ -325,14 +382,13 @@ function SummaryCard({
   icon: React.ReactNode;
   label: string;
   value: string;
-  status: 'ok' | 'warn' | 'crit';
+  status: 'ok' | 'info' | 'crit';
 }) {
-  const dot =
-    status === 'crit'
-      ? 'bg-(--state-danger-fg)'
-      : status === 'warn'
-        ? 'bg-(--state-warning-fg)'
-        : 'bg-(--state-success-fg)';
+  const dot = {
+    ok: 'bg-(--state-success-fg)',
+    info: 'bg-(--state-info-fg)',
+    crit: 'bg-(--state-danger-fg)',
+  }[status];
 
   return (
     <div className="glass-panel rounded-2xl p-4">
@@ -341,7 +397,7 @@ function SummaryCard({
           {icon}
         </span>
         <span
-          className={`h-2.5 w-2.5 rounded-full ${dot} ${status !== 'ok' ? 'energy-pulse' : ''}`}
+          className={`h-2.5 w-2.5 rounded-full ${dot} ${status === 'crit' ? 'energy-pulse' : ''}`}
         />
       </div>
       <p className="font-medium text-(--color-text) text-lg">{value}</p>

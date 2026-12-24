@@ -30,14 +30,18 @@ Never merge until **all** of the following hold on the exact current head SHA:
 2. All required checks in `.github/scripts/main-rules.jq` (`✅ CI Passed`, `🎭 E2E Tests`, `lighthouse`, CodeQL) are green and `mergeStateStatus == "CLEAN"`.
 3. Zero unresolved GitHub GraphQL `reviewThreads` (including nitpicks).
 4. Zero unaddressed outside-diff comments from `./scripts/fetch-coderabbit-outside-diff.sh <pr>`.
-5. Every review bot (`chatgpt-codex-connector`, `codeant-ai`, `coderabbitai`) has completed on the current head SHA (rate-limited advisory checks are handled per `docs/adr/ADR-027-layered-quality-platforms.md`).
+5. Every check on the head has finished without failure, advisory checks included.
+6. Every review bot (`chatgpt-codex-connector`, `codeant-ai`, `coderabbitai`) has completed on the current head SHA (rate-limited advisory checks are handled per `docs/adr/ADR-027-layered-quality-platforms.md`).
 
 ## 4. Merge and Post-Merge Audit
 
-1. Verify effective branch rules via `.github/scripts/main-rules.jq` and follow the zero-bypass merge procedure in `docs/runbooks/pr-review-correction-loop.md` (omitting `--admin` alone does not prevent a privileged bypass if required gates are unmet), then run:
-   `gh pr merge <pr> --repo qnbs/Nexus-HEMS-Dash --squash --auto --delete-branch --match-head-commit <full-head-sha>`
-2. Capture the PR's actual squash commit (`MERGE_SHA=$(gh pr view <pr> --repo qnbs/Nexus-HEMS-Dash --json mergeCommit --jq .mergeCommit.oid)`), fast-forward local `main`, delete the local feature branch, and audit `$MERGE_SHA` directly (not `HEAD`):
+1. Verify effective branch rules via `.github/scripts/main-rules.jq` and follow the zero-bypass merge procedure in `docs/runbooks/pr-review-correction-loop.md` (omitting `--admin` alone does not prevent a privileged bypass if required gates are unmet), then merge by hand. Never use GitHub auto-merge:
+   - `./scripts/check-merge-ready.sh <pr> <full-head-sha>` must report `READY`. It only reads and rejects anything it cannot verify. Read the review bodies and PR comments it points to.
+   - Run the printed command directly afterwards: `gh pr merge <pr> --repo qnbs/Nexus-HEMS-Dash --squash --match-head-commit <full-head-sha>`
+   - If the head changes, start again with the new head.
+2. Capture the PR's actual squash commit (`MERGE_SHA=$(gh pr view <pr> --repo qnbs/Nexus-HEMS-Dash --json mergeCommit --jq .mergeCommit.oid)`), fast-forward local `main`, and audit `$MERGE_SHA` directly (not `HEAD`):
    - Commit GPG signature (`git log -1 --show-signature "$MERGE_SHA"`)
    - Exact parent SHA and identical tree (`git rev-parse "${MERGE_SHA}^{tree}" "<pr-head>^{tree}"`)
    - Zero rule bypasses for `$MERGE_SHA` via `gh api --paginate 'repos/qnbs/Nexus-HEMS-Dash/rulesets/rule-suites?ref=refs%2Fheads%2Fmain' | jq -s --arg sha "$MERGE_SHA" 'add | map(select(.after_sha == $sha))'` (`result == "pass"`, not `"bypass"`)
 3. Verify resulting-`main` push workflows and live Pages `https://qnbs.github.io/Nexus-HEMS-Dash/build-info.json` match `$MERGE_SHA`, then post a concise English receipt on the tracked GitHub issue.
+4. Delete the merged branch, remote and local, only after the audit. Its tip must still be the merged head, and no open PR may be based on it.

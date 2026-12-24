@@ -20,13 +20,12 @@
  * command audit trail (`data/command-audit.ts`).
  */
 
-import { type NextFunction, type Request, type Response, Router } from 'express';
+import { type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
-import { isReadOnlyMode } from '../config/read-only-mode.js';
-import { writeCommandAuditEntry } from '../data/command-audit.js';
 import { mockData } from '../data/mock-data.js';
-import { type JWTScope, requireJWT, requireScope } from '../middleware/auth.js';
+import { requireJWT, requireScope } from '../middleware/auth.js';
+import { auditCommandRequest, auditStage, getRequestAudit } from '../middleware/command-audit.js';
 import { idempotencyMiddleware } from '../middleware/idempotency.js';
 import { requireNotReadOnly } from '../middleware/require-not-read-only.js';
 
@@ -96,24 +95,12 @@ function applyWriteToMock(register: keyof typeof WRITE_BOUNDS, value: number): v
   // StorCtl_Mod / WMaxLimPct have no direct scalar in the mock model — audited only.
 }
 
-function audit(
-  res: Response,
-  commandType: string,
-  value: number | null,
-  outcome: 'accepted' | 'rejected_validation' | 'rejected_scope' | 'rejected_readonly',
-  reason?: string,
-): void {
-  const payload = res.locals.jwtPayload as { sub?: string; scope?: string } | undefined;
-  writeCommandAuditEntry({
-    ts: Date.now(),
-    clientId: payload?.sub ?? 'unknown',
-    scope: (payload?.scope as JWTScope) ?? 'read',
-    commandType,
-    value,
-    outcome,
-    reason,
-    mode: getEffectiveAdapterMode(),
-  });
+/** What an audit entry says about a write. Rejected registers are not copied into the audit. */
+function describeWrite(body: unknown) {
+  const parsed = WriteBodySchema.safeParse(body);
+  return parsed.success
+    ? { commandType: `MODBUS_WRITE:${parsed.data.register}`, value: parsed.data.value }
+    : { commandType: 'MODBUS_WRITE', value: null };
 }
 
 export function createModbusRoutes(): Router {
@@ -129,41 +116,19 @@ export function createModbusRoutes(): Router {
     res.status(200).json(buildSunSpecModel(parsed.data.model));
   });
 
-  // Preserve the per-register audit context while still using the shared middleware response.
-  function requireNotReadOnlyWithModbusAudit(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): void {
-    if (isReadOnlyMode()) {
-      const parsed = WriteBodySchema.safeParse(req.body);
-      if (parsed.success) {
-        const { register, value } = parsed.data;
-        audit(
-          res,
-          `MODBUS_WRITE:${register}`,
-          value,
-          'rejected_readonly',
-          'READ_ONLY_MODE=true blocks all control commands',
-        );
-      } else {
-        audit(res, 'MODBUS_WRITE', null, 'rejected_readonly', 'invalid body in read-only mode');
-      }
-    }
-    requireNotReadOnly(req, res, next);
-  }
-
   // Write a SunSpec register — hardware-affecting, so readwrite scope + validation + audit.
   router.post(
     '/api/modbus/write',
     requireJWT,
-    requireScope('readwrite'),
-    idempotencyMiddleware,
-    requireNotReadOnlyWithModbusAudit,
+    auditCommandRequest(describeWrite),
+    auditStage('rejected_scope', requireScope('readwrite')),
+    auditStage('rejected_dispatch', idempotencyMiddleware),
+    auditStage('rejected_readonly', requireNotReadOnly),
     (req: Request, res: Response) => {
+      const audit = getRequestAudit(res);
+      audit.setStage('rejected_validation');
       const parsed = WriteBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        audit(res, 'MODBUS_WRITE', null, 'rejected_validation', 'invalid body');
         res.status(400).json({ error: 'Invalid write request', details: parsed.error.issues });
         return;
       }
@@ -172,7 +137,6 @@ export function createModbusRoutes(): Router {
 
       const bounds = WRITE_BOUNDS[register];
       if (value < bounds.min || value > bounds.max) {
-        audit(res, `MODBUS_WRITE:${register}`, value, 'rejected_validation', 'value out of range');
         res
           .status(400)
           .json({ error: `Value out of range for ${register} (${bounds.min}..${bounds.max})` });
@@ -181,13 +145,6 @@ export function createModbusRoutes(): Router {
 
       // Live write path is intentionally not implemented (read-only backend adapter).
       if (getEffectiveAdapterMode() === 'live') {
-        audit(
-          res,
-          `MODBUS_WRITE:${register}`,
-          value,
-          'rejected_validation',
-          'live write unsupported',
-        );
         res.status(501).json({
           error: 'Live Modbus write not implemented; configure an external SunSpec-REST bridge.',
         });
@@ -195,7 +152,7 @@ export function createModbusRoutes(): Router {
       }
 
       applyWriteToMock(register, value);
-      audit(res, `MODBUS_WRITE:${register}`, value, 'accepted');
+      audit.record('accepted');
       res.status(200).json({ ok: true, register, value });
     },
   );

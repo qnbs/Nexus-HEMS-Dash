@@ -15,9 +15,13 @@ import { getOptionalRedisClient } from './redis-client.js';
 
 const COMMAND_PREFIX = 'nexus:physical-cmd:';
 const IDEM_ALIAS_PREFIX = 'nexus:physical-cmd:idem:';
-/** Terminal success/failure and in-flight pending claims. */
+/** Commands with a known result. */
 const LEDGER_TTL_SEC = 300;
-/** Unknown outcomes must not expire before operator review. */
+/**
+ * Unknown outcomes must not expire before operator review. This includes pending claims: if the
+ * store fails after the dispatch, the claim is all that prevents a second actuation. A blocked
+ * command can always be issued again as a new command with its own key.
+ */
 const UNKNOWN_TTL_SEC = 24 * 60 * 60;
 
 export interface PhysicalCommandRecord {
@@ -51,7 +55,7 @@ const memoryByCommandId = new Map<string, PhysicalCommandRecord>();
 const memoryIdemAlias = new Map<string, string>();
 
 function ttlSecondsForState(state: PhysicalCommandState): number {
-  return state === 'unknown' ? UNKNOWN_TTL_SEC : LEDGER_TTL_SEC;
+  return state === 'unknown' || state === 'pending' ? UNKNOWN_TTL_SEC : LEDGER_TTL_SEC;
 }
 
 function pruneMemory(): void {
@@ -187,7 +191,7 @@ async function beginPhysicalCommandReplayRedis(
     recordKey,
     aliasKey,
     pendingJson,
-    String(LEDGER_TTL_SEC),
+    String(ttlSecondsForState('pending')),
     commandId,
   );
   const code = typeof claimResult === 'number' ? claimResult : Number(claimResult);
@@ -223,7 +227,7 @@ export async function beginPhysicalCommandReplay(params: {
   idempotencyKey: string;
 }): Promise<BeginPhysicalCommandResult> {
   const { commandId, idempotencyKey } = params;
-  const pendingExpiresAt = Date.now() + LEDGER_TTL_SEC * 1000;
+  const pendingExpiresAt = Date.now() + ttlSecondsForState('pending') * 1000;
 
   const viaAlias = await resolveIdempotencyAlias(idempotencyKey);
   if (viaAlias) return viaAlias;
