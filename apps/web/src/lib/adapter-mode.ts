@@ -110,6 +110,11 @@ export interface BackendHealthStatus {
  * to `{ mode: 'unknown', readOnly: false }`.
  */
 export async function fetchBackendHealthStatus(signal?: AbortSignal): Promise<BackendHealthStatus> {
+  // GitHub Pages serves files only. A request would just leave a 404 in the console of the demo.
+  if (globalThis.location?.hostname.endsWith('.github.io')) {
+    return { mode: 'unknown', readOnly: false };
+  }
+
   try {
     const res = await fetch('/api/health', {
       signal: signal ?? null,
