@@ -77,7 +77,7 @@ describe('audit requirement for live commands', () => {
     expect(send).not.toHaveBeenCalled();
     expect(result).toMatchObject({ handled: true, success: false });
     expect(result.error).toContain('audit');
-    expect(result.dispatchOutcome ?? 'confirmed_failure').toBe('confirmed_failure');
+    expect(result.dispatchOutcome).toBe('confirmed_failure');
   });
 
   it('still stops a charging session and reports the missing record', async () => {
