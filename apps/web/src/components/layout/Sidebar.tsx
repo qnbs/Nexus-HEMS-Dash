@@ -110,13 +110,14 @@ function SidebarComponent() {
     >
       {/* Logo + Collapse Toggle */}
       <div className="flex items-center gap-3 border-(--color-border) border-b px-3 py-4">
-        <motion.div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-(--color-primary)/20 bg-(--color-primary)/10"
+        <motion.img
+          src={`${import.meta.env.BASE_URL}icon.svg`}
+          alt=""
+          aria-hidden="true"
+          className="h-9 w-9 shrink-0 rounded-xl"
           whileHover={{ rotate: 10, scale: 1.1 }}
           transition={{ type: 'spring', stiffness: 400, damping: 17 }}
-        >
-          <Zap className="h-5 w-5 text-(--color-primary)" aria-hidden="true" />
-        </motion.div>
+        />
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <h1 className="fluid-text-lg truncate font-semibold tracking-tight">

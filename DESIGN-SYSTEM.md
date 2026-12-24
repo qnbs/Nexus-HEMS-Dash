@@ -87,6 +87,16 @@ built-in `shadow-*` / `rounded-*` utilities. Use via arbitrary properties.
 | Motion duration | `--duration-fast` (.15s) · `--duration-normal` (.3s) · `--duration-slow` (.6s) | `duration-(--duration-fast)` |
 | Motion easing | `--ease-standard` · `--ease-decelerate` · `--ease-accelerate` | `ease-(--ease-standard)` |
 
+
+## Logo
+
+A house that is also the letter N; its diagonal is a lightning bolt. Two flat colors: `#0b2138` and
+`#3be3a4`. No text, gradient or glow.
+
+`apps/web/public/icon.svg` is the only source. `pnpm --filter @nexus-hems/web icons` renders the
+files for browser, installed app, desktop and phones and the link preview (1200×630) from it. Do
+not edit those files by hand.
+
 ## Utility Classes
 
 ### Glassmorphism

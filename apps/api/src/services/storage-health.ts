@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { logger } from '../core/logger.js';
-import { getWriteErrorCount, trimDurableLog } from '../data/durable-log.js';
+import { getWriteErrorCount } from '../data/durable-log.js';
 import { setMetric } from '../middleware/metrics.js';
 import {
   API_RUNTIME_DIR,
+  COMMAND_AUDIT_PATH,
   DATA_DIR,
-  DEAD_LETTER_QUEUE_PATH,
+  DECISION_AUDIT_PATH,
   PACKAGE_DATA_DIR,
 } from '../runtime-paths.js';
 
@@ -28,8 +29,19 @@ function canWrite(directory: string): boolean {
   }
 }
 
+/** Existing files can have other permissions than their directory. Opening changes nothing. */
+function canAppend(path: string): boolean {
+  try {
+    closeSync(openSync(path, 'r+'));
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+}
+
 function probeStorage(): boolean {
-  const results = { data: canWrite(DATA_DIR), runtime: canWrite(API_RUNTIME_DIR) };
+  const data = [COMMAND_AUDIT_PATH, DECISION_AUDIT_PATH].every(canAppend) && canWrite(DATA_DIR);
+  const results = { data, runtime: canWrite(API_RUNTIME_DIR) };
   for (const [directory, writable] of Object.entries(results)) {
     setMetric(
       'hems_storage_writable',
@@ -82,6 +94,5 @@ export function initializeStorage(): boolean {
       dataDir: DATA_DIR,
     });
   }
-  trimDurableLog(DEAD_LETTER_QUEUE_PATH);
   return writable;
 }

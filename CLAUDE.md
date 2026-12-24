@@ -32,97 +32,31 @@ The current shipped release line is **1.12.2**. Releases are **manual-only** (AD
 > ### When in doubt
 > Push the change, watch CI with `GH_PAGER=cat PAGER=cat gh run list --branch main --limit 5`, and iterate from CI logs. Cloud CPU/RAM is cheaper than the maintainer's machine, and CI runs everything on the project's actual baseline (Node 24 LTS, full deps).
 
-**Repository structure:** pnpm workspace monorepo managed by Turborepo.
-
-```
-apps/api/        — @nexus-hems/api   — Express 5 backend (entry: apps/api/index.ts)
-apps/web/        — @nexus-hems/web   — React 19 Vite SPA  (entry: apps/web/src/main.tsx)
-packages/shared-types/ — @nexus-hems/shared-types — Zod schemas + inferred types
-packages/ai-core/      — @nexus-hems/ai-core      — AI orchestrator, prompt-sanitizer, providers
-```
-
 ## Commands
 
+Scripts are in the root `package.json` (see `docs/Developer-Scripts-Reference.md`). Not obvious from there:
+
 ```bash
-# Development (from repo root)
-pnpm dev               # turbo dev → starts apps/api (port 3000) + apps/web (port 5173)
-pnpm build             # turbo build → production builds for all packages
-pnpm preview           # Preview apps/web production build
-
-# Verification (staged; do not run heavyweight checks in parallel locally)
-pnpm verify:basis      # turbo type-check lint test:run (full local gate)
-pnpm type-check        # tsc --noEmit across all workspaces (strict mode)
-pnpm lint              # turbo lint: per-package biome check (src/) + eslint --max-warnings 0
-pnpm lint:all          # biome ci . — WHOLE-REPO gate (config/test/scripts too); blocking in CI (F-02)
-pnpm lint:fix          # biome check --write + eslint --fix
-pnpm format            # biome format --write apps/ packages/
-pnpm format:check      # biome format apps/ packages/ (Biome 2.5 read-only)
-pnpm check:adapters    # regenerate + diff-check the README adapter count (F-04 drift guard; blocking in CI)
-
-# Testing
-pnpm test:run          # All unit tests, one-shot
-pnpm test:coverage     # With V8 coverage report
-pnpm test:fuzz         # Security fuzz tests only
-pnpm test:e2e          # Playwright (local Chromium-only; CI runs Chromium + Firefox)
-pnpm test:e2e:ui       # Playwright interactive UI mode (for debugging E2E locally)
-pnpm test:a11y         # Accessibility spec only
-
-# Run a single test file (unit)
+# Single test file (unit / E2E)
 pnpm --filter @nexus-hems/web exec vitest run src/path/to/file.test.ts
 pnpm --filter @nexus-hems/api exec vitest run src/path/to/file.test.ts
-
-# Run a single E2E spec file
 pnpm --filter @nexus-hems/web exec playwright test tests/e2e/accessibility.spec.ts
-
-# Workspace-targeted scripts
-pnpm --filter @nexus-hems/web <script>
-pnpm --filter @nexus-hems/api <script>
-
-# Docker
-pnpm docker:build && pnpm docker:up   # Build and run on port 8080
-
-# Storybook (component development, port 6006)
-pnpm storybook         # Dev server
-pnpm storybook:build   # Static build
-
-# Bundle size check (enforced in CI)
-pnpm size              # size-limit against gzipped bundles
-
-# Capacitor mobile (config: apps/web/capacitor.config.ts)
-pnpm --filter @nexus-hems/web cap:sync    # npx cap sync (sync web build → native shells)
-pnpm --filter @nexus-hems/web cap:build   # pnpm build && npx cap sync
-
-# Local prod-build smoke test + Vitest interactive UI (web only)
-pnpm --filter @nexus-hems/web smoke:prod  # scripts/smoke-prod-build.mjs
-pnpm --filter @nexus-hems/web test:ui     # vitest --ui
 ```
+
+- `pnpm lint` covers each package's `src/` only; `pnpm lint:all` is the whole-repo gate that blocks in CI (F-02).
+- `pnpm check:adapters` is the README adapter-count drift guard (F-04), blocking in CI.
+- `pnpm verify:basis` is the full gate including all tests: leave it to CI.
+- Dev ports: API 3000, web 5173 (Vite proxies `/api/*`, `/metrics`, `/ws` to the API).
 
 **Local verification order:** `type-check` → `lint` → targeted unit tests. Do not run heavy checks in parallel on local hardware. Full E2E/Lighthouse/security scans are CI-first; only run locally when CI is unavailable or explicitly requested.
 
-**Playwright policy:** local `pnpm test:e2e` is intentionally Chromium-only. The primary CI job runs Chromium. For GitHub Pages route tests, always use base-relative navigation (`page.goto('./')`, `page.goto('./settings')`) — never `page.goto('/')` or `page.goto('/settings')`. The `baseURL` is `http://127.0.0.1:4173/Nexus-HEMS-Dash/`; an absolute path like `/settings` strips the base and lands on the wrong origin path.
+Playwright/E2E rules: `apps/web/tests/e2e/CLAUDE.md`.
 
-**Writing new E2E tests:** Every `test.describe` block must call `await page.addInitScript(setupLocalStorage)` in `beforeEach` (imported from `./e2e-setup`). This seeds the persisted Zustand store with an empty state so tests start from a clean, known baseline.
-
-**`VITE_E2E_TESTING`:** When `VITE_E2E_TESTING=true` is set at build time (both CI workflows do this), the service-worker `controllerchange` auto-reload in `main.tsx` is disabled. This prevents mid-test page reloads caused by the SW installing fresh in each browser context. Do not remove this guard.
+Do not remove the `VITE_E2E_TESTING` guard in `apps/web/src/main.tsx`: it stops the service worker from reloading pages mid-test.
 
 ## Architecture
 
-### Monorepo Layout
-
-| Package | Name | Description |
-|---|---|---|
-| `apps/api` | `@nexus-hems/api` | Express 5 + WebSocket backend. Entry: `apps/api/index.ts` → `apps/api/src/index.ts` |
-| `apps/web` | `@nexus-hems/web` | React 19 Vite SPA. Entry: `apps/web/src/main.tsx` |
-| `packages/shared-types` | `@nexus-hems/shared-types` | Zod schemas + TS types shared between api and web |
-| `packages/ai-core` | `@nexus-hems/ai-core` | AI orchestration used by the web AI client — see **AI Core** below |
-
-**Key monorepo files:** `pnpm-workspace.yaml` · `turbo.json` · `tsconfig.base.json` (ultra-strict root). Shared dependency versions are single-sourced in the pnpm **catalog** (`pnpm-workspace.yaml` `catalog:` — e.g. `react`, `zod`, `typescript`, `vitest`); reference them as `"vitest": "catalog:"`, don't hardcode versions in workspace `package.json`s.
-
-In dev: `apps/web` (Vite, port 5173) proxies `/api/*`, `/metrics`, `/ws` → `apps/api` (Express, port 3000).
-
-### Stack
-
-React 19 · TypeScript ~5.8.3 (strict) · Vite 8.1 (Rolldown) · Tailwind CSS v4 · Zustand 5 · TanStack Query v5 · React Router DOM v7 · Dexie.js v4 · Express 5 · Zod · jose · MQTT · D3 + d3-sankey · Recharts · motion (Framer Motion successor) · Radix UI · Lucide React
+Shared dependency versions are single-sourced in the pnpm **catalog** (`pnpm-workspace.yaml` `catalog:`); reference them as `"vitest": "catalog:"`, don't hardcode versions in workspace `package.json`s.
 
 ### Dual Zustand Store Pattern (critical)
 
@@ -131,35 +65,11 @@ React 19 · TypeScript ~5.8.3 (strict) · Vite 8.1 (Rolldown) · Tailwind CSS v4
 - Settings/UI state → `useAppStore`. Real-time energy data → `useEnergyStore`.
 - Use `useAppStoreShallow` for multiple selectors — never two separate `useAppStore` calls in the same render path.
 
-### Adapter System
+### Adapters
 
-All adapters implement `EnergyAdapter` interface (`apps/web/src/core/adapters/EnergyAdapter.ts`). Adapters extending `BaseAdapter` get circuit breaker, Zod validation, and reconnect logic for free.
+Frontend adapter rules: `apps/web/src/core/adapters/CLAUDE.md`. Backend protocol adapters are a separate system with a different interface: `apps/api/src/protocols/CLAUDE.md`.
 
-**7 core adapters** (`apps/web/src/core/adapters/`):
-- `VictronMQTTAdapter` — Victron Cerbo GX / Venus OS via MQTT-over-WebSocket
-- `ModbusSunSpecAdapter` — SunSpec Models 103/124/201 via REST bridge. Register→scalar decoding lives in the shared `apps/web/src/core/sunspec-transforms.ts` (MED-12), used by **both** the main-thread adapter and the off-thread `adapter-worker.ts` so parity is a single code path (enforced by `sunspec-transform-parity.test.ts`). Change the transform there, not in two places.
-- `KNXAdapter` — KNX/IP via knxd WebSocket bridge
-- `OCPP21Adapter` — EV charging, V2X, ISO 15118, §14a EnWG
-- `EEBUSAdapter` — EEBUS SPINE/SHIP, mDNS, TLS 1.3 mTLS
-- `EvccAdapter` — evcc backend (95%+ hardware support) via REST + WebSocket
-- `OpenEMSAdapter` — OpenEMS Edge via JSON-RPC 2.0 over WebSocket
-
-**6 shipped contrib adapters** (`apps/web/src/core/adapters/contrib/`; plus `example-contrib.ts` template):
-- `HomeAssistantMQTTAdapter`, `MatterThreadAdapter`, `Zigbee2MQTTAdapter`, `ShellyRESTAdapter`
-- `OpenADR31Adapter` — OpenADR 3.1.0 VEN client for demand-response events
-- `ExecAdapter` (`exec-adapter.ts`) — whitelisted custom script execution via the backend ExecService
-- `ExampleContribAdapter` — template for custom adapter development
-
-`AdapterRegistry` (`apps/web/src/core/adapters/adapter-registry.ts`) handles three registration paths:
-```typescript
-registerAdapter('my-adapter', (config) => new MyAdapter(config));  // static
-await loadContribAdapter('homeassistant-mqtt');                      // dynamic
-const ids = await loadAllContribAdapters();                         // load all contrib
-```
-
-Plugin lifecycle (OSGi-inspired): install → resolve → start → stop → uninstall. Hot-loading from Settings UI supported. Activation timeout: 10 s. External adapters should export `{ id, factory }` or register through the local adapter registry; do not document a non-existent `@nexus-hems/adapter-registry` package.
-
-**Adapter-count drift guard (F-04):** the README's "13 adapters (7 core + 6 contrib)" is generated between `<!-- ADAPTERS-EN/DE:START -->` markers from `registerBuiltinAdapters()` call sites + `contrib/*.ts` (minus `example-contrib`). After adding/removing an adapter, run `pnpm sync:adapters` and commit — CI's `pnpm check:adapters` fails on stale markers. Don't hand-edit the count.
+SunSpec register decoding lives only in `apps/web/src/core/sunspec-transforms.ts`, shared by the main-thread adapter and `adapter-worker.ts`: change it there, not in two places.
 
 ### Key Infrastructure
 
@@ -185,27 +95,13 @@ The app header is `position: fixed` with a JS-measured `--header-height` CSS var
 
 - `apps/api/index.ts` thin wrapper → `startServer()` in `apps/api/src/index.ts`
 - All routes are Express Router factories (`createXxxRoutes()`) mounted via `app.use()`
-- `requireJWT` protects all endpoints except `/api/health`
+- `requireJWT` protects all endpoints except the health checks under `/api/health`
 - JWT utilities: `apps/api/src/jwt-utils.ts`
 - `ADAPTER_MODE=mock|live` controls mock vs live adapter data (default: `mock`; live requires `ALLOW_LIVE_HARDWARE=true`)
 - `READ_ONLY_MODE=true` (SAF-05) globally blocks **all** hardware control commands at both the API (WebSocket, `apps/api/src/ws/energy.ws.ts`) and frontend (`command-safety.ts`) levels, regardless of scope or adapter config — for certification-grade deployments, incident investigation, and commissioning. Helpers: `isReadOnlyMode()` (`apps/api/src/config/read-only-mode.ts`), `isReadOnlyModeActive()` (`apps/web/src/lib/adapter-mode.ts`). Blocked commands log the `rejected_readonly` audit outcome.
 - **OCPP Security Profile 3 mTLS proxy:** the browser never holds CSMS client certificates. The web client POSTs mTLS credentials to `POST /api/ocpp/proxy-session` (`ocpp.routes.ts`) over HTTPS+JWT, receiving a single-use session id (`ocpp-session-store.ts`); it then opens `/ws/ocpp?ticket=<uuid>&session=<uuid>` (`ws/ocpp-proxy.ws.ts`) with a single-use WS ticket (**readwrite** scope minimum). The server consumes the session, enforces the target is a **private/local host** (`isPrivateHost`), opens the mTLS `wss://` upstream (`OcppProxyRelay.ts`, TLS ≥1.2, `rejectUnauthorized`), and relays frames bidirectionally. Frontend helpers: `apps/web/src/lib/ocpp-proxy.ts`.
 - **CSP nonce (AUD-02):** production Helmet + nginx drop `style-src 'unsafe-inline'`. `apps/api/src/config/csp-nonce.ts` extracts the Vite build-time nonce from `index.html` and builds `style-src`/`script-src` with `'nonce-…'`; keep the Tauri CSP in sync via `apps/web/scripts/sync-tauri-csp.ts` (guarded by `tauri-csp.test.ts`).
 - Production requires `JWT_SECRET`, `API_KEYS`, `WS_ORIGINS` env vars
-
-### Backend Protocol Adapters
-
-Distinct from the frontend adapter system. Lives in `apps/api/src/protocols/` and runs on edge hardware (Raspberry Pi / NUC) with direct network access.
-
-Data flow: `Hardware → IProtocolAdapter → EventBus (500ms buffer) → InfluxDB + LiveEnergyAggregator → WebSocket Gateway → React UI`
-
-- Implement `IProtocolAdapter` from `@nexus-hems/shared-types` (not `EnergyAdapter` — that's the frontend interface)
-- Validate every datapoint with `energyDatapointSchema.safeParse()` before emitting; route failures to Dead-Letter Queue
-- Register adapters in `apps/api/src/protocols/index.ts`
-- Modbus-based adapters must also update `device-map.json`
-- **EventBus → WebSocket bridge (HIGH-17, ADR-018):** `LiveEnergyAggregator` (`apps/api/src/services/LiveEnergyAggregator.ts`) subscribes to the EventBus and folds metric-centric, role-tagged `UnifiedEnergyDatapoint`s into the role-centric `EnergyData` snapshot the browser consumes. `energy.ws.ts` (`resolveBroadcastData()`) broadcasts that snapshot only when the effective adapter mode is `live` **and** fresh live data exists (30 s window); otherwise it falls back to the mock stream. Untagged/unmapped datapoints still flow to InfluxDB + the optimizer but do not reach the UI.
-- **Per-adapter metrics (MED-18):** `apps/api/src/middleware/adapter-metrics.ts` exposes per-adapter Prometheus counters/gauges via `/metrics` (`metrics.routes.ts`).
-- See `docs/Protocol-Adapter-Guide-Backend.md` for reconnect patterns, DLQ, and full testing checklist
 
 ### React Compiler
 
@@ -219,10 +115,7 @@ Auto-memoization via `babel-plugin-react-compiler`. Never add manual `useCallbac
 
 Biome settings: line width 100, 2-space indent, LF, single quotes, trailing commas, semicolons always. `noExplicitAny`: error — use `unknown`, precise interfaces, or discriminated unions instead.
 
-Current enforced coverage thresholds are package-specific:
-- `apps/web/vitest.config.ts`: 78 statements / 72 branches / 70 functions / 80 lines (PRF-03 baseline)
-- `apps/api/vitest.config.ts`: 55 statements / 46 branches / 62 functions / 55 lines (P1-05 staged raise from the v1.3.0 33% baseline)
-- `packages/ai-core/vitest.config.ts`: 73 statements / 51 branches / 77 functions / 73 lines (F-05a baseline)
+Coverage thresholds are set per package in each `vitest.config.ts`.
 - The hard floor is `scripts/check-coverage-baseline.mjs <workspaceDir…>` (`pnpm check:coverage-baseline` guards **web + ai-core**, each with a committed `coverage-baseline.json`); Codecov never blocks. `docs/Testing-Coverage-Strategy.md` holds the higher staged roadmap targets — do not assume those are already enforced in config. Never lower a threshold to make a change pass.
 
 Biome 2.5.2 note: use `biome format apps/ packages/` for the read-only `format:check` script. Do not use `biome format --write=false`; this version rejects that flag/value combination.
@@ -239,47 +132,13 @@ Use `pnpm.overrides` (never top-level `"overrides"`) for dependency overrides. K
 - **Never remove** accessibility features. WCAG 2.2 AA mandatory. `type="button"` on all non-submit buttons; `aria-hidden` on decorative icons.
 - All lazy-loaded pages use `React.lazy` + `Suspense`.
 
-## Unified App Sections
-
-8 primary routes across 7 navigation sections (legacy routes redirect to unified equivalents):
-
-| Route | Page | Description |
-|---|---|---|
-| `/` | `CommandHub` | KPI cards, mini Sankey, quick-nav |
-| `/energy-flow` | `LiveEnergyFlow` | Full Sankey + production/storage/grid tabs |
-| `/devices` | `DevicesAutomation` | EV/OCPP, floorplan, controllers, plugins |
-| `/optimization-ai` | `OptimizationAI` | MPC optimizer, schedules, AI forecast |
-| `/tariffs` | `TariffsPage` | Live prices, tariff comparison, cost analytics |
-| `/analytics` | `Analytics` | Historical charts, export/sharing |
-| `/monitoring` | `Monitoring` | Adapter status, circuit breakers, system health |
-| `/settings` | `SettingsUnified` | Config, adapters, language, theme |
-| `/plugins` | `PluginsPage` | Adapter plugin browser & hot-loading (SettingsLayout) |
-| `/settings/ai` | `AISettingsPage` | AI provider keys & model config (SettingsLayout) |
-| `/settings/hardware` | `HardwareRegistryPage` | Hardware registry browser + add-adapter wizard (MED-19); legacy `/hardware` redirects here |
-| `/help` | `Help` | Docs, FAQ, about, AI acknowledgments (SettingsLayout) |
-
 ## Design System
 
 5 themes in `apps/web/src/design-tokens.ts`: `energy-dark`, `solar-light`, `ocean-dark` (default), `nature-green`, `minimal-white`. CSS custom properties via Tailwind v4 `@theme` in `apps/web/src/index.css`. Brand utilities: `glass-panel`, `neon-glow-green/blue/orange`, `energy-pulse`, `focus-ring`. See `DESIGN-SYSTEM.md` for full catalog.
 
 Prefer the branded selector primitives over raw native controls: `ChoiceCardGroup`, `SelectField`, `Disclosure`, and `SgReadyModeSelector` (`apps/web/src/components/ui/`) replaced the gray native `<select>`/radio pickers across settings and wizards (#200/#201). Reach for these when adding new option/toggle UIs so the theme and a11y wiring stay consistent.
 
-## Performance Budgets
-
-Enforced by `pnpm size` (size-limit) and Lighthouse CI. Do not exceed:
-
-| Metric | Budget |
-|---|---|
-| Total JS (gzipped) | ≤ 1130 KB |
-| Total CSS (gzipped) | ≤ 27 KB |
-| Framework chunk | ≤ 85 KB |
-| Vendor Recharts | ≤ 110 KB |
-| FCP | ≤ 3000 ms |
-| LCP | ≤ 4000 ms |
-| TBT | ≤ 400 ms (Lighthouse error) |
-| CLS | ≤ 0.1 (Lighthouse error) |
-| Perf score | ≥ 85% |
-| A11y score | ≥ 90% |
+Performance budgets are enforced by `pnpm size` and Lighthouse CI. Do not exceed or raise them to make a change pass.
 
 ## Commit Convention
 
@@ -296,6 +155,7 @@ Conventional Commits enforced by commitlint. Types: `feat, fix, docs, style, ref
 3. Add/update i18n keys in both `apps/web/src/locales/en.ts` and `apps/web/src/locales/de.ts`.
 4. Verify with staged, non-parallel checks: `time pnpm type-check` → `pnpm lint` → targeted tests. For docs/config-only changes, prefer targeted Markdown/diff checks plus CI instead of exhausting local hardware.
 5. **Before merge:** reach **review quiescence** on the PR — every actionable bot/human comment (including nitpicks and CodeRabbit outside-diff items) fixed or declined; loop until no new actionable comments on the latest SHA. Canonical process: `docs/runbooks/pr-review-correction-loop.md`.
+6. **Merge by hand, never with GitHub auto-merge:** `./scripts/check-merge-ready.sh <pr> <sha>` must report `READY`; then squash with `--match-head-commit`. Procedure: `.agents/skills/hems-pr-governance/SKILL.md`.
 
 When CI is the source of truth, push focused commits and monitor GitHub Actions with non-interactive `gh` commands (`GH_PAGER=cat PAGER=cat gh run view ...`). Avoid terminal UI commands such as `gh run watch` in this workspace because they can leave control sequences in the shell.
 
@@ -331,62 +191,4 @@ When acting on any platform's findings: never auto-apply fixes to control logic,
 
 ## graphify
 
-This project has a graphify knowledge graph at graphify-out/.
-
-### Quick Start
-
-```bash
-# Generate the knowledge graph (AST-only, no API cost)
-pnpm graphify .
-
-# Or use the full pipeline directly
-python -c "
-import json
-from graphify.detect import detect
-from graphify.extract import collect_files, extract
-from graphify.build import build_from_json
-from graphify.cluster import cluster
-from graphify.analyze import god_nodes, surprising_connections
-from graphify.report import generate
-from pathlib import Path
-
-# Detect files
-result = detect(Path('.'))
-code_files = []
-for f in result.get('files', {}).get('code', []):
-    p = Path(f)
-    code_files.extend(collect_files(p) if p.is_dir() else [p])
-
-# Extract AST
-extraction = extract(code_files) if code_files else {'nodes': [], 'edges': []}
-
-# Build and cluster
-G = build_from_json(extraction)
-communities = cluster(G)
-gods = god_nodes(G)
-surprises = surprising_connections(G, communities)
-
-# Generate report. graphifyy 0.9.2 signature: (..., detection_result, token_cost, root)
-# detection_result must be the detect() output (has total_files/total_words/warning).
-report = generate(G, communities, {}, {}, gods, surprises, result, {}, '.')
-Path('graphify-out/GRAPH_REPORT.md').write_text(report)
-Path('graphify-out/graph.json').write_text(json.dumps({'nodes': extraction['nodes'], 'edges': extraction['edges']}, indent=2))
-print(f'Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges, {len(communities)} communities')
-"
-```
-
-### Rules
-
-- Before answering architecture or codebase questions, read graphify-out/GRAPH_REPORT.md for god nodes and community structure
-- If graphify-out/wiki/index.md exists, navigate it instead of reading raw files
-- For cross-module "how does X relate to Y" questions, prefer `graphify query "<question>"`, `graphify path "<A>" "<B>"`, or `graphify explain "<concept>"` over grep — these traverse the graph's EXTRACTED + INFERRED edges instead of scanning files
-- After modifying code files in this session, run `graphify update .` to keep the graph current (AST-only, no API cost)
-
-### Safety-Critical Analysis
-
-The knowledge graph helps identify:
-- **Control paths**: Trace energy flow from sensors → controllers → actuators
-- **Danger commands**: All hardware commands requiring user confirmation
-- **Adapter interfaces**: Protocol adapter contracts and implementations
-- **Safety guardrails**: Validation points in the command chain
-- **God nodes**: Architectural hotspots that may need refactoring
+`graphify-out/` is git-ignored and may be absent. If it exists, read `graphify-out/GRAPH_REPORT.md` before answering architecture questions, and run `graphify update .` after changing code.

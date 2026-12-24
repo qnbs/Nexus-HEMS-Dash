@@ -8,6 +8,7 @@ import {
 vi.mock('node:fs', () => ({
   appendFileSync: vi.fn(),
   mkdirSync: vi.fn(),
+  statSync: vi.fn(),
 }));
 
 describe('writeToProtocolDLQ', () => {

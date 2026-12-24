@@ -9,14 +9,12 @@
  * Storage: append-only NDJSON file (`<data directory>/command-audit.ndjson`).
  * No native binary dependencies — pure Node.js fs module.
  *
- * Retention: file capped at MAX_BYTES (10 MB). When exceeded, the oldest half
- * of lines is discarded on the next write.
+ * Retention: at 10 MB the file becomes `command-audit.ndjson.1`, which replaces the previous one.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
 import type { JWTScope } from '../middleware/auth.js';
 import { COMMAND_AUDIT_PATH } from '../runtime-paths.js';
-import { appendDurableLine, trimDurableLog } from './durable-log.js';
+import { appendDurableLine, readRecentLines } from './durable-log.js';
 
 export type CommandOutcome =
   /** Written before a live command is sent. The entry with the result follows. */
@@ -57,21 +55,13 @@ export interface CommandAuditEntry {
  * Never throws. Returns whether the entry was written.
  */
 export function writeCommandAuditEntry(entry: CommandAuditEntry): boolean {
-  if (!appendDurableLine('command_audit', COMMAND_AUDIT_PATH, entry)) return false;
-  trimDurableLog(COMMAND_AUDIT_PATH);
-  return true;
+  return appendDurableLine('command_audit', COMMAND_AUDIT_PATH, entry);
 }
 
 /** Read the most recent N command audit entries (newest first; default 100). */
 export function readRecentCommandAudit(limit = 100): CommandAuditEntry[] {
-  if (!existsSync(COMMAND_AUDIT_PATH)) return [];
   try {
-    const content = readFileSync(COMMAND_AUDIT_PATH, 'utf8');
-    const lines = content.split('\n').filter(Boolean);
-    return lines
-      .slice(-limit)
-      .reverse()
-      .map((line) => JSON.parse(line) as CommandAuditEntry);
+    return readRecentLines<CommandAuditEntry>(COMMAND_AUDIT_PATH, limit);
   } catch {
     return [];
   }

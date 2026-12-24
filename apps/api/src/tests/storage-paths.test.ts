@@ -194,14 +194,22 @@ describe('storage health', () => {
     expect(modules.audit.readRecentCommandAudit()).toHaveLength(1);
   });
 
-  it('shortens an oversized dead-letter queue at startup, keeping the newest lines', async () => {
+  it('moves an oversized dead-letter queue aside before the next line', async () => {
     const runtime = join(dataDir, 'runtime');
     mkdirSync(runtime, { recursive: true });
     const file = join(runtime, 'dead-letter.ndjson');
-    const lines = Array.from({ length: 12 }, (_, i) => `${i}${'x'.repeat(1024 * 1024)}`);
-    writeFileSync(file, `${lines.join('\n')}\n`);
-    (await load()).storage.initializeStorage();
-    const kept = readFileSync(file, 'utf8').split('\n').filter(Boolean);
-    expect(kept.map((line) => line.replace(/x+$/, ''))).toEqual(['6', '7', '8', '9', '10', '11']);
+    writeFileSync(file, `${'x'.repeat(11 * 1024 * 1024)}\n`);
+    const { dlq } = await load();
+    dlq.writeToProtocolDLQ(deadLetter);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(deadLetter)}\n`);
+    expect(existsSync(`${file}.1`)).toBe(true);
+  });
+
+  it('reports storage as not writable when only the audit file cannot be written', async () => {
+    // A directory in place of the file fails for every user, including root.
+    mkdirSync(join(dataDir, 'command-audit.ndjson'), { recursive: true });
+    const { storage } = await load();
+    expect(storage.getStorageHealth().writable).toBe(false);
   });
 });
