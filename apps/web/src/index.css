@@ -998,6 +998,51 @@ html.high-contrast {
   --state-offline-border: rgba(248, 113, 113, 0.85);
 }
 
+/* The pages use light text colours such as text-amber-400, made for a dark background.
+   In the light themes the same names stand for dark colours. */
+[data-theme='solar-light'],
+[data-theme='minimal-white'] {
+  --color-amber-300: #92400e;
+  --color-amber-400: #92400e;
+  --color-yellow-300: #854d0e;
+  --color-yellow-400: #854d0e;
+  --color-orange-300: #9a3412;
+  --color-orange-400: #9a3412;
+  --color-green-300: #166534;
+  --color-green-400: #166534;
+  --color-emerald-300: #065f46;
+  --color-emerald-400: #065f46;
+  --color-red-300: #991b1b;
+  --color-red-400: #991b1b;
+  --color-rose-300: #9f1239;
+  --color-rose-400: #9f1239;
+  --color-pink-300: #9d174d;
+  --color-pink-400: #9d174d;
+  --color-purple-300: #7e22ce;
+  --color-purple-400: #7e22ce;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #6d28d9;
+  --color-indigo-300: #4338ca;
+  --color-indigo-400: #4338ca;
+  --color-blue-300: #1d4ed8;
+  --color-blue-400: #1d4ed8;
+  --color-sky-300: #075985;
+  --color-sky-400: #075985;
+  --color-cyan-300: #155e75;
+  --color-cyan-400: #155e75;
+  --color-teal-300: #115e59;
+  --color-teal-400: #115e59;
+  --color-zinc-300: #52525b;
+  --color-zinc-400: #52525b;
+  --color-slate-300: #475569;
+  --color-slate-400: #475569;
+  --color-neon-green: #065f46;
+  --color-electric-blue: #075985;
+  --color-power-orange: #9a3412;
+  --color-lime-300: #3f6212;
+  --color-lime-400: #3f6212;
+}
+
 html.high-contrast [data-theme='solar-light'],
 html.high-contrast [data-theme='minimal-white'] {
   --color-border: rgba(0, 0, 0, 0.5);
@@ -1276,7 +1321,6 @@ body {
   --badge-info-fg: #7dd3fc;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: high-contrast light-theme overrides are applied later. */
 [data-theme='solar-light'] {
   --color-primary: #0bbf73;
   --color-on-primary: #0a2918;
@@ -1351,7 +1395,6 @@ body {
   --badge-info-fg: #7dd3fc;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: high-contrast light-theme overrides are applied later. */
 [data-theme='minimal-white'] {
   --color-primary: #111827;
   --color-on-primary: #ffffff;

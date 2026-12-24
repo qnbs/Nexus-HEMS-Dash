@@ -267,14 +267,16 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
     >
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="fluid-text-lg font-semibold text-white">{t('historicalChart.title')}</h2>
+        <h2 className="fluid-text-lg font-semibold text-(--color-text)">
+          {t('historicalChart.title')}
+        </h2>
 
         {/* Controls row */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Time range selector */}
           <fieldset
             aria-label={t('historicalChart.selectGranularity')}
-            className="m-0 flex rounded-lg border-0 bg-white/5 p-0.5"
+            className="m-0 flex rounded-lg border-0 bg-(--color-surface-strong) p-0.5"
           >
             {RANGES.map((r) => (
               <button
@@ -285,7 +287,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
                 className={`focus-ring rounded-md px-3 py-1 font-medium text-xs transition-colors ${
                   range === r
                     ? 'bg-neon-green/20 text-neon-green'
-                    : 'text-white/60 hover:text-white'
+                    : 'text-(--color-muted) hover:text-(--color-text)'
                 }`}
               >
                 {t(`historicalChart.range${r}` as `historicalChart.range${typeof r}`)}
@@ -305,7 +307,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
                 className={`focus-ring rounded-md px-3 py-1 font-medium text-xs transition-colors ${
                   granularity === g.value
                     ? 'bg-neon-green/20 text-neon-green'
-                    : 'text-white/60 hover:text-white'
+                    : 'text-(--color-muted) hover:text-(--color-text)'
                 }`}
               >
                 {g.label}
@@ -318,7 +320,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
             <button
               type="button"
               onClick={resetZoom}
-              className="focus-ring rounded-lg bg-white/10 px-3 py-1 text-white/80 text-xs hover:bg-white/20"
+              className="focus-ring rounded-lg bg-(--color-surface-strong) px-3 py-1 text-(--color-text) text-xs hover:bg-(--color-surface)"
             >
               ↺ Reset zoom
             </button>
@@ -328,16 +330,16 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
 
       {/* Chart area */}
       {isLoading && displayData.length === 0 ? (
-        <div className="flex h-64 items-center justify-center text-white/50" role="status">
+        <div className="flex h-64 items-center justify-center text-(--color-muted)" role="status">
           <span aria-live="polite">{t('historicalChart.loadingData')}</span>
         </div>
       ) : filteredData.length === 0 ? (
-        <div className="flex h-64 items-center justify-center text-white/40">
+        <div className="flex h-64 items-center justify-center text-(--color-muted)">
           <span>{t('historicalChart.noDataAvailable')}</span>
         </div>
       ) : (
         <>
-          <p className="mb-2 text-white/40 text-xs" aria-hidden="true">
+          <p className="mb-2 text-(--color-muted) text-xs" aria-hidden="true">
             {t('historicalChart.zoomHint')}
           </p>
           <ResponsiveContainer width="100%" height={320}>

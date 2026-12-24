@@ -44,7 +44,7 @@ export const QuickSettingsSection = ({ settingsLinks, setupReqs }: QuickSettings
             className="focus-ring flex items-center gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-sm transition-colors hover:bg-amber-500/10"
           >
             <Circle size={12} className="shrink-0 text-amber-400" aria-hidden="true" />
-            <span className="flex-1 text-amber-300/80">{t(req.i18nKey)}</span>
+            <span className="flex-1 text-amber-300">{t(req.i18nKey)}</span>
             <ArrowRight size={12} className="shrink-0 text-amber-400/60" aria-hidden="true" />
           </Link>
         ))}

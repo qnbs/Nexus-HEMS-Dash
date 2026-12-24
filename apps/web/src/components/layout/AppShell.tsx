@@ -89,7 +89,7 @@ export function AppShell({ children }: AppShellProps) {
         className="pointer-events-none fixed inset-0 z-0"
         aria-hidden="true"
         style={{
-          background: `linear-gradient(145deg, ${themeDefinition.colors.background} 0%, ${themeDefinition.colors.background} 60%, ${themeDefinition.colors.glow} 100%)`,
+          background: `linear-gradient(145deg, ${themeDefinition.colors.background} 0%, ${themeDefinition.colors.background} 60%, ${themeDefinition.colors.glow} 100%), ${themeDefinition.colors.background}`,
         }}
       />
 
