@@ -47,15 +47,15 @@ function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
     // Like most home batteries: charge from surplus, discharge only for the house.
     const batteryPower =
       surplus > 0
-        ? -Math.floor(Math.min(surplus, BATTERY_MAX_W, (BATTERY_WH - storedWh) / STEP_HOURS))
-        : Math.floor(
+        ? Math.floor(Math.min(surplus, BATTERY_MAX_W, (BATTERY_WH - storedWh) / STEP_HOURS))
+        : -Math.floor(
             Math.min(
               Math.max(0, houseLoad - pvPower),
               BATTERY_MAX_W,
               Math.max(0, storedWh - BATTERY_MIN_WH) / STEP_HOURS,
             ),
           );
-    storedWh -= batteryPower * STEP_HOURS;
+    storedWh += batteryPower * STEP_HOURS;
     yieldWh += pvPower * STEP_HOURS;
     const batterySoC = Math.round((storedWh / BATTERY_WH) * 1_000) / 10;
 
@@ -65,7 +65,7 @@ function simulateDay(startWh: number): { steps: EnergyData[]; endWh: number } {
       heatPumpPower,
       evPower,
       batteryPower: batteryPower || 0,
-      gridPower: -surplus - batteryPower,
+      gridPower: batteryPower - surplus,
       batterySoC,
       gridVoltage: Math.round((230 + pvPower / 3_500 + 0.6 * Math.sin(hour * 7)) * 10) / 10,
       batteryVoltage: Math.round((48 + batterySoC * 0.06) * 10) / 10,

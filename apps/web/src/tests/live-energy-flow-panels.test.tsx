@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DeviceToggleBar } from '../components/live-energy-flow/layout/DeviceToggleBar';
 import { LiveEnergyTopBar } from '../components/live-energy-flow/layout/LiveEnergyTopBar';
@@ -59,13 +59,21 @@ describe('live-energy-flow panels — branch coverage', () => {
 
   it('BatteryPanel reflects charging, discharging and idle states', () => {
     const { rerender } = render(
-      <BatteryPanel sendCommand={send} data={{ batteryPower: -500, batterySoC: 50 }} />,
+      <BatteryPanel sendCommand={send} data={{ batteryPower: 500, batterySoC: 50 }} />,
     );
     expect(screen.getByText('metrics.batteryCharging')).toBeInTheDocument();
-    rerender(<BatteryPanel sendCommand={send} data={{ batteryPower: 500, batterySoC: 50 }} />);
+    rerender(<BatteryPanel sendCommand={send} data={{ batteryPower: -500, batterySoC: 50 }} />);
     expect(screen.getByText('metrics.batteryDischarging')).toBeInTheDocument();
     rerender(<BatteryPanel sendCommand={send} data={{ batteryPower: 0, batterySoC: 50 }} />);
     expect(screen.getByText('metrics.batteryIdle')).toBeInTheDocument();
+  });
+
+  it('BatteryPanel sends a positive value to charge', () => {
+    const sendBattery = vi.fn();
+    render(<BatteryPanel sendCommand={sendBattery} data={{ batteryPower: 0, batterySoC: 50 }} />);
+    fireEvent.click(screen.getByText('control.forceCharge'));
+    expect(sendBattery).toHaveBeenCalledWith('SET_BATTERY_POWER', expect.any(Number));
+    expect(sendBattery.mock.calls[0]?.[1]).toBeGreaterThan(0);
   });
 
   it('StatsPanel covers grid import/export/neutral and battery sub-states', () => {
@@ -78,33 +86,16 @@ describe('live-energy-flow panels — branch coverage', () => {
     };
     // grid import + battery charging
     const { rerender } = render(
-      <StatsPanel
-        {...base}
-        energyData={statsData(500, -500)}
-        batteryCharging
-        isExporting={false}
-      />,
+      <StatsPanel {...base} energyData={statsData(500, 500)} isExporting={false} />,
     );
     expect(screen.getAllByText('metrics.import').length).toBeGreaterThan(0);
+    expect(screen.getByText('metrics.batteryCharging')).toBeInTheDocument();
     // grid export + battery discharging
-    rerender(
-      <StatsPanel
-        {...base}
-        energyData={statsData(-500, 500)}
-        batteryCharging={false}
-        isExporting
-      />,
-    );
+    rerender(<StatsPanel {...base} energyData={statsData(-500, -500)} isExporting />);
     expect(screen.getAllByText('metrics.export').length).toBeGreaterThan(0);
+    expect(screen.getByText('metrics.batteryDischarging')).toBeInTheDocument();
     // grid neutral-export off + battery idle
-    rerender(
-      <StatsPanel
-        {...base}
-        energyData={statsData(-500, 0)}
-        batteryCharging={false}
-        isExporting={false}
-      />,
-    );
+    rerender(<StatsPanel {...base} energyData={statsData(-500, 0)} isExporting={false} />);
     expect(screen.getByText('metrics.batteryIdle')).toBeInTheDocument();
   });
 

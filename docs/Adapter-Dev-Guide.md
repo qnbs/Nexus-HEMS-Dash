@@ -98,6 +98,8 @@ interface EnergyAdapter {
 
 ### `UnifiedEnergyModel` — The Canonical Data Shape
 
+**Signs:** a positive battery power means charging, a negative one discharging. This applies to measured values and to `SET_BATTERY_POWER`. A positive grid power means import. The rule is defined in `packages/shared-types/src/energy-sign-conventions.ts`; use `batteryDirection()` and `splitBatteryPower()` instead of comparing signs yourself. If your device reports the opposite, convert the value in the adapter.
+
 ```typescript
 interface UnifiedEnergyModel {
   timestamp: number;
@@ -559,6 +561,8 @@ Commands that affect physical hardware get a confirmation dialog:
 - `SET_GRID_LIMIT`
 - `SET_V2X_DISCHARGE`
 - Emergency stops
+
+Battery commands are blocked on real hardware for every adapter until a device has been tested (`isBlockedOnLiveHardware()`).
 
 ---
 

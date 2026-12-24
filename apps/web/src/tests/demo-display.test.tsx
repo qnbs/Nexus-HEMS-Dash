@@ -14,12 +14,11 @@ const t = ((key: string) => key) as unknown as TFunction;
 
 describe('what a visitor of the demo reads', () => {
   it('calls the battery charging when the energy flow does', () => {
-    // ENERGY_SIGN_CONVENTIONS.batteryPowerW: positive is discharging, negative is charging.
     const { energyData } = useAppStore.getState();
     const label = (batteryPower: number) =>
       getDeviceStatus('storage', { ...energyData, batteryPower }, {} as never).label;
-    expect(label(-1600)).toBe('devicesAuto.statusCharging');
-    expect(label(1600)).toBe('devicesAuto.statusDischarging');
+    expect(label(1600)).toBe('devicesAuto.statusCharging');
+    expect(label(-1600)).toBe('devicesAuto.statusDischarging');
     expect(label(0)).toBe('devicesAuto.statusStandby');
   });
 

@@ -42,7 +42,12 @@ export interface DevicePanelProps {
   selfConsumptionRate: number;
   gridImport: number;
   gridExport: number;
-  batteryCharging: boolean;
   isExporting: boolean;
   locale: string;
 }
+
+export const BATTERY_DIRECTION_LABEL = {
+  charging: 'metrics.batteryCharging',
+  discharging: 'metrics.batteryDischarging',
+  idle: 'metrics.batteryIdle',
+} as const;

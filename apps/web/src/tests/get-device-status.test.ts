@@ -37,10 +37,10 @@ describe('getDeviceStatus', () => {
   });
 
   it('storage: charging / discharging / standby', () => {
-    expect(getDeviceStatus('storage', data({ batteryPower: -100 }), unified()).label).toBe(
+    expect(getDeviceStatus('storage', data({ batteryPower: 100 }), unified()).label).toBe(
       'devicesAuto.statusCharging',
     );
-    expect(getDeviceStatus('storage', data({ batteryPower: 100 }), unified()).label).toBe(
+    expect(getDeviceStatus('storage', data({ batteryPower: -100 }), unified()).label).toBe(
       'devicesAuto.statusDischarging',
     );
     expect(getDeviceStatus('storage', data({ batteryPower: 0 }), unified()).label).toBe(
