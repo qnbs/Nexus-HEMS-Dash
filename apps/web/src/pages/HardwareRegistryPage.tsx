@@ -15,6 +15,7 @@ import {
   getManufacturers,
   searchDevices,
 } from '../core/hardware-registry';
+import { useIsCompactViewport } from '../lib/use-is-compact-viewport';
 import { useNumberFormat } from '../lib/use-number-format';
 
 const CATEGORY_ORDER: DeviceCategory[] = ['inverter', 'battery', 'wallbox', 'meter', 'heatpump'];
@@ -47,7 +48,11 @@ function DeviceCard({
   const Icon = CATEGORY_ICONS[device.category];
 
   return (
-    <article className="glass-panel hover-lift flex flex-col gap-3 rounded-2xl p-4">
+    <article
+      id={`device-${device.id}`}
+      tabIndex={-1}
+      className="focus-ring glass-panel hover-lift flex flex-col gap-3 rounded-2xl p-4"
+    >
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-(--color-primary)/10 text-(--color-primary)">
           <Icon size={18} aria-hidden="true" />
@@ -122,6 +127,22 @@ export default function HardwareRegistryPage() {
       return true;
     });
   }, [allDevices, category, manufacturer, protocol, query]);
+
+  // The list grows step by step and starts again whenever the filters change.
+  const pageSize = useIsCompactViewport() ? 12 : 24;
+  const filterKey = [query, category, manufacturer, protocol].join('|');
+  const [paging, setPaging] = useState<{ filterKey: string; shown?: number }>({ filterKey });
+  if (paging.filterKey !== filterKey) setPaging({ filterKey });
+  const shown = paging.shown ?? pageSize;
+  const visible = filtered.slice(0, shown);
+  const remaining = filtered.length - visible.length;
+
+  const showMore = () => {
+    const firstNew = filtered[visible.length];
+    setPaging({ filterKey, shown: shown + pageSize });
+    // Continue reading at the first new device, also when the button disappears.
+    requestAnimationFrame(() => document.getElementById(`device-${firstNew?.id}`)?.focus());
+  };
 
   return (
     <div className="space-y-6">
@@ -243,10 +264,20 @@ export default function HardwareRegistryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((device) => (
+          {visible.map((device) => (
             <DeviceCard key={device.id} device={device} onConfigure={setWizardDevice} />
           ))}
         </div>
+      )}
+
+      {remaining > 0 && (
+        <button
+          type="button"
+          onClick={showMore}
+          className="focus-ring mx-auto flex min-h-11 w-fit items-center justify-center rounded-xl border border-(--color-border) bg-(--color-surface-strong) px-5 font-medium text-sm transition-colors hover:border-(--color-primary)"
+        >
+          {t('hardwareRegistry.showMore', { count: Math.min(pageSize, remaining) })}
+        </button>
       )}
 
       <PageCrossLinks />

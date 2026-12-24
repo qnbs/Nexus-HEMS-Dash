@@ -129,4 +129,23 @@ describe('TariffsPage', () => {
     render(<TariffsPage />);
     expect(screen.getAllByText('80%').length).toBeGreaterThan(0);
   });
+
+  it('folds the details on a phone and opens them on request', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) =>
+        ({
+          matches: true,
+          media,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+    render(<TariffsPage />);
+    expect(screen.getByText('tariffs.windowsTitle')).toBeInTheDocument();
+    expect(screen.queryByText('tariffs.heatmapTitle')).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'tariffs.groupPrices' }));
+    expect(screen.getByText('tariffs.heatmapTitle')).toBeInTheDocument();
+    matchMedia.mockRestore();
+  });
 });

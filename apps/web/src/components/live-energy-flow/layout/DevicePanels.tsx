@@ -1,4 +1,4 @@
-import { useIsCompactViewport } from '../hooks/useIsCompactViewport';
+import { useIsCompactViewport } from '../../../lib/use-is-compact-viewport';
 import type { DevicePanelProps, PanelId } from '../types';
 import { FloatingPanels } from './FloatingPanels';
 import { MobilePanelSheet } from './MobilePanelSheet';

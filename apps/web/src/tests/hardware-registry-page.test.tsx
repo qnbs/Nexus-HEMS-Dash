@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,5 +53,44 @@ describe('HardwareRegistryPage', () => {
 
     expect(screen.queryAllByRole('article').length).toBeLessThan(initialCount);
     expect(screen.getByText('hardwareRegistry.empty')).toBeInTheDocument();
+  });
+
+  it('shows the devices step by step and starts again with a new filter', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <HardwareRegistryPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('article')).toHaveLength(24);
+
+    await user.click(screen.getByRole('button', { name: 'hardwareRegistry.showMore:24' }));
+    expect(screen.getAllByRole('article')).toHaveLength(48);
+    await waitFor(() => expect(screen.getAllByRole('article')[24]).toHaveFocus());
+
+    await user.click(screen.getByRole('radio', { name: /categories.heatpump/ }));
+    expect(screen.getAllByRole('article').length).toBeLessThanOrEqual(24);
+
+    await user.click(screen.getAllByRole('radio')[0]!);
+    expect(screen.getAllByRole('article')).toHaveLength(24);
+  });
+
+  it('starts with 12 devices on a phone', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) =>
+        ({
+          matches: true,
+          media,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+    render(
+      <MemoryRouter>
+        <HardwareRegistryPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('article')).toHaveLength(12);
+    vi.restoreAllMocks();
   });
 });

@@ -390,6 +390,7 @@ export const de = {
     sections: 'Bereiche',
   },
   hardwareRegistry: {
+    showMore: '{{count}} weitere anzeigen',
     title: 'Hardware-Katalog',
     subtitle: 'Kompatible Wechselrichter, Speicher, Wallboxen, Zähler und Wärmepumpen durchsuchen',
     statsDevices: 'Geräte',
@@ -2099,6 +2100,10 @@ export const de = {
     optIn: 'Anmelden',
   },
   tariffs: {
+    groupPrices: 'Preise im Detail',
+    groupCosts: 'Geräte und Kosten',
+    groupProvider: 'Einspeisung und Anbieter',
+    groupForecast: 'Prognose und Tipps',
     subtitle: 'Tibber, Tibber Pulse, aWATTar DE/AT, Octopus Energy & dynamische Netzentgelte',
     currentStatus: 'Aktueller Preisstatus',
     priceGood: 'Günstiger Preis — Laden empfohlen',
