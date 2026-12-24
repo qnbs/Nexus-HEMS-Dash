@@ -26,6 +26,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 - **No certification** — VDE, IEC and CE are missing. See `docs/Safety-Certification-Notice.md`. Do not control real hardware with this version without your own safety assessment.
 - **Battery direction (#510)** — Charging is a positive value in some places and a negative one in others. With live hardware a charge command can discharge the battery. Do not use battery commands on live hardware until this is resolved.
 - **Data loss in Kubernetes (#452)** — By default the measurement buffer is in an `emptyDir` and is lost with the pod. A persistent volume can be configured, but pod replacement, volume permissions, a full disk and replay after an InfluxDB outage have not been proven on a cluster.
+- **Audit on the server** — If an audit entry cannot be written, for example because the disk is full, the command is still sent. The fix that rejects such commands is ready and waits for #504.
 - **Audit in the browser (#442)** — The browser keeps at most 5,000 command entries and removes older ones without notice. Write errors are only shown in development. The entries on the server are the ones to rely on.
 
 ### Added
@@ -55,7 +56,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 ### Security
 
-- **api** — Every command path writes an audit entry, including offline commands that are sent later (#498).
+- **api** — No command path skips the audit any more, including offline commands that are sent later (#498). A failed write does not stop the command yet, see known risks.
 - **docker** — The frontend container really uses its nginx configuration when its file system is read-only. Before, Helm and Compose delivered the app without CSP and the other security headers, and without access to the API (#511).
 - **web** — Live control stays blocked until the backend has confirmed its mode (FUP-CTRL-01).
 - **ocpp** — A charging station can only answer commands that were sent to it (#484).
