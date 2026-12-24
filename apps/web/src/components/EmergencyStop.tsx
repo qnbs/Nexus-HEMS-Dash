@@ -13,7 +13,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { OctagonX, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { logCommandAudit } from '../core/command-safety';
 import type { AdapterId } from '../core/useEnergyStore';
@@ -155,19 +154,22 @@ export function EmergencyStop({
       </Dialog.Root>
 
       {/* Active Emergency Stop Overlay */}
-      {isActive &&
-        createPortal(
-          <div
+      <Dialog.Root open={isActive}>
+        <Dialog.Portal>
+          <Dialog.Content
             className="fixed inset-0 z-priority flex items-center justify-center bg-red-950/95 backdrop-blur-md"
-            role="alert"
-            aria-live="assertive"
+            role="alertdialog"
           >
             <div className="flex max-w-lg flex-col items-center gap-6 p-8 text-center">
               <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-red-500 bg-red-600/20">
                 <ShieldAlert className="h-14 w-14 text-red-400" aria-hidden="true" />
               </div>
-              <h1 className="font-bold text-3xl text-red-100">{t('safety.emergencyActive')}</h1>
-              <p className="text-red-200/80">{t('safety.emergencyActiveDesc')}</p>
+              <Dialog.Title className="font-bold text-3xl text-red-100">
+                {t('safety.emergencyActive')}
+              </Dialog.Title>
+              <Dialog.Description className="text-red-200/80">
+                {t('safety.emergencyActiveDesc')}
+              </Dialog.Description>
               <button
                 onClick={resetSystem}
                 className="focus-ring mt-4 flex items-center gap-2 rounded-xl border border-red-500/50 bg-red-900/50 px-6 py-3 font-medium text-red-100 transition-colors hover:bg-red-800/50"
@@ -177,9 +179,9 @@ export function EmergencyStop({
                 {t('safety.resetSystem')}
               </button>
             </div>
-          </div>,
-          document.body,
-        )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </>
   );
 }
