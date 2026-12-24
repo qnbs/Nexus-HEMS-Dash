@@ -57,7 +57,6 @@ function LiveEnergyFlowComponent() {
           selfConsumptionRate={flow.selfConsumptionRate}
           gridImport={flow.gridImport}
           gridExport={flow.gridExport}
-          batteryCharging={flow.batteryCharging}
           isExporting={flow.isExporting}
           locale={flow.locale}
         />

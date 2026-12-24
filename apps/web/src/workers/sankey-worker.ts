@@ -10,6 +10,7 @@
  * Uses Comlink for type-safe RPC — no manual postMessage plumbing.
  */
 
+import { splitBatteryPower } from '@nexus-hems/shared-types';
 import * as Comlink from 'comlink';
 import { sankey as sankeyLayout } from 'd3-sankey';
 import type {
@@ -61,8 +62,8 @@ function computeEnergyFlow(
   const links: Array<{ source: number; target: number; value: number }> = [];
 
   let pvRemaining = Math.max(0, data.pvPower);
-  let batteryDischarge = Math.max(0, data.batteryPower);
-  const batteryCharge = Math.max(0, -data.batteryPower);
+  const { chargeW: batteryCharge, dischargeW } = splitBatteryPower(data.batteryPower);
+  let batteryDischarge = dischargeW;
 
   // PV → House
   const pvToHouse = Math.min(pvRemaining, data.houseLoad);

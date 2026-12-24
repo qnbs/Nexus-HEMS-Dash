@@ -20,6 +20,7 @@
  * command audit trail (`data/command-audit.ts`).
  */
 
+import { batteryDirection } from '@nexus-hems/shared-types';
 import { type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { getEffectiveAdapterMode } from '../config/adapter-mode.js';
@@ -75,7 +76,7 @@ function buildSunSpecModel(model: ModelName): Record<string, unknown> {
         W_SF: 0,
         SoC_SF: 0,
         // 4=Charging, 3=Discharging, 6=Holding
-        ChaSt: mockData.batteryPower > 0 ? 4 : mockData.batteryPower < 0 ? 3 : 6,
+        ChaSt: { charging: 4, discharging: 3, idle: 6 }[batteryDirection(mockData.batteryPower)],
       };
     case 'meter':
       return {

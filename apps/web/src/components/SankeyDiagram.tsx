@@ -1,3 +1,4 @@
+import { batteryDirection } from '@nexus-hems/shared-types';
 import * as Comlink from 'comlink';
 import { sankeyLinkHorizontal } from 'd3-sankey';
 import { select } from 'd3-selection';
@@ -32,16 +33,12 @@ function buildAnnouncement(data: EnergyData, t: TFunction<'translation'>): strin
     parts.push(
       t('accessibility.sankeyAnnounceGridExport', { power: Math.abs(Math.round(data.gridPower)) }),
     );
-  if (data.batteryPower > 0)
-    parts.push(
-      t('accessibility.sankeyAnnounceBatteryDischarge', { power: Math.round(data.batteryPower) }),
-    );
-  if (data.batteryPower < 0)
-    parts.push(
-      t('accessibility.sankeyAnnounceBatteryCharge', {
-        power: Math.abs(Math.round(data.batteryPower)),
-      }),
-    );
+  const direction = batteryDirection(data.batteryPower);
+  const batteryW = Math.round(Math.abs(data.batteryPower));
+  if (direction === 'discharging')
+    parts.push(t('accessibility.sankeyAnnounceBatteryDischarge', { power: batteryW }));
+  if (direction === 'charging')
+    parts.push(t('accessibility.sankeyAnnounceBatteryCharge', { power: batteryW }));
   parts.push(t('accessibility.sankeyAnnounceLoad', { power: Math.round(data.houseLoad) }));
   return parts.join('. ');
 }

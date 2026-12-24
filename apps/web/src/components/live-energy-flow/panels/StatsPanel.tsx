@@ -1,9 +1,11 @@
+import { batteryDirection } from '@nexus-hems/shared-types';
 import { Battery, Car, Home, Leaf, Sun, Thermometer, Zap } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPower } from '../../../lib/format';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
 import { GaugeBar } from '../shared/GaugeBar';
+import { BATTERY_DIRECTION_LABEL } from '../types';
 
 interface StatsEnergyData {
   pvPower: number;
@@ -31,7 +33,6 @@ export function StatsPanel({
   selfConsumptionRate,
   gridImport,
   gridExport,
-  batteryCharging,
   isExporting,
   locale,
 }: {
@@ -40,7 +41,6 @@ export function StatsPanel({
   selfConsumptionRate: number;
   gridImport: number;
   gridExport: number;
-  batteryCharging: boolean;
   isExporting: boolean;
   locale: string;
 }) {
@@ -64,11 +64,7 @@ export function StatsPanel({
       label: t('metrics.battery'),
       value: `${energyData.batterySoC.toFixed(0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
       color: 'text-emerald-400',
-      sub: batteryCharging
-        ? t('metrics.batteryCharging')
-        : energyData.batteryPower > 0
-          ? t('metrics.batteryDischarging')
-          : t('metrics.batteryIdle'),
+      sub: t(BATTERY_DIRECTION_LABEL[batteryDirection(energyData.batteryPower)]),
     },
     {
       icon: Zap,
