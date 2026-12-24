@@ -4,7 +4,6 @@ export type SchedulePriority = 'high' | 'medium' | 'low';
 
 export interface PriceSlot {
   time: string;
-  label: string;
   price: number;
   pvForecast: number;
   renewable: number;
@@ -12,8 +11,8 @@ export interface PriceSlot {
 }
 
 export interface HeatmapRow {
-  day: string;
-  date: string;
+  /** Timestamp within the day of this row. */
+  date: number;
   hours: number[];
 }
 
