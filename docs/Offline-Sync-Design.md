@@ -237,8 +237,9 @@ sync-frontend (Dexie + background-sync) tracks.
 
 1. **CRDTs**: For future multi-user/multi-device use (ADR-009), consider Yjs or Automerge
    for richer CRDT-based conflict resolution instead of Last-Write-Wins.
-2. **IndexedDB storage limits**: On mobile (~50MB origin quota), implement aggressive `energySnapshots`
-   trimming at 500 entries instead of 1000 when `navigator.storage.estimate()` reports <20MB free.
+2. **IndexedDB storage limits**: ✅ Implemented in `apps/web/src/lib/offline-cache.ts` —
+   `cacheEnergySnapshot()` trims `energySnapshots` to `500` entries instead of `1000` when
+   `navigator.storage.estimate()` reports `<20 MiB` free (`LOW_FREE_STORAGE_BYTES`).
 3. **Encryption at rest**: `userPreferences` in offline-cache are unencrypted. For sensitive
    settings (device IPs, credentials), route through the AES-GCM vault in `secure-store.ts`.
 4. **PWA background sync API**: Service Worker background sync fires when app is in background.
