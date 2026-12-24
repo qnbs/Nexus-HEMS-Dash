@@ -7,14 +7,14 @@ function createNumberFormat(locale: string) {
     if (!formatter) {
       formatter = new Intl.NumberFormat(locale, {
         ...options,
-        // No “-0,00” for a small negative value.
-        signDisplay: 'negative',
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       });
       formatters.set(key, formatter);
     }
-    return formatter.format(value);
+    const text = formatter.format(value);
+    // No “-0,00” for a small negative value.
+    return /[1-9]/.test(text) ? text : text.replace('-', '');
   };
 
   return {
