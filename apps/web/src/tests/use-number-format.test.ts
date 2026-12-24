@@ -66,6 +66,7 @@ describe('power', () => {
 
   it('has no minus sign when it rounds to zero', () => {
     expect(numberFormat('de').power(-3)).toBe('0,00 kW');
+    expect(numberFormat('de').num(-0.003, 2)).toBe('0,00');
   });
 
   it('is not written in watts anywhere on the pages', () => {
