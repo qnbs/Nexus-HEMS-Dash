@@ -481,7 +481,7 @@ Cloud agents share the maintainer’s **cloud-first CI** rules in `CLAUDE.md` (s
 | Step | Action |
 |------|--------|
 | 1 | All required CI checks green on latest commit |
-| 2 | All review bots **finished** on that SHA (not queued/in progress) |
+| 2 | All review bots that run on every push **finished** on that SHA (not queued/in progress). CodeRabbit runs when the PR opens and once more on request when the PR is finished (§11) |
 | 3 | Collect **all** actionable comments: GitHub unresolved threads **+** `./scripts/fetch-coderabbit-outside-diff.sh <pr>` |
 | 4 | Fix or decline **every** item — **nitpicks included** — resolve threads |
 | 5 | Push → repeat steps 1–4 until **no new actionable comments** appear (quiescence) |

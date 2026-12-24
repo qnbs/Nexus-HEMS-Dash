@@ -15,7 +15,7 @@ The current shipped release line is **1.13.0**. Releases are **manual-only** (AD
 > **The maintainer's local machine is a low-end / RAM-constrained workstation.** Heavy or parallel work locally causes OOM kills, system lag, and stalled shells. Follow this policy in every session.
 >
 > ### Hard rules (DO)
-> 1. **Run local checks one at a time, sequentially.** No parallel `Bash` tool calls when the commands are heavyweight (linters, vitest, type-check, build, install, Playwright). One foreground command finishes before the next starts.
+> 1. **Run local checks one at a time, sequentially.** Make one `Bash` tool call per turn and wait for its result; short read-only commands can be chained inside it. Only one heavy process (linters, vitest, type-check, build, install, Playwright) runs at a time.
 > 2. **Cloud-first for heavy gates.** Full `pnpm test:run`, `pnpm test:e2e` (any browser), `pnpm lighthouse`, full `pnpm test:coverage`, `pnpm build` of all packages, container image scans, and CodeQL/Scorecard runs are CI workflows. Trust those workflows; don't recreate them locally unless CI is unavailable or the user explicitly asks.
 > 3. **Local loop is `type-check → lint → targeted tests` only.** Targeted means a single test file or a focused workspace (`pnpm --filter @nexus-hems/web exec vitest run path/to/foo.test.ts`), not the whole suite.
 > 4. **Use generous timeouts** (180–300 s for vitest, ≥300 s for `pnpm install`, ≥600 s for `pnpm build`). Don't fight slow hardware with shorter timeouts.
@@ -23,7 +23,7 @@ The current shipped release line is **1.13.0**. Releases are **manual-only** (AD
 > 6. **For docs/config-only changes** (`*.md`, JSON/YAML configs not touching code paths), skip local heavy verification entirely and let cloud CI verify.
 >
 > ### Anti-patterns (DON'T)
-> - Spawning multiple `Bash` calls or `Monitor` tasks in the same turn for unrelated commands.
+> - Several `Bash` calls or `Monitor` tasks in the same turn, or parallel agents that run shell commands.
 > - Running `pnpm test:run` (full suite) locally to "make sure" — that's CI's job.
 > - Running `pnpm lint`, `pnpm type-check`, `pnpm test`, and `pnpm build` in the same turn.
 > - Using `run_in_background: true` for a long-running command and then starting another one before the first finishes.
@@ -153,7 +153,7 @@ Conventional Commits enforced by commitlint. Types: `feat, fix, docs, style, ref
 1. If the change touches shared state or adapter data, check both Zustand stores and the adapter interface.
 2. Add/update i18n keys in both `apps/web/src/locales/en.ts` and `apps/web/src/locales/de.ts`.
 3. Verify with staged, non-parallel checks: `time pnpm type-check` → `pnpm lint` → targeted tests. For docs/config-only changes, prefer targeted Markdown/diff checks plus CI instead of exhausting local hardware.
-4. **Before merge:** reach **review quiescence** on the PR — every actionable bot/human comment (including nitpicks and CodeRabbit outside-diff items) fixed or declined; loop until no new actionable comments on the latest SHA. Canonical process: `docs/runbooks/pr-review-correction-loop.md`.
+4. **Before merge:** reach **review quiescence** on the PR — every actionable bot/human comment (including nitpicks and CodeRabbit outside-diff items) fixed or declined; loop until no new actionable comments on the latest SHA. CodeRabbit is asked once more when the PR is finished; waiting long for it is fine, and only a permanent block lets the merge go ahead without it. Canonical process: `docs/runbooks/pr-review-correction-loop.md`.
 5. **Merge by hand, never with GitHub auto-merge:** `./scripts/check-merge-ready.sh <pr> <sha>` must report `READY`; then squash with `--match-head-commit`. Procedure: `.agents/skills/hems-pr-governance/SKILL.md`.
 
 When CI is the source of truth, push focused commits and monitor GitHub Actions with non-interactive `gh` commands (`GH_PAGER=cat PAGER=cat gh run view ...`). Avoid terminal UI commands such as `gh run watch` in this workspace because they can leave control sequences in the shell.
@@ -186,7 +186,7 @@ Quality feedback is layered (full matrix + ownership in `DEVOPS.md`, ADR-027):
 - **Advisory signals (Layer 2):** **DeepSource** (`.deepsource.toml`) + **Codecov** (`.codecov.yml`, `informational`, flags web/api). The hard coverage floor stays `check-coverage-baseline.mjs` — Codecov never blocks.
 - **Advisory AI review (Layer 3):** **CodeRabbit** (`.coderabbit.yaml`) + **CodeAnt.ai** (`.codeant/`). Analyzers are de-duplicated so each signal has one owner.
 
-When acting on any platform's findings: never auto-apply fixes to control logic, adapters, auth, rate limits, or safety guardrails — surface for human review. Dependency updates: **Dependabot** owns npm/pnpm, Docker, Compose, Cargo and GitHub Actions under ADR-032. Never re-add a duplicate CodeQL/Semgrep/Scorecard definition — they are single-sourced (`codeql.yml` / `security-full.yml` / `scorecard.yml`).
+When acting on any platform's findings, ask the maintainer before a fix that (1) lets a command reach real hardware or changes what is sent to it, (2) removes or loosens a safety check: login and scopes, rate limits, read-only mode, confirmation dialogs, value limits or the audit trail, or (3) raises a threshold or budget. Such changes can cause physical harm or hide a fault. Other fixes in these areas go through the normal PR with a test. Dependency updates: **Dependabot** owns npm/pnpm, Docker, Compose, Cargo and GitHub Actions under ADR-032. Never re-add a duplicate CodeQL/Semgrep/Scorecard definition — they are single-sourced (`codeql.yml` / `security-full.yml` / `scorecard.yml`).
 
 ## graphify
 
