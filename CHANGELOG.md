@@ -15,6 +15,7 @@ Planned as **v1.13.0**. Not released yet; version fields and tags are unchanged.
 
 - **Health check** — In live mode `/api/health` answers 503 when no adapter is configured or one failed to start. Use `/api/health/live` for liveness probes (#499).
 - **Audit entries** — There are two new results: `unknown` (sent, but the effect is not known) and `duplicate`. Unclear results are no longer recorded as `rejected_dispatch`; adjust filters that relied on this (#498).
+- **Light themes** — Coloured text, the AI suggestions and the history chart are readable in “Solar Light” and “Minimal”, and the page background no longer turns dark at the lower right.
 - **Start for new visitors** — In the simulation, the overview says that all values are made up and suggests three things to try. The note can be closed for good.
 - **Sample plugins** — In the simulation, the plugin page offers two small samples instead of an empty page: the solar share of the demand, and a hint when electricity is cheap. They only read values.
 - **Adapter list** — The list on the plugin page loads in the demo again. Its eight entries were never published, so they are marked as not available yet and cannot be installed, and the made-up stars and downloads are gone. An adapter marked as verified is refused when its signature is missing.

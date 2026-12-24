@@ -117,7 +117,7 @@ export function EmergencyStop({
           >
             <div className="flex items-start gap-4">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-500/30">
-                <ShieldAlert className="h-7 w-7 text-red-400" aria-hidden="true" />
+                <ShieldAlert className="h-7 w-7 text-red-200" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <Dialog.Title id="emergency-stop-title" className="font-bold text-lg text-red-100">
@@ -162,7 +162,7 @@ export function EmergencyStop({
           >
             <div className="flex max-w-lg flex-col items-center gap-6 p-8 text-center">
               <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-red-500 bg-red-600/20">
-                <ShieldAlert className="h-14 w-14 text-red-400" aria-hidden="true" />
+                <ShieldAlert className="h-14 w-14 text-red-200" aria-hidden="true" />
               </div>
               <Dialog.Title className="font-bold text-3xl text-red-100">
                 {t('safety.emergencyActive')}
