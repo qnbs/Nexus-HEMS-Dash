@@ -27,7 +27,7 @@ interface EmergencyStopProps {
 }
 
 const TRIGGER =
-  'focus-ring group flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-600 font-bold text-sm text-white transition-all hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50';
+  'focus-ring group flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-600 font-bold text-sm text-white transition-all hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function EmergencyStop({
   circuitBreakers,
@@ -143,7 +143,7 @@ export function EmergencyStop({
               </Dialog.Close>
               <button
                 onClick={() => void executeEmergencyStop()}
-                className="focus-ring animate-pulse rounded-xl bg-red-600 px-6 py-2 font-bold text-sm text-white shadow-lg shadow-red-600/50 transition-all hover:bg-red-500"
+                className="focus-ring animate-pulse rounded-xl bg-red-600 px-6 py-2 font-bold text-sm text-white shadow-lg shadow-red-600/50 transition-all hover:bg-red-700"
                 type="button"
               >
                 {t('safety.confirmEmergencyStop')}
