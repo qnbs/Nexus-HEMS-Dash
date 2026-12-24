@@ -43,6 +43,12 @@ export const SAMPLE_PLUGINS: readonly Plugin[] = [
 
 const offered = new WeakSet<PluginManager>();
 
+/** Takes the samples away again, for example when the server turns out to use real devices. */
+export async function removeSamplePlugins(manager: PluginManager): Promise<void> {
+  offered.delete(manager);
+  for (const { descriptor } of SAMPLE_PLUGINS) await manager.uninstall(descriptor.id);
+}
+
 /** Adds the samples once, so that a removed sample stays away until the page is loaded again. */
 export function installSamplePlugins(manager: PluginManager): void {
   if (offered.has(manager)) return;

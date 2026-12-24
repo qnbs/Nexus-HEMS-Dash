@@ -52,7 +52,11 @@ export function SimulationIntro() {
       </ul>
       <button
         type="button"
-        onClick={dismissIntro}
+        onClick={() => {
+          dismissIntro();
+          // The focused button is about to disappear.
+          document.getElementById('main-content')?.focus();
+        }}
         aria-label={t('commandHub.introClose')}
         className="focus-ring absolute top-2 right-2 flex h-11 w-11 items-center justify-center rounded-xl text-(--color-muted) transition-colors hover:text-(--color-text)"
       >

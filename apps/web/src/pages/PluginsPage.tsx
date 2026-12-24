@@ -26,7 +26,7 @@ import {
   type PluginStatusService,
   pluginManager,
 } from '../core/plugin-system';
-import { installSamplePlugins } from '../core/sample-plugins';
+import { installSamplePlugins, removeSamplePlugins } from '../core/sample-plugins';
 import { isLiveSafetyMode } from '../lib/adapter-mode';
 import { useAppStore } from '../store';
 
@@ -433,9 +433,13 @@ function PluginsPageComponent({ embedded = false }: { embedded?: boolean }) {
   const refresh = () => setEntries(pluginManager.list());
 
   useEffect(() => {
-    if (isLiveSafetyMode(adapterMode)) return;
-    installSamplePlugins(pluginManager);
-    setEntries(pluginManager.list());
+    const refreshEntries = () => setEntries(pluginManager.list());
+    if (isLiveSafetyMode(adapterMode)) {
+      void removeSamplePlugins(pluginManager).then(refreshEntries);
+    } else {
+      installSamplePlugins(pluginManager);
+      refreshEntries();
+    }
   }, [adapterMode]);
 
   const handleStart = async (id: string) => {

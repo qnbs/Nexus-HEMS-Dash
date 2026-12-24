@@ -13,7 +13,9 @@ import { useAppStore } from '../store';
 const renderIntro = () =>
   render(
     <MemoryRouter>
-      <SimulationIntro />
+      <main id="main-content" tabIndex={-1}>
+        <SimulationIntro />
+      </main>
     </MemoryRouter>,
   );
 
@@ -35,6 +37,7 @@ describe('SimulationIntro', () => {
   it('stays closed after it was closed once', async () => {
     const { unmount } = renderIntro();
     await userEvent.setup().click(screen.getByRole('button', { name: 'commandHub.introClose' }));
+    expect(screen.getByRole('main')).toHaveFocus();
     expect(screen.queryByText('commandHub.introTitle')).not.toBeInTheDocument();
     unmount();
 

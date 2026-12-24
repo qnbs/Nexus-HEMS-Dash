@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ vi.mock('react-i18next', () => ({
 
 import type { PluginStatusService } from '../core/plugin-system';
 import { PluginManager, pluginManager } from '../core/plugin-system';
-import { installSamplePlugins, SAMPLE_PLUGINS } from '../core/sample-plugins';
+import { installSamplePlugins, removeSamplePlugins, SAMPLE_PLUGINS } from '../core/sample-plugins';
 import { de } from '../locales/de';
 import { en } from '../locales/en';
 import PluginsPage from '../pages/PluginsPage';
@@ -73,8 +73,7 @@ describe('PluginsPage', () => {
     );
 
   beforeEach(async () => {
-    for (const { plugin } of pluginManager.list())
-      await pluginManager.uninstall(plugin.descriptor.id);
+    await removeSamplePlugins(pluginManager);
     useAppStore.setState({ connected: false, adapterMode: 'mock', energyData: energy });
   });
 
@@ -91,9 +90,13 @@ describe('PluginsPage', () => {
     );
   });
 
-  it('offers no samples when real devices are in use', () => {
-    useAppStore.setState({ adapterMode: 'live' });
+  it('takes the samples away when the server turns out to use real devices', async () => {
+    useAppStore.setState({ adapterMode: 'unknown' });
     renderPage();
-    expect(screen.getByText('plugins.noPlugins')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'plugins.solarShareName' });
+
+    act(() => useAppStore.setState({ adapterMode: 'live' }));
+    expect(await screen.findByText('plugins.noPlugins')).toBeInTheDocument();
+    expect(pluginManager.list()).toEqual([]);
   });
 });
