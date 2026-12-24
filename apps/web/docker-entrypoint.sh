@@ -61,6 +61,23 @@ else
   exit 1
 fi
 
+# The address goes into the nginx configuration, so only host and port are accepted.
+API_UPSTREAM="${API_UPSTREAM:-api:3000}"
+case "$API_UPSTREAM" in
+  *[!][A-Za-z0-9._:-]*)
+    echo "[entrypoint] ERROR: API_UPSTREAM is not a host and port: $API_UPSTREAM" >&2
+    exit 1
+    ;;
+esac
+export API_UPSTREAM
+
+# Target of the link /etc/nginx/conf.d. The base image only logs an error if it cannot write there
+# and would then serve the app without our security headers.
+if ! mkdir -p /tmp/nginx-conf.d || ! [ -w /etc/nginx/conf.d ]; then
+  echo "[entrypoint] ERROR: /tmp must be writable for the nginx configuration" >&2
+  exit 1
+fi
+
 # Hand off to the nginx-unprivileged base image entrypoint, which runs
 # envsubst on /etc/nginx/templates/*.template before starting nginx.
 exec /docker-entrypoint.sh "$@"
