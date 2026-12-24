@@ -28,7 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: ubuntu-22.04
+          # On ubuntu-22.04 the network failed twice right after “Harden the runner”.
+          - platform: ubuntu-24.04
             target: linux
           - platform: macos-latest
             target: macos
