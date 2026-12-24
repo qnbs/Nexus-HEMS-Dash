@@ -129,4 +129,10 @@ describe('EmergencyStop', () => {
       expect(safety.emergencyStopDesc).toMatch(/keep running|laufen .*weiter/);
     }
   });
+
+  it('has a name that starts with the visible text, so voice control finds it', () => {
+    for (const { safety } of [en, de]) {
+      expect(safety.emergencyStop.toLowerCase()).toContain(safety.emergencyStopShort.toLowerCase());
+    }
+  });
 });
