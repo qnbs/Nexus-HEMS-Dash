@@ -20,7 +20,7 @@ Respect the constrained host hardware and cloud-first CI policy (`CLAUDE.md`): r
 
 - Use signed Conventional Commits (`git commit -S`) in English only; keep commit body lines ≤ 100 chars and avoid `#<n>` or `word:` patterns mid-body that trip `commitlint` `footer-leading-blank`.
 - Stay within the repository commit budget (≤ 15 commits per PR) and keep scope tightly focused on the active issue.
-- Request `@codex review` on open PRs when Codex has not reviewed the current head SHA (`.github/workflows/coderabbit-rereview.yml` handles CodeRabbit automatically on non-draft pushes).
+- Request `@codex review` on open PRs when Codex has not reviewed the current head SHA. Request CodeRabbit once, when the PR is finished: `gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
 
 ## 3. Quiescence Checklist Before Merge
 

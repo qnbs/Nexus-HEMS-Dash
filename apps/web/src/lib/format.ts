@@ -5,6 +5,7 @@ export function formatNumber(value: number, locale: string, maximumFractionDigit
   }).format(value);
 }
 
+/** A power that somebody set, as short as possible: “3 kW”. Measured values use `numberFormat().power`. */
 export function formatPower(value: number, locale: string) {
   const kilowatts = value / 1000;
   return `${formatNumber(kilowatts, locale, 2)} kW`;

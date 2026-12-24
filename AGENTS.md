@@ -394,15 +394,15 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | `chromatic.yml` | PR, manual | Storybook visual regression. |
 | `scorecard.yml` | weekly | OpenSSF Scorecard. |
 | [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
-| `coderabbit-rereview.yml` | PR push | Requests CodeRabbit re-review automatically. |
+| `coderabbit-rereview.yml` | Manual | Requests one CodeRabbit review at the end of a PR. |
 | `claude-review.yml` | manual (`pr`) from `main` | Advisory read-only Claude review of one PR head ([runbook](docs/runbooks/claude-review.md)). |
 
 ### PR review automation (CodeRabbit)
 
 - Agent tokens cannot post PR comments (`403 Resource not accessible by integration`). Do not rely on `gh pr comment … @coderabbitai review`.
 - Prefer `gh pr create`, `gh issue create`, etc. over GitHub MCP tools (e.g. `create_pull_request`); the local `gh` CLI is authenticated via keyring, whereas MCP calls may return `Authentication Failed`.
-- On every non-draft PR push, `.github/workflows/coderabbit-rereview.yml` posts `@coderabbitai review` when the head commit has no CodeRabbit review yet (deduped per SHA).
-- Push fix commits — the workflow requests re-review automatically.
+- CodeRabbit reviews a PR once when it opens and not on later pushes (`auto_incremental_review: false`).
+- When the PR is finished, request one more review: `gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
 
 ---
 

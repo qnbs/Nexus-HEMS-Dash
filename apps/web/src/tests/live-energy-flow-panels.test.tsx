@@ -121,7 +121,6 @@ describe('live-energy-flow panels — branch coverage', () => {
         isFullscreen={false}
         onToggleFullscreen={vi.fn()}
         energyData={energy}
-        locale="en"
       />,
     );
     expect(screen.getByText('common.live')).toBeInTheDocument();
@@ -132,7 +131,6 @@ describe('live-energy-flow panels — branch coverage', () => {
         isFullscreen
         onToggleFullscreen={vi.fn()}
         energyData={{ ...energy, gridPower: -200 }}
-        locale="en"
       />,
     );
     expect(screen.getByText('mode.simulationBadge')).toBeInTheDocument();
@@ -143,7 +141,6 @@ describe('live-energy-flow panels — branch coverage', () => {
         isFullscreen={false}
         onToggleFullscreen={vi.fn()}
         energyData={energy}
-        locale="en"
       />,
     );
     expect(screen.getByText('common.disconnected')).toBeInTheDocument();
@@ -152,10 +149,10 @@ describe('live-energy-flow panels — branch coverage', () => {
   it('DeviceToggleBar marks open panels as pressed', () => {
     render(
       <DeviceToggleBar
+        locale="en"
         openPanels={new Set(['ev'])}
         onToggle={vi.fn()}
         energyData={{ evPower: 0, heatPumpPower: 0, batteryPower: 0, batterySoC: 50 }}
-        locale="en"
         selfSufficiency={75}
       />,
     );

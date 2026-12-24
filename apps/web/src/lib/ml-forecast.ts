@@ -485,12 +485,13 @@ export function calculateAccuracy(
 const FORECASTABLE_METRICS: {
   key: keyof EnergyData;
   labelKey: string;
+  /** The unit for display. Power is calculated in watts and shown in kW. */
   unit: string;
 }[] = [
-  { key: 'pvPower', labelKey: 'historicalAnalytics.pvPower', unit: 'W' },
-  { key: 'houseLoad', labelKey: 'historicalAnalytics.houseLoad', unit: 'W' },
-  { key: 'gridPower', labelKey: 'historicalAnalytics.gridPower', unit: 'W' },
-  { key: 'batteryPower', labelKey: 'historicalAnalytics.batteryPower', unit: 'W' },
+  { key: 'pvPower', labelKey: 'historicalAnalytics.pvPower', unit: 'kW' },
+  { key: 'houseLoad', labelKey: 'historicalAnalytics.houseLoad', unit: 'kW' },
+  { key: 'gridPower', labelKey: 'historicalAnalytics.gridPower', unit: 'kW' },
+  { key: 'batteryPower', labelKey: 'historicalAnalytics.batteryPower', unit: 'kW' },
   { key: 'priceCurrent', labelKey: 'historicalAnalytics.priceCurrent', unit: '€/kWh' },
   { key: 'batterySoC', labelKey: 'historicalAnalytics.batterySoC', unit: '%' },
 ];

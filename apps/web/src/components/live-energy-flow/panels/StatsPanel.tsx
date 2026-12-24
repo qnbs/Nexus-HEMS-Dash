@@ -2,7 +2,6 @@ import { batteryDirection } from '@nexus-hems/shared-types';
 import { Battery, Car, Home, Leaf, Sun, Thermometer, Zap } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatPower } from '../../../lib/format';
 import { useNumberFormat } from '../../../lib/use-number-format';
 import { ControlPanelDivider, ControlPanelSection } from '../../ui/ControlPanel';
 import { GaugeBar } from '../shared/GaugeBar';
@@ -35,7 +34,6 @@ export function StatsPanel({
   gridImport,
   gridExport,
   isExporting,
-  locale,
 }: {
   energyData: StatsEnergyData;
   selfSufficiency: number;
@@ -43,48 +41,47 @@ export function StatsPanel({
   gridImport: number;
   gridExport: number;
   isExporting: boolean;
-  locale: string;
 }) {
-  const { num, price } = useNumberFormat();
+  const { num, power, price } = useNumberFormat();
   const { t } = useTranslation();
 
   const rows: StatRow[] = [
     {
       icon: Sun,
       label: t('metrics.pvGeneration'),
-      value: formatPower(energyData.pvPower, locale),
+      value: power(energyData.pvPower),
       color: 'text-yellow-400',
     },
     {
       icon: Home,
       label: t('metrics.houseLoad'),
-      value: formatPower(energyData.houseLoad, locale),
+      value: power(energyData.houseLoad),
       color: 'text-cyan-400',
     },
     {
       icon: Battery,
       label: t('metrics.battery'),
-      value: `${num(energyData.batterySoC, 0)}% · ${formatPower(Math.abs(energyData.batteryPower), locale)}`,
+      value: `${num(energyData.batterySoC, 0)}% · ${power(Math.abs(energyData.batteryPower))}`,
       color: 'text-emerald-400',
       sub: t(BATTERY_DIRECTION_LABEL[batteryDirection(energyData.batteryPower)]),
     },
     {
       icon: Zap,
       label: t('metrics.grid'),
-      value: formatPower(Math.abs(energyData.gridPower), locale),
+      value: power(Math.abs(energyData.gridPower)),
       color: energyData.gridPower > 0 ? 'text-red-400' : 'text-emerald-400',
       sub: energyData.gridPower > 0 ? t('metrics.import') : isExporting ? t('metrics.export') : '—',
     },
     {
       icon: Thermometer,
       label: t('dashboard.heatPump'),
-      value: formatPower(energyData.heatPumpPower, locale),
+      value: power(energyData.heatPumpPower),
       color: 'text-orange-400',
     },
     {
       icon: Car,
       label: t('dashboard.evCharging'),
-      value: formatPower(energyData.evPower, locale),
+      value: power(energyData.evPower),
       color: 'text-violet-400',
     },
   ];
@@ -126,15 +123,11 @@ export function StatsPanel({
         <div className="flex gap-3 text-sm">
           <div className="flex-1 rounded-lg border border-red-500/20 bg-red-500/5 p-2 text-center">
             <p className="text-[10px] text-red-400">{t('metrics.import')}</p>
-            <p className="font-mono font-semibold text-red-400 text-sm">
-              {formatPower(gridImport, locale)}
-            </p>
+            <p className="font-mono font-semibold text-red-400 text-sm">{power(gridImport)}</p>
           </div>
           <div className="flex-1 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-2 text-center">
             <p className="text-[10px] text-emerald-400">{t('metrics.export')}</p>
-            <p className="font-mono font-semibold text-emerald-400 text-sm">
-              {formatPower(gridExport, locale)}
-            </p>
+            <p className="font-mono font-semibold text-emerald-400 text-sm">{power(gridExport)}</p>
           </div>
         </div>
       </ControlPanelSection>

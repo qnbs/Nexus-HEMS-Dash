@@ -1322,9 +1322,9 @@ body {
 }
 
 [data-theme='solar-light'] {
-  --color-primary: #0bbf73;
-  --color-on-primary: #0a2918;
-  --color-secondary: #0084ff;
+  --color-primary: #046c4e;
+  --color-on-primary: #ffffff;
+  --color-secondary: #0059b3;
   --color-accent: #ff8800;
   --color-background: #fef9ef;
   --color-surface: rgba(255, 255, 255, 0.75);
@@ -1353,8 +1353,8 @@ body {
   --chart-5: #db2777;
   --chart-6: #0d9488;
   --chart-7: #b45309;
-  --price-low: #059669;
-  --price-mid: #d97706;
+  --price-low: #047857;
+  --price-mid: #8a6100;
   --price-elevated: #ea580c;
   --price-high: #dc2626;
 }
@@ -1398,7 +1398,7 @@ body {
 [data-theme='minimal-white'] {
   --color-primary: #111827;
   --color-on-primary: #ffffff;
-  --color-secondary: #6366f1;
+  --color-secondary: #4338ca;
   --color-accent: #f59e0b;
   --color-background: #ffffff;
   --color-surface: rgba(249, 250, 251, 0.8);
@@ -1427,8 +1427,8 @@ body {
   --chart-5: #db2777;
   --chart-6: #0d9488;
   --chart-7: #b45309;
-  --price-low: #059669;
-  --price-mid: #d97706;
+  --price-low: #047857;
+  --price-mid: #8a6100;
   --price-elevated: #ea580c;
   --price-high: #dc2626;
 }

@@ -16,7 +16,7 @@ export function HeatPumpPanel({
   sendCommand: (type: CommandType, value: number) => void;
   data: { heatPumpPower: number };
 }) {
-  const { num } = useNumberFormat();
+  const { power } = useNumberFormat();
   const { t } = useTranslation();
 
   const [hpState, hpAction, isHpPending] = useActionState(
@@ -39,7 +39,7 @@ export function HeatPumpPanel({
           <span className="text-(--color-muted)">
             <Thermometer size={14} className="inline text-orange-400" /> {t('dashboard.heatPump')}
           </span>
-          <span className="font-mono text-orange-400">{num(data.heatPumpPower / 1000, 1)} kW</span>
+          <span className="font-mono text-orange-400">{power(data.heatPumpPower)}</span>
         </div>
       </ControlPanelSection>
       <ControlPanelDivider />

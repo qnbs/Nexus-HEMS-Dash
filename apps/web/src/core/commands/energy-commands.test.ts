@@ -24,8 +24,8 @@ const values = (id: string) =>
 
 describe('energy commands', () => {
   it('shows watts as kilowatts in the language of the app', () => {
-    expect(values('energy.optimizeSurplus')).toEqual(['4,2 kW', '1,5 kW']);
-    expect(values('energy.viewGrid')).toEqual(['-2,7 kW']);
+    expect(values('energy.optimizeSurplus')).toEqual(['4,20 kW', '1,50 kW']);
+    expect(values('energy.viewGrid')).toEqual(['-2,70 kW']);
   });
 
   it('shows the price in cents', () => {

@@ -86,7 +86,7 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
         severity: 'positive',
         titleKey: 'optimizer.mpcBatteryCharge',
         descriptionKey: 'optimizer.mpcChargeDesc',
-        value: `${format.num(currentSlot.batteryPowerW / 1000, 1)} kW`,
+        value: format.power(currentSlot.batteryPowerW),
       });
     }
 
@@ -96,7 +96,7 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
         severity: 'warning',
         titleKey: 'optimizer.mpcBatteryDischarge',
         descriptionKey: 'optimizer.mpcDischargeDesc',
-        value: `${format.num(Math.abs(currentSlot.batteryPowerW) / 1000, 1)} kW`,
+        value: format.power(Math.abs(currentSlot.batteryPowerW)),
       });
     }
 
@@ -158,7 +158,7 @@ export function buildOptimizerRecommendations(
       severity: 'positive',
       titleKey: 'ai.evStrategy',
       descriptionKey: 'ai.statusOptimal',
-      value: `${Math.round(pvSurplus)} W`,
+      value: format.power(pvSurplus),
     });
   }
 
@@ -178,7 +178,7 @@ export function buildOptimizerRecommendations(
       severity: 'critical',
       titleKey: 'ai.nextBestAction',
       descriptionKey: 'ai.statusCaution',
-      value: `${format.num(energyData.gridPower / 1000, 1)} kW`,
+      value: format.power(energyData.gridPower),
     });
   }
 

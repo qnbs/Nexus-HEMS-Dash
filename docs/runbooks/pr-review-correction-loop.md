@@ -132,15 +132,15 @@ Push **before** heavy local verification when cloud CI is the source of truth
 
 ### Manual triggers (when a bot did not run or review is stale)
 
-**Preferred (agents + maintainers):** push a commit — `.github/workflows/coderabbit-rereview.yml`
-posts `@coderabbitai review` automatically when the head SHA has no CodeRabbit review yet.
+**CodeRabbit:** request one review when the PR is finished, not after every push:
+`gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
 
 **Maintainer-only** (agents get `403` on `gh pr comment`):
 
 | Platform | Command / action | When to use |
 |----------|------------------|-------------|
-| **CodeRabbit** | `@coderabbitai review` (PR comment) | No summary after ~10 min, or after large rebase |
-| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | Manual re-trigger without a new commit |
+| **CodeRabbit** | `@coderabbitai review` (PR comment) | Once, when the PR is finished |
+| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | The same through the workflow |
 | **CodeRabbit** | `./scripts/request-coderabbit-review.sh <num>` | Local helper (falls back to workflow dispatch) |
 | **CodeRabbit** | `@coderabbitai full review` | Request full re-review of entire diff |
 | **CodeRabbit** | `@coderabbitai help` | List available commands |
@@ -149,7 +149,7 @@ posts `@coderabbitai review` automatically when the head SHA has no CodeRabbit r
 | **CodeAnt** | Re-sync: push empty commit or close/reopen PR | If `CodeAnt AI` check missing after 15 min |
 | **Codecov** | Re-run `ci.yml` workflow | If upload failed; check `CODECOV_TOKEN` secret |
 
-Example (maintainer — agents should push commits instead):
+Example:
 
 ```bash
 ./scripts/request-coderabbit-review.sh 265
@@ -238,7 +238,7 @@ Order: blocking CI first, then DeepSource major/critical, then AI reviewers.
   `apps/api/src/protocols/**`, `command-safety`, auth, or rate limits without human
   review.
 - **Decline:** reply with technical rationale, resolve thread.
-- **Re-trigger:** push fix commit (auto) or `@coderabbitai review`.
+- **Re-trigger:** `@coderabbitai review`, once when the PR is finished.
 - **Runbook:** [coderabbit-integration.md](coderabbit-integration.md)
 
 #### Outside-diff comments (platform limitation) — MANDATORY every round

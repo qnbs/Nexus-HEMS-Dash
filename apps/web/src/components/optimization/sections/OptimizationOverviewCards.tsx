@@ -10,13 +10,13 @@ interface OverviewCardsProps {
 
 /** The three at-a-glance PV / battery / price cards above the wizard. */
 export function OptimizationOverviewCards({ energyData }: OverviewCardsProps) {
-  const { num, price } = useNumberFormat();
+  const { power, price } = useNumberFormat();
   const { t } = useTranslation();
   const cards = [
     {
       icon: <Sun size={20} aria-hidden="true" />,
       label: t('optimizationWizard.currentPv'),
-      value: `${num(energyData.pvPower / 1000, 1)} kW`,
+      value: power(energyData.pvPower),
       color: 'text-amber-400',
     },
     {

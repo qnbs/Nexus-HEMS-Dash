@@ -55,7 +55,7 @@ describe('historical-analytics sections', () => {
     expect(screen.getAllByText('...').length).toBeGreaterThan(0);
 
     rerender(<SummaryCards {...stats} isLoading={false} />);
-    expect(screen.getByText('100 W')).toBeInTheDocument();
+    expect(screen.getByText(/^0[.,]10 kW$/)).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
   });
 

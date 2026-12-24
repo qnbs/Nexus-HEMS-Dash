@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Request a CodeRabbit re-review on a pull request.
 #
-# Cursor Cloud agent tokens cannot post PR comments (403). Prefer pushing a commit
-# so `.github/workflows/coderabbit-rereview.yml` posts `@coderabbitai review`
-# automatically, or run this script locally with a maintainer `gh` session.
+# Use it once, when the pull request is finished: later pushes start no review. Without a
+# maintainer `gh` session, run the workflow `coderabbit-rereview.yml` instead.
 #
 # Usage:
 #   ./scripts/request-coderabbit-review.sh <pr-number>

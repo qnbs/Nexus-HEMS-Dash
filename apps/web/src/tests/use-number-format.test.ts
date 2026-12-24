@@ -56,3 +56,33 @@ describe('numberFormat', () => {
     expect(stdout).toBe('');
   });
 });
+
+describe('power', () => {
+  it('is always in kW with two decimals', () => {
+    const { power } = numberFormat('de');
+    expect([8430, 860, 0, -2500].map(power)).toEqual(['8,43 kW', '0,86 kW', '0,00 kW', '-2,50 kW']);
+    expect(numberFormat('en').power(8430)).toBe('8.43 kW');
+  });
+
+  it('has no minus sign when it rounds to zero', () => {
+    expect(numberFormat('de').power(-3)).toBe('0,00 kW');
+  });
+
+  it('is not written in watts anywhere on the pages', () => {
+    const { stdout } = spawnSync(
+      'grep',
+      [
+        '-rnE',
+        '\\} ?W[`<]|: \' ?W\'|unit=" ?W"|\\}\\} ?W\\b',
+        'src/components',
+        'src/pages',
+        'src/lib/optimizer.ts',
+        'src/workers',
+        'src/locales',
+      ],
+      { encoding: 'utf8' },
+    );
+    // The prompt for the AI provider keeps exact watts.
+    expect(stdout.split('\n').filter((l) => l && !l.includes('EnhancedAIOptimizer'))).toEqual([]);
+  });
+});

@@ -66,24 +66,20 @@ domain (energy/safety) risk.
 4. If incorrect or unsafe, reply explaining why and resolve the thread.
 5. Use `@coderabbitai` chat for follow-up questions or to request a re-review.
 
-### Automated re-review (preferred)
+### One review at the end
 
-`.github/workflows/coderabbit-rereview.yml` posts `@coderabbitai review` when:
-
-- A non-draft PR receives new commits (`synchronize`, `opened`, `ready_for_review`, …), or
-- **CI** completes successfully on a PR branch,
-
-and the head SHA has no CodeRabbit review yet (one request per SHA, marker
-`<!-- coderabbit-review-request:<sha> -->`).
-
-**Cursor Cloud agents** cannot post PR comments (`gh pr comment` → 403). Push commits
-instead; the workflow handles re-review. Maintainers may also run:
+CodeRabbit reviews a PR once when it opens. Later pushes do not start a review
+(`auto_incremental_review: false` in `.coderabbit.yaml`). When the PR is finished, request one
+more review:
 
 ```bash
-./scripts/request-coderabbit-review.sh <pr-number>
+gh workflow run coderabbit-rereview.yml -f pr_number=<num>
 # or
-gh workflow run coderabbit-rereview.yml -f pr_number=<num> -f force=false
+./scripts/request-coderabbit-review.sh <pr-number>
 ```
+
+The workflow posts at most one request per head SHA (marker
+`<!-- coderabbit-review-request:<sha> -->`). `-f force=true` skips that check.
 
 Manual comment (maintainer `gh` session only):
 

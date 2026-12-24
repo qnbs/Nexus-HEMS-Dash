@@ -29,8 +29,8 @@ const recommend = (energy: Partial<EnergyDataFull>, language = 'de') =>
 describe('suggestions', () => {
   it('writes the values in the language of the app', () => {
     const energy = { priceCurrent: 0.15, gridPower: 12_500 };
-    expect(recommend(energy, 'de').map(({ value }) => value)).toEqual(['15,0 ct/kWh', '12,5 kW']);
-    expect(recommend(energy, 'en').map(({ value }) => value)).toEqual(['15.0 ct/kWh', '12.5 kW']);
+    expect(recommend(energy, 'de').map(({ value }) => value)).toEqual(['15,0 ct/kWh', '12,50 kW']);
+    expect(recommend(energy, 'en').map(({ value }) => value)).toEqual(['15.0 ct/kWh', '12.50 kW']);
   });
 
   it.each([

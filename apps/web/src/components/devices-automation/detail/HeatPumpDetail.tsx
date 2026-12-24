@@ -16,7 +16,7 @@ export function HeatPumpDetail({
   data: EnergyData;
   sendCommand: SendCommand;
 }) {
-  const { num } = useNumberFormat();
+  const { power } = useNumberFormat();
   const { t } = useTranslation();
 
   const [hpState, hpAction, isHpPending] = useActionState(
@@ -36,10 +36,7 @@ export function HeatPumpDetail({
 
   return (
     <div className="space-y-4">
-      <MetricRow
-        label={t('devicesAuto.currentPower')}
-        value={`${num(data.heatPumpPower / 1000, 2)} kW`}
-      />
+      <MetricRow label={t('devicesAuto.currentPower')} value={power(data.heatPumpPower)} />
       <MetricRow label={t('devicesAuto.sgReadyMode')} value={activeModeLabel} />
 
       <section className="space-y-3" aria-labelledby="hp-sg-ready-title">

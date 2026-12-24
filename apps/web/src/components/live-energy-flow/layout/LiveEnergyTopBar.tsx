@@ -1,7 +1,6 @@
 import { Activity, Home, Maximize2, Minimize2, Sun, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ConnectionPresentation } from '../../../lib/adapter-mode';
-import { formatPower } from '../../../lib/format';
 import { useNumberFormat } from '../../../lib/use-number-format';
 import { HelpTooltip } from '../../ui/HelpTooltip';
 
@@ -17,16 +16,14 @@ export function LiveEnergyTopBar({
   isFullscreen,
   onToggleFullscreen,
   energyData,
-  locale,
 }: {
   connectionPresentation: ConnectionPresentation;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   energyData: TopBarEnergy;
-  locale: string;
 }) {
   const { t } = useTranslation();
-  const { price } = useNumberFormat();
+  const { power, price } = useNumberFormat();
   return (
     <div className="flex items-center justify-between gap-2 px-4 py-2">
       <div className="flex items-center gap-3">
@@ -64,16 +61,15 @@ export function LiveEnergyTopBar({
       <div className="flex items-center gap-2">
         <div className="hidden items-center gap-3 text-xs lg:flex">
           <span className="flex items-center gap-1 text-yellow-400">
-            <Sun size={14} aria-hidden="true" /> {formatPower(energyData.pvPower, locale)}
+            <Sun size={14} aria-hidden="true" /> {power(energyData.pvPower)}
           </span>
           <span className="flex items-center gap-1 text-cyan-400">
-            <Home size={14} aria-hidden="true" /> {formatPower(energyData.houseLoad, locale)}
+            <Home size={14} aria-hidden="true" /> {power(energyData.houseLoad)}
           </span>
           <span
             className={`flex items-center gap-1 ${energyData.gridPower > 0 ? 'text-red-400' : 'text-emerald-400'}`}
           >
-            <Zap size={14} aria-hidden="true" />{' '}
-            {formatPower(Math.abs(energyData.gridPower), locale)}
+            <Zap size={14} aria-hidden="true" /> {power(Math.abs(energyData.gridPower))}
           </span>
           <span className="price-pill">{price(energyData.priceCurrent)}</span>
         </div>

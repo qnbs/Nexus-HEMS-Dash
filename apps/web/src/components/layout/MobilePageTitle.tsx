@@ -1,21 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-
-/** Route pathname → i18n label key for the mobile page title. */
-const headerRouteLabels: Record<string, string> = {
-  '/': 'nav.home',
-  '/energy-flow': 'nav.energyFlow',
-  '/devices': 'nav.devicesOverview',
-  '/optimization-ai': 'nav.aiOptimizer',
-  '/tariffs': 'nav.tariffs',
-  '/analytics': 'nav.analytics',
-  '/monitoring': 'nav.monitoring',
-  '/plugins': 'nav.plugins',
-  '/settings': 'nav.settings',
-  '/settings/ai': 'nav.aiKeys',
-  '/help': 'nav.help',
-};
+import { routeLabels } from './route-labels';
 
 /**
  * Displays the current page name in the mobile header.
@@ -25,7 +11,7 @@ const headerRouteLabels: Record<string, string> = {
 export function MobilePageTitle() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const labelKey = headerRouteLabels[pathname] ?? 'nav.home';
+  const labelKey = routeLabels[pathname] ?? 'nav.home';
 
   return (
     <AnimatePresence mode="wait">

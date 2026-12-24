@@ -29,8 +29,8 @@ export function buildMetricCards(
   return [
     {
       label: t('monitoring.pvPower'),
-      value: num(values.pvPower, 0),
-      unit: 'W',
+      value: num(values.pvPower / 1000, 2),
+      unit: 'kW',
       icon: <ThermometerSun size={16} />,
       status: 'ok',
       color: 'text-yellow-400',
@@ -38,8 +38,8 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.gridPower'),
-      value: num(values.gridPower, 0),
-      unit: 'W',
+      value: num(values.gridPower / 1000, 2),
+      unit: 'kW',
       icon: <Zap size={16} />,
       status: statuses.gridStatus,
       color: statusColor(statuses.gridStatus),
@@ -47,8 +47,8 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.batteryPower'),
-      value: num(values.batteryPower, 0),
-      unit: 'W',
+      value: num(values.batteryPower / 1000, 2),
+      unit: 'kW',
       icon: <Activity size={16} />,
       status: 'ok',
       color: 'text-blue-400',
@@ -65,8 +65,8 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.houseLoad'),
-      value: num(values.houseLoad, 0),
-      unit: 'W',
+      value: num(values.houseLoad / 1000, 2),
+      unit: 'kW',
       icon: <Activity size={16} />,
       status: 'ok',
       color: 'text-purple-400',
@@ -74,8 +74,8 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.evCharger'),
-      value: num(values.evPower, 0),
-      unit: 'W',
+      value: num(values.evPower / 1000, 2),
+      unit: 'kW',
       icon: <Zap size={16} />,
       status: 'ok',
       color: 'text-cyan-400',
@@ -83,8 +83,8 @@ export function buildMetricCards(
     },
     {
       label: t('monitoring.heatPump'),
-      value: num(values.heatPump, 0),
-      unit: 'W',
+      value: num(values.heatPump / 1000, 2),
+      unit: 'kW',
       icon: <ThermometerSun size={16} />,
       status: 'ok',
       color: 'text-orange-400',

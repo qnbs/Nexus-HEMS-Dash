@@ -2,6 +2,7 @@ import { Battery, Sun, TrendingUp, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNumberFormat } from '../../../lib/use-number-format';
 
 interface SummaryStats {
   avgPv: number;
@@ -13,25 +14,26 @@ interface SummaryStats {
 
 export function SummaryCards({ avgPv, avgLoad, peakPv, avgSoC, isLoading }: SummaryStats) {
   const { t } = useTranslation();
+  const { power } = useNumberFormat();
   const cards: { id: string; label: string; value: string; icon: ReactNode; color: string }[] = [
     {
       id: 'avgPv',
       label: t('historicalAnalytics.avgPvPower'),
-      value: `${avgPv} W`,
+      value: power(avgPv),
       icon: <Sun size={18} />,
       color: 'text-yellow-400',
     },
     {
       id: 'avgLoad',
       label: t('historicalAnalytics.avgHouseLoad'),
-      value: `${avgLoad} W`,
+      value: power(avgLoad),
       icon: <Zap size={18} />,
       color: 'text-blue-400',
     },
     {
       id: 'peakPv',
       label: t('historicalAnalytics.peakPv'),
-      value: `${peakPv} W`,
+      value: power(peakPv),
       icon: <TrendingUp size={18} />,
       color: 'text-green-400',
     },

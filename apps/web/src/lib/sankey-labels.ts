@@ -9,33 +9,33 @@ export function sankeyLinkTooltip(
   t: TFunction<'translation'>,
   sourceId: SankeyNodeId,
   targetId: SankeyNodeId,
-  watts: number,
+  power: string,
 ): string {
   return t('sankey.linkTooltip', {
     source: sankeyNodeLabel(t, sourceId),
     target: sankeyNodeLabel(t, targetId),
-    power: Math.round(watts),
+    power,
   });
 }
 
 export function sankeyNodeTooltip(
   t: TFunction<'translation'>,
   id: SankeyNodeId,
-  watts: number,
+  power: string,
 ): string {
   return t('sankey.nodeTooltip', {
     name: sankeyNodeLabel(t, id),
-    power: Math.round(watts),
+    power,
   });
 }
 
 export function sankeyNodeDisplay(
   t: TFunction<'translation'>,
   id: SankeyNodeId,
-  watts: number,
+  power: string,
   compact: boolean,
 ): string {
   const name = sankeyNodeLabel(t, id);
   if (compact) return name;
-  return t('sankey.nodeWithPower', { name, power: Math.round(watts) });
+  return t('sankey.nodeWithPower', { name, power });
 }
