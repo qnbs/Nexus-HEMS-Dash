@@ -12,7 +12,7 @@ import {
   type PredictiveRecommendation,
   type TariffForecast,
 } from '../../../lib/predictive-ai';
-import { useNumberFormat } from '../../../lib/use-number-format';
+import { useAppLocale, useNumberFormat } from '../../../lib/use-number-format';
 import { useAppStoreShallow } from '../../../store';
 import type { OptimizerRecommendation } from '../../../types';
 
@@ -43,6 +43,7 @@ const ACTION_COMMAND: Record<PredictiveRecommendation['action'], AdapterCommand 
 export function useOptimizationWizard() {
   const { t } = useTranslation();
   const format = useNumberFormat();
+  const locale = useAppLocale();
   const { data: energyData, connected } = useEnergyContext();
   const settings = useAppStoreShallow((s) => s.settings);
   const isDemo = !connected;
@@ -125,7 +126,7 @@ export function useOptimizationWizard() {
 
   // ── Derived data ───────────────────────────────────────────────────
   const chartData = forecast.slice(0, 24).map((f) => ({
-    time: f.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    time: f.timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
     price: Math.round(f.pricePerKwh * 1000) / 10,
     renewable: Math.round(f.renewable),
   }));
