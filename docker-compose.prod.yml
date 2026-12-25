@@ -116,7 +116,7 @@ services:
   # Optional for single-replica; recommended for multi-instance API deployments.
   # ─────────────────────────────────────────────────────────────────────────────
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     command: ['redis-server', '--save', '', '--appendonly', 'no']
     read_only: true
