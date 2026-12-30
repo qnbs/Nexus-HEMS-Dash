@@ -1,5 +1,4 @@
-import type { TimeRange, TimeSeriesPoint } from '../types';
-import { formatTimestamp } from '../utils';
+import type { EnergySample, TimeRange } from '../types';
 
 const COUNTS: Record<TimeRange, number> = {
   '24h': 96,
@@ -18,7 +17,7 @@ const INTERVALS: Record<TimeRange, number> = {
 };
 
 /** Deterministic-shape (randomized magnitude) demo history used when InfluxDB is absent. */
-export function generateDemoTimeSeries(range: TimeRange): TimeSeriesPoint[] {
+export function generateDemoTimeSeries(range: TimeRange): EnergySample[] {
   const now = Date.now();
   const n = COUNTS[range];
   const interval = INTERVALS[range];
@@ -30,7 +29,6 @@ export function generateDemoTimeSeries(range: TimeRange): TimeSeriesPoint[] {
     const seasonal = 0.6 + 0.4 * Math.sin((new Date(ts).getMonth() / 12) * 2 * Math.PI);
     return {
       timestamp: ts,
-      time: formatTimestamp(ts, range),
       pvPower: Math.round(5200 * sunFactor * seasonal * (0.85 + Math.random() * 0.3)),
       gridPower: Math.round(-400 + Math.random() * 2000 - 1500 * sunFactor),
       batteryPower: Math.round((Math.random() - 0.5) * 3000),

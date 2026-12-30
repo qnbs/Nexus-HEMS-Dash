@@ -3,10 +3,8 @@ import { NOW } from './constants';
 
 /** 7-day × 24h heatmap data */
 export const HEATMAP_DATA: HeatmapRow[] = Array.from({ length: 7 }, (_, dayIdx) => {
-  const d = new Date(NOW.getTime() - (6 - dayIdx) * 86400000);
   return {
-    day: d.toLocaleDateString('de-DE', { weekday: 'short' }),
-    date: d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }),
+    date: NOW.getTime() - (6 - dayIdx) * 86400000,
     hours: Array.from({ length: 24 }, (__, h) => {
       const base = 0.18;
       const nightDip = h >= 1 && h <= 5 ? -0.07 : 0;

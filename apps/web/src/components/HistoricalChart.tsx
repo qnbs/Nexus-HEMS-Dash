@@ -30,7 +30,7 @@ import {
   YAxis,
 } from 'recharts';
 import { sampleIfNeeded } from '../lib/chart-sampling';
-import { useNumberFormat } from '../lib/use-number-format';
+import { useAppLocale, useNumberFormat } from '../lib/use-number-format';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -153,12 +153,12 @@ function getRangeMs(range: TimeRange): number {
   return map[range];
 }
 
-function formatTimestamp(ts: number, range: TimeRange): string {
+function formatTimestamp(ts: number, range: TimeRange, locale: string): string {
   const date = new Date(ts);
   if (range === '30d' || range === '7d') {
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   }
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 }
 
 /** Format a possibly-missing series value for the screen-reader data table. */
@@ -177,6 +177,7 @@ export interface HistoricalChartProps {
 export function HistoricalChart({ className = '' }: HistoricalChartProps) {
   const { t } = useTranslation();
   const { num, power } = useNumberFormat();
+  const locale = useAppLocale();
 
   const [range, setRange] = useState<TimeRange>('24h');
   const [granularity, setGranularity] = useState<Granularity>('5m');
@@ -356,7 +357,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
 
               <XAxis
                 dataKey="timestamp"
-                tickFormatter={(ts: number) => formatTimestamp(ts, range)}
+                tickFormatter={(ts: number) => formatTimestamp(ts, range, locale)}
                 tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
                 axisLine={{ stroke: 'var(--color-border)' }}
                 tickLine={false}
@@ -395,7 +396,9 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
                   color: 'var(--color-text)',
                 }}
                 labelFormatter={(label: unknown) =>
-                  typeof label === 'number' ? new Date(label).toLocaleString() : String(label ?? '')
+                  typeof label === 'number'
+                    ? new Date(label).toLocaleString(locale)
+                    : String(label ?? '')
                 }
                 formatter={(value: unknown, name: unknown) => {
                   const numVal = typeof value === 'number' ? value : 0;
@@ -485,8 +488,10 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
               {sampledData.length > 0 &&
                 `. ${t('historicalChart.dataTableSummary', {
                   count: sampledData.length,
-                  from: new Date(sampledData[0].timestamp).toLocaleString(),
-                  to: new Date(sampledData[sampledData.length - 1].timestamp).toLocaleString(),
+                  from: new Date(sampledData[0].timestamp).toLocaleString(locale),
+                  to: new Date(sampledData[sampledData.length - 1].timestamp).toLocaleString(
+                    locale,
+                  ),
                 })}`}
             </caption>
             <thead>
@@ -501,7 +506,7 @@ export function HistoricalChart({ className = '' }: HistoricalChartProps) {
             <tbody>
               {sampledData.map((d) => (
                 <tr key={d.timestamp}>
-                  <th scope="row">{new Date(d.timestamp).toLocaleString()}</th>
+                  <th scope="row">{new Date(d.timestamp).toLocaleString(locale)}</th>
                   <td>{formatCell(d.pvProduction, power)}</td>
                   <td>{formatCell(d.gridImport, power)}</td>
                   <td>{formatCell(d.gridExport, power)}</td>

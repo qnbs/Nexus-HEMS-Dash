@@ -7,11 +7,12 @@ import {
   type InfluxConfig,
   queryTimeSeries,
 } from '../../../lib/influxdb-client';
+import { useAppLocale } from '../../../lib/use-number-format';
 import { useAppStoreShallow } from '../../../store';
 import { AGGREGATE_WINDOWS } from '../data/constants';
 import { generateDemoForecasts } from '../data/forecasts';
 import { generateDemoTimeSeries } from '../data/timeSeries';
-import type { ForecastAccuracyRow, TimeRange, TimeSeriesPoint } from '../types';
+import type { EnergySample, ForecastAccuracyRow, TimeRange, TimeSeriesPoint } from '../types';
 import { formatTimestamp } from '../utils';
 
 const MASKED_TOKEN = '••••••••••••••••';
@@ -29,6 +30,7 @@ function average(values: number[]): number {
  * derived summary stats so HistoricalAnalyticsPage stays a thin orchestrator.
  */
 export function useHistoricalAnalytics() {
+  const locale = useAppLocale();
   const { influxUrl, influxToken } = useAppStoreShallow((s) => ({
     influxUrl: s.settings.influxUrl,
     influxToken: s.settings.influxToken,
@@ -36,7 +38,7 @@ export function useHistoricalAnalytics() {
 
   const [timeRange, setTimeRange] = useState<TimeRange>('7d');
   const [influxHealthy, setInfluxHealthy] = useState<boolean | null>(null);
-  const [timeSeriesData, setTimeSeriesData] = useState<TimeSeriesPoint[]>([]);
+  const [timeSeriesData, setTimeSeriesData] = useState<EnergySample[]>([]);
   const [forecastHistory, setForecastHistory] = useState<AIForecastRecord[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<number | null>(null);
@@ -93,9 +95,8 @@ export function useHistoricalAnalytics() {
             ]);
 
             if (pv.points.length > 0 && !cancelled) {
-              const merged: TimeSeriesPoint[] = pv.points.map((p, i) => ({
+              const merged: EnergySample[] = pv.points.map((p, i) => ({
                 timestamp: p.timestamp,
-                time: formatTimestamp(p.timestamp, timeRange),
                 pvPower: Math.round(p.value),
                 gridPower: Math.round(grid.points[i]?.value ?? 0),
                 batteryPower: Math.round(battery.points[i]?.value ?? 0),
@@ -149,11 +150,13 @@ export function useHistoricalAnalytics() {
     setForecastHistory(forecasts);
   }
 
-  const sampledTimeSeriesData = sampleIfNeeded(timeSeriesData, 120, 96);
+  const sampledTimeSeriesData: TimeSeriesPoint[] = sampleIfNeeded(timeSeriesData, 120, 96).map(
+    (sample) => ({ ...sample, time: formatTimestamp(sample.timestamp, timeRange, locale) }),
+  );
   const forecastAccuracyData: ForecastAccuracyRow[] = sampleIfNeeded(
     forecastHistory.map((forecast) => ({
       timestamp: forecast.createdAt,
-      label: `${forecast.metric} (${new Date(forecast.createdAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit' })})`,
+      label: `${forecast.metric} (${new Date(forecast.createdAt).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit' })})`,
       r2: Math.round(forecast.accuracy.r2 * 100),
       mape: Math.round(forecast.accuracy.mape * 10) / 10,
       model: forecast.model,

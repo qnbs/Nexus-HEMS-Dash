@@ -13,6 +13,7 @@ Release notes are maintained here and published via [semantic-release](https://g
 
 - **ui** — **Demo commands:** The demo now carries out battery, car and heat pump commands itself. Before, every confirmed command failed for lack of an adapter (#533).
 - **ui** — **Optimization wizard:** "Apply" now sends the suggested action after a confirmation. Before, it reported success without sending anything (#533).
+- **i18n** — **Dates:** Charts, the forecast table, the price heatmap and the wizard show dates in the language of the app. Before, some were always German (#534).
 
 ## [1.13.0] - 2026-12-24
 

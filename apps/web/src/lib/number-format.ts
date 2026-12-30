@@ -34,10 +34,15 @@ function createNumberFormat(locale: string) {
 
 export type NumberFormat = ReturnType<typeof createNumberFormat>;
 
+/** The locale for dates and numbers. German is the fallback, as for the texts. */
+export function appLocale(language: string | undefined): 'de-DE' | 'en-US' {
+  return language?.startsWith('en') ? 'en-US' : 'de-DE';
+}
+
 const german = createNumberFormat('de-DE');
 const english = createNumberFormat('en-US');
 
-/** Numbers, amounts and prices in the language of the app. German is the fallback, as for the texts. */
+/** Numbers, amounts and prices in the language of the app. */
 export function numberFormat(language: string | undefined): NumberFormat {
-  return language?.startsWith('en') ? english : german;
+  return appLocale(language) === 'en-US' ? english : german;
 }

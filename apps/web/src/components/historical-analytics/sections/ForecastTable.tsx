@@ -1,7 +1,7 @@
 import { CheckCircle, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AIForecastRecord } from '../../../lib/db';
-import { useNumberFormat } from '../../../lib/use-number-format';
+import { useAppLocale, useNumberFormat } from '../../../lib/use-number-format';
 
 function r2Color(r2: number): string {
   if (r2 >= 0.8) return 'text-green-400';
@@ -11,13 +11,14 @@ function r2Color(r2: number): string {
 
 function ForecastRow({ forecast }: { forecast: AIForecastRecord }) {
   const { num } = useNumberFormat();
+  const locale = useAppLocale();
   const { t } = useTranslation();
   return (
     <tr className="border-(--color-border)/50 border-b">
       <td className="px-3 py-2 text-(--color-text)">{forecast.metric}</td>
       <td className="px-3 py-2 text-(--color-muted)">{forecast.model}</td>
       <td className="px-3 py-2 text-(--color-muted)">
-        {new Date(forecast.createdAt).toLocaleString('de-DE')}
+        {new Date(forecast.createdAt).toLocaleString(locale)}
       </td>
       <td className="px-3 py-2">
         <span className={r2Color(forecast.accuracy.r2)}>{num(forecast.accuracy.r2 * 100, 1)}%</span>

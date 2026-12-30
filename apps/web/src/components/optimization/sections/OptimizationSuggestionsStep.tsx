@@ -12,7 +12,7 @@ import {
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import type { PredictiveRecommendation } from '../../../lib/predictive-ai';
-import { useNumberFormat } from '../../../lib/use-number-format';
+import { useAppLocale, useNumberFormat } from '../../../lib/use-number-format';
 import type { OptimizerRecommendation } from '../../../types';
 
 const SEVERITY_STYLES: Record<
@@ -43,6 +43,7 @@ export function OptimizationSuggestionsStep({
   recommendations,
 }: SuggestionsStepProps) {
   const { money, price } = useNumberFormat();
+  const locale = useAppLocale();
   const { t } = useTranslation();
   const ActionIcon = aiRecommendation ? (ACTION_ICONS[aiRecommendation.action] ?? Zap) : Zap;
 
@@ -75,7 +76,7 @@ export function OptimizationSuggestionsStep({
               <p className="text-(--color-muted) text-xs">
                 {t(`optimizationWizard.reason_${aiRecommendation.reason}`, {
                   price: price(aiRecommendation.currentPrice),
-                  time: aiRecommendation.optimalTimeSlot.start.toLocaleTimeString([], {
+                  time: aiRecommendation.optimalTimeSlot.start.toLocaleTimeString(locale, {
                     hour: '2-digit',
                     minute: '2-digit',
                   }),
@@ -88,12 +89,12 @@ export function OptimizationSuggestionsStep({
           <div className="flex gap-4 pt-1 text-(--color-muted) text-xs">
             <span className="flex items-center gap-1">
               <Clock size={12} aria-hidden="true" />
-              {aiRecommendation.optimalTimeSlot.start.toLocaleTimeString([], {
+              {aiRecommendation.optimalTimeSlot.start.toLocaleTimeString(locale, {
                 hour: '2-digit',
                 minute: '2-digit',
               })}
               –
-              {aiRecommendation.optimalTimeSlot.end.toLocaleTimeString([], {
+              {aiRecommendation.optimalTimeSlot.end.toLocaleTimeString(locale, {
                 hour: '2-digit',
                 minute: '2-digit',
               })}
