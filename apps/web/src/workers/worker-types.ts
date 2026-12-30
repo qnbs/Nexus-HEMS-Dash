@@ -23,6 +23,8 @@ export interface EnergyDataFull extends EnergyDataInput {
   batterySoC: number;
   pvYieldToday: number;
   priceCurrent: number;
+  evSocPercent?: number;
+  evDisabledBy14a?: boolean;
 }
 
 // ─── Sankey Worker ───────────────────────────────────────────────────
@@ -72,10 +74,15 @@ export interface OptimizerSettings {
   maxGridImportKw: number;
   /** Language for the numbers in the recommendations. */
   language: string;
+  /** Optional max SoC (%) for solar storage rules. */
+  batteryMaxSoC?: number;
 }
 
 export interface OptimizerRecommendation {
   id: string;
+  device?: 'grid' | 'battery' | 'ev' | 'heatPump' | 'system';
+  intent?: 'reduce_load' | 'charge' | 'discharge' | 'preheat' | 'export' | 'hold';
+  source?: 'rule' | 'mpc';
   severity: 'positive' | 'warning' | 'critical' | 'neutral';
   titleKey: string;
   descriptionKey: string;

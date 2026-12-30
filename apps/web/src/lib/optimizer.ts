@@ -6,6 +6,11 @@ import {
   generatePVForecast,
   mpcOptimizer,
 } from './mpc-optimizer';
+import {
+  evaluateEnergyRecommendations,
+  type RuleRecommendation,
+  reconcileRecommendations,
+} from './recommendation-rules';
 import type { NumberFormat } from './use-number-format';
 
 // ─── MPC-enhanced optimization cache ────────────────────────────────
@@ -68,10 +73,10 @@ export function runMpcOptimization(
 /**
  * Get MPC recommendations for the current slot, if available.
  */
-function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] {
+function getMpcRecommendations(format: NumberFormat): RuleRecommendation[] {
   if (!cachedMpcResult) return [];
 
-  const recs: OptimizerRecommendation[] = [];
+  const recs: RuleRecommendation[] = [];
   const now = Date.now();
 
   // Find current slot
@@ -83,6 +88,9 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
     if (currentSlot.batteryPowerW > 500) {
       recs.push({
         id: 'mpc-charge',
+        device: 'battery',
+        intent: 'charge',
+        source: 'mpc',
         severity: 'positive',
         titleKey: 'optimizer.mpcBatteryCharge',
         descriptionKey: 'optimizer.mpcChargeDesc',
@@ -93,6 +101,9 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
     if (currentSlot.batteryPowerW < -500) {
       recs.push({
         id: 'mpc-discharge',
+        device: 'battery',
+        intent: 'discharge',
+        source: 'mpc',
         severity: 'warning',
         titleKey: 'optimizer.mpcBatteryDischarge',
         descriptionKey: 'optimizer.mpcDischargeDesc',
@@ -103,6 +114,9 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
     if (currentSlot.expectedGridW < 200) {
       recs.push({
         id: 'mpc-self-consumption',
+        device: 'system',
+        intent: 'hold',
+        source: 'mpc',
         severity: 'positive',
         titleKey: 'optimizer.mpcSelfConsumption',
         descriptionKey: 'optimizer.mpcSelfConsumptionDesc',
@@ -115,6 +129,9 @@ function getMpcRecommendations(format: NumberFormat): OptimizerRecommendation[] 
   if (cachedMpcResult.totalCostEur > 0) {
     recs.push({
       id: 'mpc-savings',
+      device: 'system',
+      intent: 'hold',
+      source: 'mpc',
       severity: 'neutral',
       titleKey: 'optimizer.mpcDayCost',
       descriptionKey: 'optimizer.mpcDayCostDesc',
@@ -132,65 +149,17 @@ export function buildOptimizerRecommendations(
   settings: StoredSettings,
   format: NumberFormat,
 ): OptimizerRecommendation[] {
-  const recommendations: OptimizerRecommendation[] = [];
-  const pvSurplus = Math.max(
-    0,
-    energyData.pvPower - energyData.houseLoad - energyData.heatPumpPower - energyData.evPower,
+  const mpcRecs = getMpcRecommendations(format);
+  const batteryMaxSoC = settings.systemConfig?.battery.maxSoCPercent;
+  const ruleRecs = evaluateEnergyRecommendations(
+    energyData,
+    {
+      chargeThreshold: settings.chargeThreshold,
+      maxGridImportKw: settings.maxGridImportKw,
+      ...(batteryMaxSoC !== undefined ? { batteryMaxSoC } : {}),
+    },
+    format,
   );
 
-  // MPC-enhanced recommendations (from cached result)
-  const mpcRecs = getMpcRecommendations(format);
-  recommendations.push(...mpcRecs);
-
-  if (energyData.priceCurrent <= settings.chargeThreshold) {
-    recommendations.push({
-      id: 'charge-window',
-      severity: 'positive',
-      titleKey: 'ai.batteryStrategy',
-      descriptionKey: 'ai.statusCharge',
-      value: format.price(energyData.priceCurrent),
-    });
-  }
-
-  if (pvSurplus > 1800) {
-    recommendations.push({
-      id: 'pv-surplus',
-      severity: 'positive',
-      titleKey: 'ai.evStrategy',
-      descriptionKey: 'ai.statusOptimal',
-      value: format.power(pvSurplus),
-    });
-  }
-
-  if (energyData.batterySoC > 65 && energyData.priceCurrent < settings.chargeThreshold + 0.03) {
-    recommendations.push({
-      id: 'sg-ready',
-      severity: 'warning',
-      titleKey: 'ai.heatPumpStrategy',
-      descriptionKey: 'ai.statusHeatPump',
-      value: 'SG Ready',
-    });
-  }
-
-  if (energyData.gridPower / 1000 > settings.maxGridImportKw) {
-    recommendations.push({
-      id: 'grid-limit',
-      severity: 'critical',
-      titleKey: 'ai.nextBestAction',
-      descriptionKey: 'ai.statusCaution',
-      value: format.power(energyData.gridPower),
-    });
-  }
-
-  if (recommendations.length === 0) {
-    recommendations.push({
-      id: 'balanced',
-      severity: 'neutral',
-      titleKey: 'ai.forecast',
-      descriptionKey: 'dashboard.refreshed',
-      value: format.price(energyData.priceCurrent),
-    });
-  }
-
-  return recommendations;
+  return reconcileRecommendations(mpcRecs, ruleRecs);
 }

@@ -211,7 +211,7 @@ export const de = {
     subtitle: 'Gesamtübersicht aller Energiesysteme',
     metricsOverview: 'Kennzahlen',
     autonomous: 'autark',
-    aiRecommendation: 'KI-Empfehlung des Tages',
+    aiRecommendation: 'Regelbasierte Empfehlungen',
     allRecommendations: 'Alle Empfehlungen',
     quickActions: 'Schnellaktionen',
     pvDetail: 'PV-Ertrag heute',
@@ -3004,6 +3004,38 @@ export const de = {
     totalSelfConsumption: 'Eigenverbrauch',
     peakGridImport: 'Spitzen-Netzbezug',
     noData: 'Keine Optimierungsdaten verfügbar',
+  },
+  recommendations: {
+    panelEyebrow: 'Regelwerk',
+    panelSubtitle: 'Feste Regeln aus Tarif, PV-Überschuss, Batteriestand und Netzlimit',
+    sourceRule: 'Regel',
+    dataSimulation: 'Simulation',
+    gridReduceTitle: 'Netz — Verbrauch senken',
+    gridReduceDesc:
+      'Der Netzbezug liegt über dem eingestellten Limit. Flexible Verbraucher drosseln, um darunter zu bleiben.',
+    evSurplusTitle: 'E-Auto — Mit Solarstrom laden',
+    evSurplusDesc:
+      'PV-Überschuss ist frei und das Auto ist bereit. E-Auto laden, bevor gespeichert oder eingespeist wird.',
+    batterySurplusTitle: 'Batterie — Solarstrom speichern',
+    batterySurplusDesc:
+      'Der PV-Überschuss übersteigt den Verbrauch und der Speicher hat Platz. Erst speichern, dann einspeisen.',
+    gridExportTitle: 'Netz — Überschuss einspeisen',
+    gridExportDesc:
+      'Eigenverbrauch und Speicherladung sind gedeckt. Den restlichen PV-Überschuss ins Netz einspeisen.',
+    batteryTariffTitle: 'Batterie — Bei Niedrigtarif laden',
+    batteryTariffDesc:
+      'Der Strompreis liegt auf oder unter der Schwelle und der Speicher hat Platz. Jetzt aus dem Netz laden.',
+    evTariffTitle: 'E-Auto — Bei Niedrigtarif laden',
+    evTariffDesc:
+      'Der Strompreis liegt auf oder unter der Schwelle und das Auto ist bereit. E-Auto jetzt laden.',
+    heatPumpSurplusTitle: 'Wärmepumpe — Mit Solar vorwärmen',
+    heatPumpSurplusDesc:
+      'Die Batterie ist gut gefüllt und PV-Überschuss ist frei. SG Ready nutzen, um den Wärmespeicher vorzuladen.',
+    heatPumpTariffTitle: 'Wärmepumpe — Günstig vorwärmen',
+    heatPumpTariffDesc:
+      'Die Batterie ist gut gefüllt und der Tarif ist günstig. SG Ready nutzen, um den Wärmespeicher vorzuladen.',
+    balancedTitle: 'System — Keine Aktion nötig',
+    balancedDesc: 'Energiefluss und Tarif sind im Gleichgewicht. Aktuellen Betrieb beibehalten.',
   },
   controllers: {
     title: 'Energieregler',

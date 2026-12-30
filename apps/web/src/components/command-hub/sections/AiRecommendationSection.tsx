@@ -1,10 +1,10 @@
-import { ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AIOptimizerPanel } from '../../AIOptimizerPanel';
 
-/** "AI recommendation of the day" section wrapping the shared optimizer panel. */
+/** Rule-based recommendations section on the start page wrapping the shared panel. */
 export function AiRecommendationSection() {
   const { t } = useTranslation();
   return (
@@ -16,7 +16,7 @@ export function AiRecommendationSection() {
     >
       <div className="mb-3 flex items-center justify-between">
         <h2 id="hub-ai-title" className="fluid-text-base flex items-center gap-2 font-medium">
-          <Sparkles size={18} className="text-purple-400" aria-hidden="true" />
+          <SlidersHorizontal size={18} className="text-(--color-primary)" aria-hidden="true" />
           {t('commandHub.aiRecommendation')}
         </h2>
         <Link
@@ -24,7 +24,7 @@ export function AiRecommendationSection() {
           className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-1 font-medium text-(--color-primary) text-xs transition-colors hover:bg-(--color-primary)/10"
         >
           {t('commandHub.allRecommendations')}
-          <ChevronRight size={14} />
+          <ChevronRight size={14} aria-hidden="true" />
         </Link>
       </div>
       <div id="ai-optimizer">
