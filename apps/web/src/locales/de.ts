@@ -3008,6 +3008,7 @@ export const de = {
   recommendations: {
     panelEyebrow: 'Regelwerk',
     panelSubtitle: 'Feste Regeln aus Tarif, PV-Überschuss, Batteriestand und Netzlimit',
+    ruleBasedSuggestion: 'Regelbasierter Vorschlag',
     sourceRule: 'Regel',
     dataSimulation: 'Simulation',
     gridReduceTitle: 'Netz — Verbrauch senken',

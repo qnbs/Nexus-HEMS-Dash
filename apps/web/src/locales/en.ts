@@ -2985,6 +2985,7 @@ export const en = {
   recommendations: {
     panelEyebrow: 'Rule engine',
     panelSubtitle: 'Fixed rules from tariff, solar surplus, battery level and grid limit',
+    ruleBasedSuggestion: 'Rule-based suggestion',
     sourceRule: 'Rule',
     dataSimulation: 'Simulation',
     gridReduceTitle: 'Grid — Reduce load',
