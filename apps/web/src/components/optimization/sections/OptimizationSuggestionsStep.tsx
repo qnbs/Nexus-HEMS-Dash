@@ -60,7 +60,7 @@ export function OptimizationSuggestionsStep({
           <div className="flex items-center gap-2">
             <Sparkles size={18} className="text-(--color-primary)" aria-hidden="true" />
             <span className="font-semibold text-(--color-primary) text-sm">
-              {t('ai.aiPowered')}
+              {t('recommendations.ruleBasedSuggestion')}
             </span>
             <span className="ml-auto rounded-full bg-(--color-primary)/15 px-2.5 py-0.5 font-medium text-(--color-primary) text-xs">
               {Math.round(aiRecommendation.confidence * 100)}%

@@ -15,6 +15,7 @@
 
 import * as Comlink from 'comlink';
 import { numberFormat } from '../lib/number-format';
+import { evaluateEnergyRecommendations } from '../lib/recommendation-rules';
 import type {
   AIWorkerAPI,
   EnergyDataFull,
@@ -24,70 +25,21 @@ import type {
   PricePoint,
 } from './worker-types';
 
-// ─── Optimizer (ported from src/lib/optimizer.ts) ────────────────────
+// ─── Optimizer (single source of truth in src/lib/recommendation-rules.ts) ───
 
 function computeRecommendations(
   energyData: EnergyDataFull,
   settings: OptimizerSettings,
 ): OptimizerRecommendation[] {
-  const recommendations: OptimizerRecommendation[] = [];
-  const { power, price } = numberFormat(settings.language);
-  const pvSurplus = Math.max(
-    0,
-    energyData.pvPower - energyData.houseLoad - energyData.heatPumpPower - energyData.evPower,
+  return evaluateEnergyRecommendations(
+    energyData,
+    {
+      chargeThreshold: settings.chargeThreshold,
+      maxGridImportKw: settings.maxGridImportKw,
+      ...(settings.batteryMaxSoC !== undefined ? { batteryMaxSoC: settings.batteryMaxSoC } : {}),
+    },
+    numberFormat(settings.language),
   );
-
-  if (energyData.priceCurrent <= settings.chargeThreshold) {
-    recommendations.push({
-      id: 'charge-window',
-      severity: 'positive',
-      titleKey: 'ai.batteryStrategy',
-      descriptionKey: 'ai.statusCharge',
-      value: price(energyData.priceCurrent),
-    });
-  }
-
-  if (pvSurplus > 1800) {
-    recommendations.push({
-      id: 'pv-surplus',
-      severity: 'positive',
-      titleKey: 'ai.evStrategy',
-      descriptionKey: 'ai.statusOptimal',
-      value: power(pvSurplus),
-    });
-  }
-
-  if (energyData.batterySoC > 65 && energyData.priceCurrent < settings.chargeThreshold + 0.03) {
-    recommendations.push({
-      id: 'sg-ready',
-      severity: 'warning',
-      titleKey: 'ai.heatPumpStrategy',
-      descriptionKey: 'ai.statusHeatPump',
-      value: 'SG Ready',
-    });
-  }
-
-  if (energyData.gridPower / 1000 > settings.maxGridImportKw) {
-    recommendations.push({
-      id: 'grid-limit',
-      severity: 'critical',
-      titleKey: 'ai.nextBestAction',
-      descriptionKey: 'ai.statusCaution',
-      value: power(energyData.gridPower),
-    });
-  }
-
-  if (recommendations.length === 0) {
-    recommendations.push({
-      id: 'balanced',
-      severity: 'neutral',
-      titleKey: 'ai.forecast',
-      descriptionKey: 'dashboard.refreshed',
-      value: price(energyData.priceCurrent),
-    });
-  }
-
-  return recommendations;
 }
 
 // ─── Price History (ported from src/lib/predictive-ai.ts) ────────────

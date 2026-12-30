@@ -15,6 +15,7 @@ const calm = {
   houseLoad: 500,
   heatPumpPower: 0,
   evPower: 0,
+  batteryPower: 0,
   gridPower: 500,
   batterySoC: 20,
   priceCurrent: 0.3,
@@ -28,14 +29,24 @@ const recommend = (energy: Partial<EnergyDataFull>, language = 'de') =>
 
 describe('suggestions', () => {
   it('writes the values in the language of the app', () => {
-    const energy = { priceCurrent: 0.15, gridPower: 12_500 };
-    expect(recommend(energy, 'de').map(({ value }) => value)).toEqual(['15,0 ct/kWh', '12,50 kW']);
-    expect(recommend(energy, 'en').map(({ value }) => value)).toEqual(['15.0 ct/kWh', '12.50 kW']);
+    expect(recommend({ priceCurrent: 0.15 }, 'de').map(({ value }) => value)).toEqual([
+      '15,0 ct/kWh',
+    ]);
+    expect(recommend({ priceCurrent: 0.15 }, 'en').map(({ value }) => value)).toEqual([
+      '15.0 ct/kWh',
+    ]);
+    expect(recommend({ gridPower: 12_500 }, 'de').map(({ value }) => value)).toEqual(['12,50 kW']);
+    expect(recommend({ gridPower: 12_500 }, 'en').map(({ value }) => value)).toEqual(['12.50 kW']);
   });
 
   it.each([
-    ['cheap electricity', { priceCurrent: 0.15 }, ['charge-window']],
-    ['a lot of solar power', { pvPower: 5000 }, ['pv-surplus']],
+    ['cheap electricity with battery room', { priceCurrent: 0.15 }, ['charge-window']],
+    ['solar surplus with battery room', { pvPower: 5000 }, ['battery-pv-charge']],
+    [
+      'solar surplus with full battery and running heat pump',
+      { pvPower: 5000, batterySoC: 96, heatPumpPower: 1000 },
+      ['pv-export'],
+    ],
     ['a full battery at a fair price', { batterySoC: 80, priceCurrent: 0.22 }, ['sg-ready']],
     ['too much power from the grid', { gridPower: 12_500 }, ['grid-limit']],
     ['nothing special', {}, ['balanced']],

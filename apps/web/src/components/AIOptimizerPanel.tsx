@@ -1,9 +1,10 @@
-import { BrainCircuit, TrendingUp, TriangleAlert, Zap } from 'lucide-react';
+import { FlaskConical, SlidersHorizontal, TrendingUp, TriangleAlert, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAIWorker } from '../core/useAIWorker';
+import { resolveConnectionPresentation } from '../lib/adapter-mode';
 import { useAppStoreShallow } from '../store';
 import type { EnergyDataFull, OptimizerRecommendation } from '../workers/worker-types';
 
@@ -16,7 +17,7 @@ const severityStyles = {
 
 const severityIcons = {
   positive: TrendingUp,
-  warning: BrainCircuit,
+  warning: SlidersHorizontal,
   critical: TriangleAlert,
   neutral: Zap,
 } as const;
@@ -24,10 +25,16 @@ const severityIcons = {
 export function AIOptimizerPanel() {
   const { t, i18n } = useTranslation();
   const { language } = i18n;
-  const energyData = useAppStoreShallow((state) => state.energyData);
-  const settings = useAppStoreShallow((state) => state.settings);
+  const { energyData, settings, connected, adapterMode } = useAppStoreShallow((state) => ({
+    energyData: state.energyData,
+    settings: state.settings,
+    connected: state.connected,
+    adapterMode: state.adapterMode,
+  }));
   const aiWorker = useAIWorker();
   const [recommendations, setRecommendations] = useState<OptimizerRecommendation[]>([]);
+  const isLiveConnected = resolveConnectionPresentation(connected, adapterMode) === 'connected';
+  const batteryMaxSoC = settings.systemConfig?.battery.maxSoCPercent;
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +44,7 @@ export function AIOptimizerPanel() {
         chargeThreshold: settings.chargeThreshold,
         maxGridImportKw: settings.maxGridImportKw,
         language,
+        ...(batteryMaxSoC !== undefined ? { batteryMaxSoC } : {}),
       })
       .then((recs) => {
         if (!cancelled) setRecommendations(recs);
@@ -44,20 +52,33 @@ export function AIOptimizerPanel() {
     return () => {
       cancelled = true;
     };
-  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw, language]);
+  }, [
+    aiWorker,
+    energyData,
+    settings.chargeThreshold,
+    settings.maxGridImportKw,
+    batteryMaxSoC,
+    language,
+  ]);
 
   return (
     <div className="glass-panel grid gap-3 p-4 sm:gap-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow">{t('dashboard.optimizer')}</p>
+          <p className="eyebrow">{t('recommendations.panelEyebrow')}</p>
           <h3 className="fluid-text-lg mt-2 font-semibold text-(--color-text)">
-            {t('dashboard.optimizerSubtitle')}
+            {t('recommendations.panelSubtitle')}
           </h3>
         </div>
-        <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-(--color-border) bg-white/5 px-2 py-1 font-semibold text-(--color-primary) text-xs uppercase tracking-[0.22em] sm:px-3">
-          <BrainCircuit className="h-4 w-4" aria-hidden="true" />
-          {t('common.live')}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--color-border) bg-white/5 px-2.5 py-1 font-semibold text-(--color-primary) text-xs uppercase tracking-[0.16em]">
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('recommendations.sourceRule')}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-(--color-border) bg-white/5 px-2.5 py-1 font-semibold text-(--color-muted) text-xs uppercase tracking-[0.16em]">
+            {!isLiveConnected && <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />}
+            {isLiveConnected ? t('common.live') : t('recommendations.dataSimulation')}
+          </span>
         </div>
       </div>
 
@@ -74,8 +95,8 @@ export function AIOptimizerPanel() {
               className={`rounded-2xl border p-3 sm:rounded-3xl sm:p-4 ${severityStyles[recommendation.severity]}`}
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-xs uppercase tracking-[0.18em] opacity-80">
+                <div className="min-w-0">
+                  <p className="font-semibold text-xs uppercase tracking-[0.14em] opacity-80">
                     {t(recommendation.titleKey)}
                   </p>
                   <h4 className="fluid-text-base mt-2 font-semibold">

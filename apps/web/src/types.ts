@@ -286,6 +286,9 @@ export interface FloorplanState {
 
 export interface OptimizerRecommendation {
   id: string;
+  device?: 'grid' | 'battery' | 'ev' | 'heatPump' | 'system';
+  intent?: 'reduce_load' | 'charge' | 'discharge' | 'preheat' | 'export' | 'hold';
+  source?: 'rule' | 'mpc';
   severity: 'positive' | 'warning' | 'critical' | 'neutral';
   titleKey: string;
   descriptionKey: string;

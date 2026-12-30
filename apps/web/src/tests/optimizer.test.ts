@@ -81,64 +81,103 @@ const baseSettings: StoredSettings = {
 };
 
 describe('Optimizer Recommendations', () => {
-  it('should recommend battery charge when price is below threshold', () => {
+  it('should recommend battery charge at low tariff when there is no solar surplus and battery has room', () => {
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, priceCurrent: 0.1 },
+      {
+        ...baseEnergy,
+        pvPower: 0,
+        batteryPower: 0,
+        gridPower: 2000,
+        batterySoC: 50,
+        priceCurrent: 0.1,
+      },
       baseSettings,
       format,
     );
     const chargeRec = recs.find((r) => r.id === 'charge-window');
     expect(chargeRec).toBeDefined();
     expect(chargeRec?.severity).toBe('positive');
+    expect(chargeRec?.device).toBe('battery');
+    expect(chargeRec?.intent).toBe('charge');
   });
 
-  it('should NOT recommend battery charge when price is above threshold', () => {
+  it('should NOT recommend grid battery charge when price is above threshold', () => {
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, priceCurrent: 0.25 },
+      {
+        ...baseEnergy,
+        pvPower: 0,
+        batteryPower: 0,
+        gridPower: 2000,
+        batterySoC: 50,
+        priceCurrent: 0.25,
+      },
       baseSettings,
       format,
     );
     expect(recs.find((r) => r.id === 'charge-window')).toBeUndefined();
   });
 
-  it('should recommend EV charging on PV surplus > 1800W', () => {
-    // pvSurplus = pvPower - houseLoad - heatPumpPower - evPower
-    // 5000 - 2000 - 1000 - 0 = 2000 > 1800 ✓
+  it('should recommend EV charging on PV surplus when a car is ready', () => {
+    // pvSurplus = 5000 - 2000 - 1000 - 0 = 2000 >= 1400
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, pvPower: 5000 },
+      { ...baseEnergy, pvPower: 5000, evSocPercent: 55 },
       baseSettings,
       format,
     );
-    expect(recs.find((r) => r.id === 'pv-surplus')).toBeDefined();
+    const evRec = recs.find((r) => r.id === 'ev-pv-surplus');
+    expect(evRec).toBeDefined();
+    expect(evRec?.device).toBe('ev');
+    expect(evRec?.intent).toBe('charge');
   });
 
-  it('should NOT recommend EV with low PV surplus', () => {
+  it('should recommend grid export on PV surplus > 1800W when own demand and storage are covered', () => {
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, pvPower: 2500 },
+      { ...baseEnergy, pvPower: 5000, batterySoC: 96, batteryPower: 0 },
       baseSettings,
       format,
     );
-    expect(recs.find((r) => r.id === 'pv-surplus')).toBeUndefined();
+    const exportRec = recs.find((r) => r.id === 'pv-export');
+    expect(exportRec).toBeDefined();
+    expect(exportRec?.device).toBe('grid');
+    expect(exportRec?.intent).toBe('export');
   });
 
-  it('should recommend SG Ready heat pump when battery > 65% and price low', () => {
+  it('should NOT recommend EV or export with low PV surplus', () => {
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, batterySoC: 80, priceCurrent: 0.15 },
+      { ...baseEnergy, pvPower: 2500, batterySoC: 96, batteryPower: 0 },
+      baseSettings,
+      format,
+    );
+    expect(recs.find((r) => r.id === 'ev-pv-surplus')).toBeUndefined();
+    expect(recs.find((r) => r.id === 'pv-export')).toBeUndefined();
+  });
+
+  it('should recommend SG Ready heat pump when idle, battery > 65% and price low', () => {
+    const recs = buildOptimizerRecommendations(
+      {
+        ...baseEnergy,
+        pvPower: 0,
+        heatPumpPower: 0,
+        batteryPower: 0,
+        gridPower: 1000,
+        batterySoC: 80,
+        priceCurrent: 0.15,
+      },
       baseSettings,
       format,
     );
     expect(recs.find((r) => r.id === 'sg-ready')).toBeDefined();
   });
 
-  it('should warn on grid import exceeding limit', () => {
+  it('should warn on grid import exceeding limit and suppress charge/export advice', () => {
     const recs = buildOptimizerRecommendations(
-      { ...baseEnergy, gridPower: 6000 },
+      { ...baseEnergy, gridPower: 6000, priceCurrent: 0.1 },
       baseSettings,
       format,
     );
-    const gridRec = recs.find((r) => r.id === 'grid-limit');
-    expect(gridRec).toBeDefined();
-    expect(gridRec?.severity).toBe('critical');
+    expect(recs).toHaveLength(1);
+    expect(recs[0]?.id).toBe('grid-limit');
+    expect(recs[0]?.severity).toBe('critical');
   });
 
   it('should return balanced fallback when no conditions fire', () => {

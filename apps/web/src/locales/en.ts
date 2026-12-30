@@ -209,7 +209,7 @@ export const en = {
     subtitle: 'Complete overview of all energy systems',
     metricsOverview: 'Key metrics',
     autonomous: 'self-sufficient',
-    aiRecommendation: 'AI recommendation of the day',
+    aiRecommendation: 'Rule-based recommendations',
     allRecommendations: 'All recommendations',
     quickActions: 'Quick actions',
     pvDetail: 'PV yield today',
@@ -2981,6 +2981,39 @@ export const en = {
     totalSelfConsumption: 'Self-consumption',
     peakGridImport: 'Peak grid import',
     noData: 'No optimization data available',
+  },
+  recommendations: {
+    panelEyebrow: 'Rule engine',
+    panelSubtitle: 'Fixed rules from tariff, solar surplus, battery level and grid limit',
+    ruleBasedSuggestion: 'Rule-based suggestion',
+    sourceRule: 'Rule',
+    dataSimulation: 'Simulation',
+    gridReduceTitle: 'Grid — Reduce load',
+    gridReduceDesc:
+      'Grid import exceeds your configured limit. Pause flexible loads to stay below it.',
+    evSurplusTitle: 'EV — Charge from solar',
+    evSurplusDesc:
+      'Solar surplus is available and the car is ready. Charge the EV before storing or exporting.',
+    batterySurplusTitle: 'Battery — Store solar surplus',
+    batterySurplusDesc:
+      'Solar surplus exceeds current demand and the battery has room. Store energy before exporting.',
+    gridExportTitle: 'Grid — Export solar surplus',
+    gridExportDesc:
+      'Own demand and battery charging are covered. Export the remaining solar surplus to the grid.',
+    batteryTariffTitle: 'Battery — Charge at low tariff',
+    batteryTariffDesc:
+      'Electricity price is at or below your threshold and the battery has room. Charge from the grid now.',
+    evTariffTitle: 'EV — Charge at low tariff',
+    evTariffDesc:
+      'Electricity price is at or below your threshold and the car is ready. Charge the EV now.',
+    heatPumpSurplusTitle: 'Heat pump — Preheat with solar',
+    heatPumpSurplusDesc:
+      'Battery is well charged and solar surplus is available. Use SG Ready to preheat thermal storage.',
+    heatPumpTariffTitle: 'Heat pump — Preheat at low tariff',
+    heatPumpTariffDesc:
+      'Battery is well charged and the tariff is favorable. Use SG Ready to preheat thermal storage.',
+    balancedTitle: 'System — No action needed',
+    balancedDesc: 'Energy flows and tariff are balanced right now. Keep current operation.',
   },
   controllers: {
     title: 'Energy Controllers',

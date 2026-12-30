@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 import { callAI, getAIMode, getPreferredLocalModel } from '../core/aiClient';
 import { useAIWorker } from '../core/useAIWorker';
 import { useLLMWorker } from '../core/useLLMWorker';
+import { resolveConnectionPresentation } from '../lib/adapter-mode';
 import { getActiveProvider } from '../lib/ai-keys';
 import { type AppState, useAppStoreShallow } from '../store';
 import type { LLMWorkerAPI, OptimizerRecommendation } from '../workers/worker-types';
@@ -34,8 +35,14 @@ interface OptimizerState {
 export function EnhancedAIOptimizer() {
   const { t, i18n } = useTranslation();
   const { language } = i18n;
-  const energyData = useAppStoreShallow((s) => s.energyData);
-  const settings = useAppStoreShallow((s) => s.settings);
+  const { energyData, settings, connected, adapterMode } = useAppStoreShallow((s) => ({
+    energyData: s.energyData,
+    settings: s.settings,
+    connected: s.connected,
+    adapterMode: s.adapterMode,
+  }));
+  const isLiveConnected = resolveConnectionPresentation(connected, adapterMode) === 'connected';
+  const batteryMaxSoC = settings.systemConfig?.battery.maxSoCPercent;
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [aiRecommendations, setAIRecommendations] = useState<AIRecommendation[]>([]);
   const [lastProvider, setLastProvider] = useState<string | null>(null);
@@ -67,6 +74,7 @@ export function EnhancedAIOptimizer() {
           chargeThreshold: settings.chargeThreshold,
           maxGridImportKw: settings.maxGridImportKw,
           language,
+          ...(batteryMaxSoC !== undefined ? { batteryMaxSoC } : {}),
         },
       )
       .then((recs) => {
@@ -79,7 +87,14 @@ export function EnhancedAIOptimizer() {
     return () => {
       cancelled = true;
     };
-  }, [aiWorker, energyData, settings.chargeThreshold, settings.maxGridImportKw, language]);
+  }, [
+    aiWorker,
+    energyData,
+    settings.chargeThreshold,
+    settings.maxGridImportKw,
+    batteryMaxSoC,
+    language,
+  ]);
 
   const handleOptimizeNow = async () => {
     setIsOptimizing(true);
@@ -117,6 +132,7 @@ export function EnhancedAIOptimizer() {
       <BasicRecommendations
         basicRecommendations={basicRecommendations}
         hasAIRecommendations={aiRecommendations.length > 0}
+        isLiveConnected={isLiveConnected}
       />
 
       <AIRecommendations recommendations={aiRecommendations} provider={lastProvider} />
@@ -247,14 +263,26 @@ function ErrorBanner({ error }: { error: string | null }) {
 function BasicRecommendations({
   basicRecommendations,
   hasAIRecommendations,
+  isLiveConnected,
 }: {
   basicRecommendations: OptimizerRecommendation[];
   hasAIRecommendations: boolean;
+  isLiveConnected: boolean;
 }) {
   const { t } = useTranslation();
   if (hasAIRecommendations) return null;
   return (
-    <section aria-label={t('optimizer.basicRecommendations', 'Basic Recommendations')}>
+    <section aria-label={t('recommendations.panelEyebrow')}>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+        <span className="rounded-full border border-(--color-border) bg-white/5 px-2.5 py-0.5 font-semibold text-(--color-primary)">
+          {t('recommendations.sourceRule')}
+        </span>
+        {!isLiveConnected && (
+          <span className="rounded-full border border-(--color-border) bg-white/5 px-2.5 py-0.5 font-medium text-(--color-muted)">
+            {t('recommendations.dataSimulation')}
+          </span>
+        )}
+      </div>
       <div className="@container grid @sm:grid-cols-2 grid-cols-1 @sm:gap-4 gap-3">
         {basicRecommendations.map((rec, i) => (
           <motion.div
