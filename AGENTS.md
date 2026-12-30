@@ -394,7 +394,7 @@ Quality signals are layered (see `DEVOPS.md` and `docs/adr/ADR-027-layered-quali
 | `chromatic.yml` | push/PR `main` | Storybook visual regression. |
 | `scorecard.yml` | push/PR `main`, weekly, manual | OpenSSF Scorecard. |
 | [Dependabot](.github/dependabot.yml) | staggered weekly | Dependency PRs, subject to normal review gates. |
-| `coderabbit-rereview.yml` | Manual | Requests one CodeRabbit review at the end of a PR. |
+| `coderabbit-rereview.yml` | Manual | Posts a review comment as `github-actions` (ignored by CodeRabbit); request reviews directly via `gh pr comment` (§11 below). |
 | `claude-review.yml` | manual (`pr`) from `main` | Advisory read-only Claude review of one PR head ([runbook](docs/runbooks/claude-review.md)). |
 
 ### PR review automation (CodeRabbit)
@@ -481,7 +481,7 @@ Cloud agents share the maintainer’s **cloud-first CI** rules in `CLAUDE.md` (s
 | Step | Action |
 |------|--------|
 | 1 | All required CI checks green on latest commit |
-| 2 | All review bots that run on every push **finished** on that SHA (not queued/in progress). CodeRabbit runs when the PR opens and once more on request when the PR is finished (§11) |
+| 2 | All review bots that run on every push **finished** on that SHA (not queued/in progress), and the final requested CodeRabbit review (§11) **finished** (small fixes from that review need no further request; merge without it only if permanently blocked, noted in the PR) |
 | 3 | Collect **all** actionable comments: GitHub unresolved threads **+** `./scripts/fetch-coderabbit-outside-diff.sh <pr>` |
 | 4 | Fix or decline **every** item — **nitpicks included** — resolve threads |
 | 5 | Push → repeat steps 1–4 until **no new actionable comments** appear (quiescence) |

@@ -31,7 +31,7 @@ Never merge until **all** of the following hold on the exact current head SHA:
 3. Zero unresolved GitHub GraphQL `reviewThreads` (including nitpicks).
 4. Zero unaddressed outside-diff comments from `./scripts/fetch-coderabbit-outside-diff.sh <pr>`.
 5. Every check on the head has finished without failure, advisory checks included.
-6. Every review bot (`chatgpt-codex-connector`, `codeant-ai`, `coderabbitai`) has completed on the current head SHA (rate-limited advisory checks are handled per `docs/adr/ADR-027-layered-quality-platforms.md`).
+6. Every review bot that runs on every push (`chatgpt-codex-connector`, `codeant-ai`) has completed on the current head SHA, and `coderabbitai` has completed its final requested review (small fixes from that final review need no further request; permanently blocked reviews are handled per `docs/runbooks/pr-review-correction-loop.md` §1.1 and `docs/adr/ADR-027-layered-quality-platforms.md`).
 
 ## 4. Merge and Post-Merge Audit
 

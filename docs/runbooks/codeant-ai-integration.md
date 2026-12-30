@@ -74,14 +74,14 @@ the same guidance as `.coderabbit.yaml`'s `path_instructions`.
 
 - **Never auto-apply** CodeAnt suggestions to control logic, auth, rate limits, or safety guardrails.
 - **Never** let CodeAnt auto-approve or auto-merge a PR.
-- For files under:
-  - `apps/api/src/middleware/security.ts`
-  - `apps/api/src/routes/auth*.ts`
-  - `apps/api/src/protocols/**`
-  - `apps/web/src/core/adapters/**`
-  - `apps/web/src/core/command-safety.ts`
-  - `apps/web/src/core/energy-controllers.ts`
-    require explicit human review regardless of CodeAnt’s suggestion.
+- Follow the maintainer-gate rule in `CLAUDE.md` ("Code-Quality Platforms"): ask the maintainer
+  before a fix that (1) lets a command reach real hardware or changes what is sent to it,
+  (2) removes or loosens a safety check (login and scopes, rate limits, read-only mode,
+  confirmation dialogs, value limits, or the audit trail), or (3) raises a threshold or budget.
+  Other fixes in sensitive paths (`apps/api/src/middleware/security.ts`, `apps/api/src/routes/auth*.ts`,
+  `apps/api/src/protocols/**`, `apps/web/src/core/adapters/**`, `apps/web/src/core/command-safety.ts`,
+  `apps/web/src/core/energy-controllers.ts`) must never be auto-applied and go through a normal PR
+  with a test.
 
 ---
 
