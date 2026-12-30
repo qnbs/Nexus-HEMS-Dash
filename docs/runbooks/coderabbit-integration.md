@@ -73,19 +73,12 @@ CodeRabbit reviews a PR once when it opens. Later pushes do not start a review
 more review:
 
 ```bash
-gh workflow run coderabbit-rereview.yml -f pr_number=<num>
-# or
-./scripts/request-coderabbit-review.sh <pr-number>
-```
-
-The workflow posts at most one request per head SHA (marker
-`<!-- coderabbit-review-request:<sha> -->`). `-f force=true` skips that check.
-
-Manual comment (maintainer `gh` session only):
-
-```bash
 gh pr comment <num> --body "@coderabbitai review"
 ```
+
+Use the maintainer's `gh` session. CodeRabbit ignores requests from `github-actions`, so
+`coderabbit-rereview.yml` alone does not start a review (checked 2026-12-24). The workflow posts at most one request per head SHA (marker
+`<!-- coderabbit-review-request:<sha> -->`). `-f force=true` skips that check.
 
 ### Outside-diff comments
 
@@ -107,9 +100,13 @@ Treat them with the same fix-or-decline discipline as inline threads. Full workf
   safety guardrails (mirrors the CodeAnt + DeepSource rule).
 - **Never** let CodeRabbit auto-approve or auto-merge (`request_changes_workflow: false`,
   `auto_resolve_threads: false`).
-- Files under `apps/web/src/core/adapters/**`, `apps/web/src/core/command-safety.ts`,
-  `apps/api/src/middleware/**`, and auth/proxy routes require explicit human review
-  regardless of CodeRabbit's suggestion.
+- Follow the maintainer-gate rule in `CLAUDE.md` ("Code-Quality Platforms"): ask the maintainer
+  before a fix that (1) lets a command reach real hardware or changes what is sent to it,
+  (2) removes or loosens a safety check (login and scopes, rate limits, read-only mode,
+  confirmation dialogs, value limits, or the audit trail), or (3) raises a threshold or budget.
+  Other fixes under `apps/web/src/core/adapters/**`, `apps/web/src/core/command-safety.ts`,
+  `apps/api/src/protocols/**`, `apps/api/src/middleware/**`, and auth/proxy routes must never be
+  auto-applied and go through a normal PR with a test.
 
 ---
 

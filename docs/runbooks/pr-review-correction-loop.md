@@ -38,9 +38,10 @@ Every PR branch must complete **all** of the following before merge to `main`:
 
 ### 1.1 Review quiescence (definition)
 
-**Quiescence** means: on the current PR head SHA, after all configured review bots have
-finished (status not "in progress" / "queued"), there are **zero** remaining actionable
-review items from **any** source.
+**Quiescence** means: on the current PR head SHA, after all review bots that run on every
+push have finished (status not "in progress" / "queued") and the final requested CodeRabbit
+review has finished (small fixes from that review need no further CodeRabbit request; see
+below), there are **zero** remaining actionable review items from **any** source.
 
 | Source | What counts as actionable | Included in quiescence? |
 |--------|---------------------------|-------------------------|
@@ -59,12 +60,19 @@ explicitly waives it in a PR comment.
 
 **Quiescence loop (repeat until stable):**
 
-1. Push commit → wait for CI green + all review bots complete on that SHA.
+1. Push commit → wait for CI green + all review bots that run on every push complete on that SHA.
 2. Collect **all** actionable items: GraphQL unresolved threads **and**
    `./scripts/fetch-coderabbit-outside-diff.sh <pr>`.
 3. Fix or decline each item; resolve GitHub threads; push.
 4. If step 1 produced **new** actionable comments on the new SHA → go to step 2.
-5. **Quiescent** when step 4 finds nothing new after a full bot pass on the latest SHA.
+5. **Quiescent** when step 4 finds nothing new after the final CodeRabbit review (below) and
+   a full pass of per-push bots on the latest SHA (small fixes from that final CodeRabbit
+   review need no further CodeRabbit request).
+
+**CodeRabbit** does not review later pushes. Request its last review when the PR is finished, and fix
+or decline what it finds. Small fixes from that review need no further request. Waiting long for it is
+fine. Only when it is permanently blocked (for example an exhausted quota or an outage without an end
+in sight) may the PR be merged without it; say so in the PR.
 
 **Never** treat "0 unresolved `reviewThreads`" as done without the outside-diff fetch.
 **Never** merge with open review conversations on GitHub.
@@ -133,15 +141,14 @@ Push **before** heavy local verification when cloud CI is the source of truth
 ### Manual triggers (when a bot did not run or review is stale)
 
 **CodeRabbit:** request one review when the PR is finished, not after every push:
-`gh workflow run coderabbit-rereview.yml -f pr_number=<num>`.
+`gh pr comment <num> --body "@coderabbitai review"`.
 
-**Maintainer-only** (agents get `403` on `gh pr comment`):
+**From the maintainer's `gh` session** (cloud agent tokens get `403` on `gh pr comment`):
 
 | Platform | Command / action | When to use |
 |----------|------------------|-------------|
-| **CodeRabbit** | `@coderabbitai review` (PR comment) | Once, when the PR is finished |
-| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | The same through the workflow |
-| **CodeRabbit** | `./scripts/request-coderabbit-review.sh <num>` | Local helper (falls back to workflow dispatch) |
+| **CodeRabbit** | `gh pr comment <num> --body "@coderabbitai review"` | Once, when the PR is finished (from a person's `gh` session) |
+| **CodeRabbit** | `gh workflow run coderabbit-rereview.yml -f pr_number=<num>` | Not enough on its own: CodeRabbit ignores requests from `github-actions` |
 | **CodeRabbit** | `@coderabbitai full review` | Request full re-review of entire diff |
 | **CodeRabbit** | `@coderabbitai help` | List available commands |
 | **Claude review** | `gh workflow run claude-review.yml --ref main -f pr=<num>` ([runbook](claude-review.md)) | Once per ready head: safety-relevant changes, or when another reviewer is rate limited |
@@ -149,10 +156,10 @@ Push **before** heavy local verification when cloud CI is the source of truth
 | **CodeAnt** | Re-sync: push empty commit or close/reopen PR | If `CodeAnt AI` check missing after 15 min |
 | **Codecov** | Re-run `ci.yml` workflow | If upload failed; check `CODECOV_TOKEN` secret |
 
-Example:
+Example (from a maintainer's `gh` session; if `gh pr comment` fails with `403`, ask a maintainer to post it):
 
 ```bash
-./scripts/request-coderabbit-review.sh 265
+gh pr comment 265 --body "@coderabbitai review"
 gh pr comment 265 --body "@deepsourcebot review"
 ```
 
@@ -234,9 +241,9 @@ Order: blocking CI first, then DeepSource major/critical, then AI reviewers.
 
 - **Read:** summary comment + inline `coderabbitai` threads **and** outside-diff comments
   (see below).
-- **Fix:** apply when correct and safe; never auto-apply on
-  `apps/api/src/protocols/**`, `command-safety`, auth, or rate limits without human
-  review.
+- **Fix:** apply when correct and safe; fixes that reach real hardware, loosen a safety
+  check or raise a threshold wait for the maintainer (list in `CLAUDE.md`, "Code-Quality
+  Platforms").
 - **Decline:** reply with technical rationale, resolve thread.
 - **Re-trigger:** `@coderabbitai review`, once when the PR is finished.
 - **Runbook:** [coderabbit-integration.md](coderabbit-integration.md)
@@ -261,8 +268,8 @@ GH_PAGER=cat PAGER=cat gh api "repos/qnbs/Nexus-HEMS-Dash/pulls/<num>/reviews?pe
 ```
 
 **Workflow:** after inline threads are clear, run the script above, fix each
-outside-diff item in code (or decline with rationale in a PR comment), push, and
-re-request `@coderabbitai review`.
+outside-diff item in code (or decline with rationale in a PR comment), and push. Small fixes
+from the final CodeRabbit review need no further `@coderabbitai review` request (§1.1).
 
 ### 6.2 CodeAnt.ai
 
@@ -306,7 +313,7 @@ Merge to `main` is allowed **only** when **review quiescence** (§1.1) is reache
 
 - [ ] All **required** GitHub checks green on the **latest** commit.
 - [ ] Effective main rules pass the [governance checks](ruleset-hardening-proposal-15007889.md). Investigate every unexplained block before merging.
-- [ ] Every review bot has **finished** on the latest SHA (not "in progress" / "queued").
+- [ ] Every review bot has **finished** on the latest SHA (not "in progress" / "queued"); for CodeRabbit see §1.1.
 - [ ] **Zero** unresolved GitHub review threads (inline), **all severities** including nitpick.
 - [ ] CodeRabbit outside-diff fetch run on latest SHA and **zero** unaddressed items:
       `./scripts/fetch-coderabbit-outside-diff.sh <pr>`

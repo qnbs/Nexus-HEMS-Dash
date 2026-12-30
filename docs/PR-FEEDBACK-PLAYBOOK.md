@@ -110,13 +110,17 @@ When a check fails, follow this loop:
 ### What must NEVER be auto-fixed
 
 - Changes to control logic, auth, rate limiting, or safety guardrails.
-- Files under:
+- Automated autofixes must never touch:
   - `apps/api/src/middleware/security.ts`
   - `apps/api/src/routes/auth*.ts`
   - `apps/api/src/protocols/**`
   - `apps/web/src/core/adapters/**`
   - `apps/web/src/core/command-safety.ts`
   - `apps/web/src/core/energy-controllers.ts`
+- Follow the maintainer-gate rule in `CLAUDE.md` ("Code-Quality Platforms"): ask the maintainer
+  before a fix that (1) lets a command reach real hardware or changes what is sent to it,
+  (2) removes or loosens a safety check, or (3) raises a threshold or budget. Other fixes in
+  the paths above go through a normal PR with a test.
 
 ### How autofix is applied
 
