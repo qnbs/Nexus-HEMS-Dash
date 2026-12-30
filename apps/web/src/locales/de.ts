@@ -1,5 +1,6 @@
 export const de = {
   common: {
+    processing: 'Wird ausgeführt…',
     appName: 'Nexus-HEMS Dash',
     tagline: 'Echtzeit-Orchestrierung für PV, Speicher, Wärme und Mobilität',
     connected: 'Verbunden',
@@ -3140,8 +3141,9 @@ export const de = {
     action_wait: 'Auf günstigeres Fenster warten',
     estSavings: 'Geschätzte Ersparnis',
     confidence: 'Konfidenz',
-    applied: 'Optimierung angewendet!',
-    appliedDesc: 'Alle Empfehlungen wurden an die Adapter übermittelt.',
+    applyHint: '„Anwenden“ führt aus: {{action}}. Die übrigen Einträge dienen zur Information.',
+    nothingToSend: 'Im Moment muss nichts geschaltet werden. Die Einträge dienen zur Information.',
+    finish: 'Fertig',
     back: 'Zurück',
     next: 'Weiter',
     cancel: 'Abbrechen',

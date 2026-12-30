@@ -11,7 +11,7 @@
  *   - CI=true enables headless-shell Chromium selection.
  *
  * `--demo` checks the GitHub Pages build in `dist-pages/` instead. It must show the simulated
- * energy flow without any backend.
+ * energy flow and carry out commands without any backend.
  *
  * `vite preview` is the only server strategy: it respects the production base
  * path from vite.config.ts and is always available via the workspace devDeps, so
@@ -67,6 +67,37 @@ async function assertMovingEnergyFlow(page) {
   };
   const first = await waitForFlow((flow) => flow !== '', 'The demo shows no energy flow');
   await waitForFlow((flow) => flow !== '' && flow !== first, 'The energy flow does not change');
+}
+
+/**
+ * The public demo must carry out device commands on its simulated plant.
+ */
+async function assertDemoCommands(page) {
+  const press = (name) => page.getByRole('button', { name }).first().click();
+  const confirm = async () => {
+    // The dialog cancels itself after three seconds.
+    await press(/^(execute command|befehl ausführen)$/i);
+    await page
+      .getByText(/^(command executed|befehl ausgeführt)$/i)
+      .first()
+      .waitFor();
+  };
+
+  // The simulated day starts at 1 p.m., while the car is charging.
+  await page.goto(`${url}devices`);
+  await press(/^(off|aus)$/i);
+  await confirm();
+  await page
+    .getByRole('button', { name: /^(start charging|laden starten)$/i })
+    .first()
+    .waitFor();
+
+  await page.goto(`${url}optimization-ai`);
+  await press(/^(optimize now|jetzt optimieren)$/i);
+  await press(/^(next|weiter)$/i);
+  await press(/^(next|weiter)$/i);
+  await press(/^(apply|anwenden)$/i);
+  await confirm();
 }
 
 /**
@@ -183,7 +214,10 @@ async function main() {
       throw new Error('React did not mount: #root is empty after networkidle');
     }
 
-    if (isDemo) await assertMovingEnergyFlow(page);
+    if (isDemo) {
+      await assertMovingEnergyFlow(page);
+      await assertDemoCommands(page);
+    }
 
     if (fatalErrors.length > 0) {
       throw new Error(`Uncaught runtime errors detected:\n${fatalErrors.join('\n')}`);
